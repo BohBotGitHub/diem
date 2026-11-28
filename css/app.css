@@ -486,10 +486,7 @@ form.add:focus-within .addhint{display:block}
 /* bascule liste ⇄ agenda : exactement au même endroit dans toutes les vues (coin haut droit) */
 #main{position:relative}
 /* fixé à l'écran : ne bouge ni avec le défilement ni avec la barre de défilement */
-#main .head .layoutbtn{position:fixed;top:26px;right:calc(var(--sidew,360px) + clamp(16px,3vw,40px));height:40px;z-index:6}
 @media (max-width:1100px){#main .head .layoutbtn{--sidew:0px}}
-#main .head:has(.layoutbtn) .acts{margin-right:52px}
-#main .head:has(.layoutbtn){min-height:40px}
 #nav [data-drop].over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
 .dayrow{display:flex;gap:8px;align-items:center}.dayrow input{flex:1;min-width:0}.dayrow button,.dayrow span{flex:none;white-space:nowrap}
 .menu .mvrow{display:flex;gap:8px}
@@ -730,7 +727,6 @@ body.hidenav #navtog{left:12px}
 @media (max-width:760px){.paneltog{display:none}}
 body.hidenav #main{padding-left:clamp(56px,5vw,72px)}
 @media (min-width:761px){#nav{grid-column:1}#main{grid-column:2;grid-row:1}#side{grid-column:3;grid-row:1}}
-@media (min-width:761px) and (max-width:1100px){#main .head:has(.layoutbtn) .acts{margin-right:104px}}body.hideside #main .head:has(.layoutbtn) .acts{margin-right:104px}
 .sheet:has(>.addsheet){height:auto}
 /* v1.5 : volets identiques à gauche et à droite, à toutes les largeurs d'ordinateur */
 @media (min-width:761px){
@@ -740,10 +736,6 @@ body.hidenav #main{padding-left:clamp(56px,5vw,72px)}
  #side{position:relative;transform:none;width:auto;box-shadow:none;z-index:auto;transition:none}
  #nav #sidebtn{display:none}.stabs .closeside{display:none}
  .sidegrip{display:block}
- #main .head .layoutbtn{--sidew:0px;right:calc(var(--sidewr,300px) + 24px)}
- body.hideside #main .head .layoutbtn{right:64px}
- #main .head:has(.layoutbtn) .acts{margin-right:52px}
- body.hideside #main .head:has(.layoutbtn) .acts{margin-right:104px}
 }
 /* téléphone : le volet de droite s’ouvre avec « Plus » dans la barre du bas */
 .prsec{font-size:18px;margin:22px 0 10px}
@@ -1068,16 +1060,10 @@ button.pri:hover{filter:brightness(1.06)}
 @media (min-width:761px){body.hidenav #nav .navrefresh{margin-top:auto}}
 /* le bouton liste ⇄ agenda (et celui du volet quand l'agenda est caché) ne recouvre plus rien dans l'en-tête */
 @media (min-width:761px){
- #main .head:has(.layoutbtn) .acts{margin-right:0!important}
- #main .head:has(.layoutbtn){padding-right:56px}
- body.hideside #main .head:has(.layoutbtn){padding-right:104px}
 }
 @media (min-width:761px){body.hideside #main .head{padding-right:52px}}
 /* bouton liste ⇄ agenda : à sa place parmi les boutons de l'en-tête (plus de position flottante sous la ligne) */
 @media (min-width:761px){
- #main .head .layoutbtn,body.hideside #main .head .layoutbtn{position:static;right:auto;top:auto;height:auto;min-height:40px}
- #main .head:has(.layoutbtn){padding-right:0}
- body.hideside #main .head:has(.layoutbtn),body.hideside #main .head{padding-right:52px}
 }
 /* ============ bascule fluide des volets : rien ne saute, tout glisse ============ */
 @media (min-width:761px){
@@ -1479,3 +1465,116 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .card.isnow .play{opacity:1!important;width:44px;height:44px;min-height:44px;background:var(--acc-strong);border-color:var(--acc-strong);color:var(--on-acc);font-size:14px;align-self:center}
 .card.isnow .play svg{width:18px;height:18px}
 .card.isnow .play:hover{filter:brightness(1.08)}
+/* v3.2 : projets — marque ◆ à la couleur du projet, partout la même */
+.pmark{color:var(--pc,var(--c,var(--acc)));margin-right:4px;font-size:.9em}
+.pchip{cursor:pointer;border-radius:6px;padding:0 2px}
+.pchip:hover{color:var(--ink)}
+.proj{border-left:4px solid var(--pc,var(--acc))}
+.proj.flash{animation:projflash 1.2s ease}
+@keyframes projflash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--pc,var(--acc)) 45%,transparent)}100%{box-shadow:none}}
+.projdel{margin-left:2px;color:var(--mute)}
+.projdel:hover{color:var(--danger,#c0392b)}
+.plist .pti{display:flex;align-items:center;gap:2px}
+.plist .pti>.card{flex:1;min-width:0}
+.plist .pti.sorting{z-index:5;position:relative}
+.pgroup h3{display:flex;align-items:baseline;gap:8px}
+.pgroup h3 small{color:var(--mute);font-weight:500;font-size:12px}
+.projtag{background:transparent;border:0;padding:0;min-height:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;--pc:var(--c)}
+.projtag:hover{text-decoration:underline}
+.blrest{font-size:14px;color:var(--mute);margin:18px 2px 6px;font-weight:600}
+.projdel{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:0 6px}.projdel svg{width:17px;height:17px;flex:none}
+.projmeta .chip.nocat{opacity:1}
+.recsheet>label,.recsheet .grid2 label{display:flex;flex-direction:column;gap:4px;margin-top:10px}.recsheet .menu{margin-top:16px}
+/* volet de gauche : Actualiser rejoint le groupe du bas (Raccourcis, Réglages) */
+#nav button.navrefresh{margin-top:auto!important}
+#nav button.navrefresh~button.navkeys{margin-top:0}
+#nav button.navrefresh,#nav button.navkeys{padding:8px 12px}
+/* v3.2 : mode focus — une seule ligne d'actions (Terminée, Pause, ↺), réglages du temps discrets */
+.focus .fbtns{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.focus .fdone{display:inline-flex;align-items:center;gap:8px;order:0}
+.focus .fbtns>.big{order:1}.focus .fbtns>.freset{order:2}.focus .fbtns>.fall{order:3}
+.focus .fmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.focus .fmeta .fadj{display:inline-flex;flex-direction:row;gap:2px}
+.focus .fmeta .fadj button{min-width:0;min-height:28px;padding:0 9px;border:1px solid transparent;background:transparent;color:var(--mute);font-size:13px;border-radius:8px}
+.focus .fmeta .fadj button:hover{color:var(--ink);border-color:var(--line)}
+.focus .fsubh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.focus .fsubh h4{margin:0}
+.focus .ftop{flex-wrap:nowrap;gap:10px}
+.focus .ftop .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focus .ftopacts{flex:none}
+@media (max-width:720px){
+ .focus .ftopacts .fl{display:none}
+ .focus .ftopacts button{min-width:44px;min-height:44px;justify-content:center;padding:0}
+ .focus .fbtns{justify-content:center}
+ .focus .fmeta{justify-content:center}
+}
+@media (pointer:coarse){.focus .fmeta .fadj button{min-height:44px;min-width:44px}}
+/* v3.2 : focus harmonisé — titre en haut à gauche ; à gauche la lampe et le minuteur ensemble avec leurs commandes ; à droite la grosse case */
+.focus .fhead{margin:6px 0 18px}
+.focus .fhead .ftitle{margin:0;text-align:left}
+.focus .fhero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
+.focus .ftimer{display:flex;align-items:center;gap:28px;min-width:0}
+.focus .ftimer .flamp{flex:none;width:clamp(150px,20vw,220px)}
+.focus .ftimer .flampsvg{max-width:100%}
+.focus .ftimer .finfo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;text-align:left}
+.focus .fmeta{margin:0}
+.focus .fctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.focus .fctl .fadj{display:inline-flex;gap:2px;margin-left:2px}
+.focus .fctl .fadj button{min-width:0;min-height:36px;padding:0 10px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;border-radius:10px}
+.focus .fctl .fadj button:hover{color:var(--ink)}
+.focus .fdonebox{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 8px}
+.focus .fdonebox .fchk{width:104px;height:104px;min-height:104px;border-width:3px}
+.focus .fdonebox .fchk svg{width:52px;height:52px}
+.focus .fdonebox .fchkl{font-size:15px;color:var(--mute);font-weight:500}
+.focus .fdonebox .fall{margin-top:2px}
+@media (max-width:720px){
+ .focus .fhead{text-align:center}.focus .fhead .ftitle{text-align:center}
+ .focus .fhero{grid-template-columns:1fr;gap:22px;justify-items:center}
+ .focus .ftimer{flex-direction:column;gap:10px}
+ .focus .ftimer .finfo{align-items:center;text-align:center}
+ .focus .fctl{justify-content:center}
+ .focus .fdonebox .fchk{width:84px;height:84px;min-height:84px}
+}
+@media (pointer:coarse){.focus .fctl .fadj button{min-height:44px}}
+.focus .fctl .fadj{flex-direction:row}
+@media (max-width:720px){.focus .fhead,.focus .fhead .ftitle{text-align:left}}
+/* v3.2 : horloge du jour — petit cadran fin à côté de la date */
+.dclock{--gold:#C9A24A;display:inline-flex;align-items:center;gap:7px;background:transparent;border:0;padding:0 2px;min-height:0;cursor:pointer;margin-left:12px;color:var(--mute);font:inherit;border-radius:8px;vertical-align:middle}
+.dclock svg{width:22px;height:22px;overflow:visible}
+.dclock .cface{fill:none;stroke:currentColor;stroke-width:2.4;opacity:.55}
+.dclock .cm{fill:var(--gold)}
+.dclock .hh{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.dclock .mh{stroke:var(--ink);stroke-width:3.4;stroke-linecap:round}
+.dclock .cc{fill:var(--gold)}
+.dclock .cdig{font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--mute)}
+.dclock:hover .cdig{color:var(--ink)}
+.dclock .hands{transform-origin:32px 32px;transform-box:view-box}
+.dclock.wow svg{animation:clockwow 1.4s cubic-bezier(.3,.7,.2,1)}.dclock.wow .hands{animation:handspin 1.4s cubic-bezier(.3,.7,.2,1)}
+@keyframes clockwow{0%{transform:scale(1)}30%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes handspin{0%{transform:rotate(0)}100%{transform:rotate(720deg)}}
+.cstars{--gold:#D4B05A;position:fixed;width:0;height:0;pointer-events:none;z-index:9999}
+.cstars i{position:absolute;left:-6px;top:-8px;font-style:normal;font-size:14px;color:var(--gold);opacity:0;animation:cstar 1.5s ease-out forwards;animation-delay:var(--d)}
+@keyframes cstar{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1.1) rotate(90deg);opacity:0}}
+/* habitudes et suggestions : un seul bloc sous « Ajouter une tâche », même forme de pastilles */
+.daysugs{display:flex;flex-direction:column;gap:8px;margin:-2px 0 14px}
+.daysugs .hbpills,.daysugs .sugrow{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.daysugs .dslbl{width:86px;flex:none;font-size:12px;letter-spacing:.02em}
+.daysugs .hbpill,.daysugs .sugchip{height:32px}
+.daysugs .sugchip{border-radius:999px}
+.daysugs .sugchip button{min-height:0;height:100%}
+@media (max-width:720px){.daysugs .dslbl{width:100%}}
+.dclock svg{width:26px;height:26px}
+.dclock .cface{fill:color-mix(in srgb,var(--gold) 8%,transparent);stroke:color-mix(in srgb,var(--gold) 70%,var(--mute));opacity:1;stroke-width:2.6}
+.daysugs .sugchip{max-width:100%;min-width:0}
+.daysugs .sugchip button[data-act="sugadd"]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:30px}
+.daysugs .sugchip small{margin-left:6px}
+@media (max-width:720px){.daysugs .sugchip small{display:none}}
+
+/* bouton de bascule liste / grand agenda : toujours au même endroit, juste à gauche du bouton du volet de droite */
+@media (min-width:721px){
+ #main .head .layoutbtn{position:fixed;z-index:31;top:18px;right:52px;width:34px;min-width:34px;height:34px;min-height:34px;border:0;background:transparent;color:var(--mute);border-radius:8px;box-shadow:none}
+ #main .head .layoutbtn:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+ #main .head .layoutbtn svg{width:18px;height:18px}
+}
+@media (min-width:761px){body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}}
+.stabs button{white-space:nowrap}

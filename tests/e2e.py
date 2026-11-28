@@ -1984,12 +1984,20 @@ def _(c):
       S.tasks.push(mk({id:'due1',title:'Payer la facture',day:null,due:addDays(d,1),est:10}));
       S.habits=[{id:'hs',name:'Étirements',kind:'build',freq:'daily',icon:'lotus',est:5,log:{},skip:[],created:Date.now()}];save();render()}""")
     tick(pg, 200)
-    txt = pg.inner_text('#main .sugrow')
+    txt = pg.inner_text('#main .daysugs')
     assert 'Payer la facture' in txt and 'Lessive' in txt and 'Étirements' in txt and 'souvent le' in txt, txt
     pg.click('#main .sugrow [data-act="sugadd"][data-k="b-due1"]'); tick(pg, 150)
     assert st(pg, "T('due1').day") == d()
+    n0 = pg.locator('#main .sugrow .sugchip').count()
     pg.click('#main .sugrow [data-act="sugno"] >> nth=0'); tick(pg, 150)
-    assert pg.locator('#main .sugrow .sugchip:not([class*=skind])').count() == 1
+    assert pg.locator('#main .sugrow .sugchip').count() == n0 - 1
+    # seulement des tâches du jour : ni routine, ni habitude, ni projet à créer
+    assert pg.locator('#main .sugrow [data-act="ssugadd"]').count() == 0
+    # la suite d'un projet et une routine prévue dans 2 jours sont proposées
+    pg.evaluate("""()=>{S.days[today()].sugNo=[];S.projects.push({id:'PS',name:'Salon',done:false});S.tasks.push(mk({id:'pn',title:'Poncer le mur',day:null,proj:'PS',po:0}));
+      S.tasks.push(mk({id:'rx',title:'Arroser',day:addDays(today(),2),recurId:'R1'}));S.tasks=S.tasks.filter(t=>!['s1'].includes(t.id));save();render()}"""); tick(pg, 150)
+    txt = st(pg, "daySugs(today()).map(x=>x.k).join(',')")
+    assert 'p-pn' in txt and 'r-rx' in txt, txt
     assert st(pg, "S.chat.length") == 0
     assert not errs, errs; ctx.close()
 
@@ -2073,6 +2081,104 @@ def _(c):
     pg.evaluate("()=>{sideTab='cal';go('today')}"); tick(pg, 150)
     hit = pg.evaluate("""()=>['.card .chk','.card .cmore','.card .play'].map(q=>{const e=document.querySelector('#main '+q),b=e.getBoundingClientRect();const x=document.elementFromPoint(b.left+b.width/2-15,b.top+b.height/2);return !!(x&&x.closest(q))})""")
     assert all(hit), hit
+    assert not errs, errs; ctx.close()
+
+@test('v3.2 : projets — ordre des tâches, suppression, marque, Plus tard groupé par projet dans tous les tris')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=S.projects||[];S.projects.push({id:'PX',name:'Atelier',end:null,done:false});
+      ['Vider','Peindre','Ranger'].forEach((x,i)=>{addTask(x+' l’atelier +atelier',null)});
+      S.tasks.push(mk({id:'solo',title:'Idée hors projet',day:null,due:'2026-01-01'}));save();go('projects')}""")
+    tick(pg, 200)
+    ids = st(pg, "projTasks('PX').map(t=>t.title)"); assert ids == ['Vider l’atelier','Peindre l’atelier','Ranger l’atelier'], ids
+    last = st(pg, "projTasks('PX')[2].id")
+    pg.click(f'#main .pti[data-sid="{last}"] .ctitle', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="mvtop"]'); tick(pg, 150)
+    assert st(pg, "projTasks('PX')[0].id") == last
+    # poignée : le premier redescend en dernier
+    g = pg.locator(f'#main .pti[data-sid="{last}"] [data-sgrip]').bounding_box(); dst = pg.locator('#main #proj-PX .pti').nth(2).bounding_box()
+    pg.mouse.move(g['x']+4, g['y']+8); pg.mouse.down(); pg.mouse.move(g['x']+4, dst['y']+dst['height']-4, steps=10); pg.mouse.up(); tick(pg, 150)
+    assert st(pg, "projTasks('PX')[2].id") == last, st(pg, "projTasks('PX').map(t=>t.title)")
+    # Plus tard : le projet reste groupé, même trié par échéance
+    pg.evaluate("()=>{lsSet('journee.blsort','due');go('backlog')}"); tick(pg, 150)
+    assert pg.locator('#main .pgroup').count() == 1 and pg.locator('#main .pgroup .card').count() == 3
+    assert 'Hors projet' in pg.inner_text('#main')
+    # la marque du projet ouvre le projet
+    pg.click('#main .pgroup .card .pchip >> nth=0'); tick(pg, 200)
+    assert st(pg, "view") == 'projects'
+    # suppression : garder les tâches
+    pg.click('#main #proj-PX [data-act="projdel"]'); tick(pg, 100)
+    pg.click('#modal [data-act="projdelgo"][data-w=""]'); tick(pg, 150)
+    assert st(pg, "!proj('PX')") and st(pg, "S.tasks.filter(t=>/atelier/.test(t.title)&&!t.proj).length") == 3
+    # pas de suggestion de projet sous « Ajouter une tâche »
+    assert st(pg, "!sugHtml(today()).includes('Projet :')")
+    # tâche avec sous-tâches → projet ; la suite est proposée quand une tâche est faite
+    pg.evaluate("""()=>{S.tasks.push(mk({id:'big',title:'Monter le décor',day:today(),channel:null,subtasks:[{id:'s1',t:'Plans',d:false},{id:'s2',t:'Achats',d:false}]}));save();go('today')}"""); tick(pg, 150)
+    pg.click('#main .card[data-id="big"] .ctitle', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="toproj"]'); tick(pg, 200)
+    pid = st(pg, "S.projects.find(p=>p.name==='Monter le décor').id")
+    assert st(pg, f"projTasks('{pid}').map(t=>t.title).join(',')") == 'Plans,Achats' and st(pg, "!T('big')")
+    first = st(pg, f"projTasks('{pid}')[0].id")
+    pg.click(f'#main #proj-{pid} [data-act="totoday"][data-id="{first}"]'); tick(pg, 150)
+    assert st(pg, f"T('{first}').day===today()")
+    pg.evaluate(f"()=>toggleDone('{first}')"); tick(pg, 700)
+    assert 'Achats' in pg.inner_text('#toast'), pg.inner_text('#toast')
+    pg.click('#toast [data-act="toastact"]'); tick(pg, 150)
+    assert st(pg, f"projTasks('{pid}')[0].day===today()")
+    pg.evaluate("()=>lsDel('journee.blsort')")
+    assert not errs, errs; ctx.close()
+
+@test('v3.2 : routine modifiable (fiche), devient une habitude avec sous-tâches, suppression')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.recurring.push({id:'RR',title:'Arroser',rule:'daily',from:today(),skip:[],est:10});genRecurring();save();go('habits')}""")
+    tick(pg, 200)
+    pg.click('#main .recrow[data-sid="RR"] b'); tick(pg, 150)
+    assert pg.locator('#modal .recsheet').count() == 1
+    pg.fill('#modal [data-rf="subs"]', 'Balcon\nSalon'); pg.locator('#modal [data-rf="subs"]').blur(); tick(pg, 150)
+    assert st(pg, "S.recurring.find(r=>r.id==='RR').subs.join(',')") == 'Balcon,Salon'
+    assert st(pg, "S.tasks.find(t=>t.recurId==='RR'&&t.day===today()).subtasks.map(x=>x.t).join(',')") == 'Balcon,Salon'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    pg.click('#main .recrow[data-sid="RR"] b'); tick(pg, 150)
+    pg.click('#modal [data-act="rectohab"]'); tick(pg, 200)
+    h = st(pg, "S.habits.find(h=>h.name==='Arroser')"); assert h and h['subs'] == ['Balcon','Salon'], h
+    assert st(pg, "!S.recurring.some(r=>r.id==='RR')")
+    t = st(pg, f"S.tasks.find(t=>t.habitId==='{h['id']}'&&t.day===today())"); assert t and len(t['subtasks']) == 2, t
+    # une tâche d'habitude n'a pas de choix de projet
+    pg.evaluate(f"()=>openTask('{t['id']}')"); tick(pg, 150)
+    assert pg.locator('#modal [data-f="proj"]').count() == 0
+    assert not errs, errs; ctx.close()
+
+@test('v3.2 : une tâche en focus envoyée à demain ou en Plus tard arrête le focus ; Actualiser en bas du volet')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
+    pg.evaluate(f"()=>openFocus('{id}')"); tick(pg, 200)
+    assert st(pg, "!!S.running")
+    pg.evaluate(f"()=>{{moveTask('{id}',addDays(today(),1));render()}}"); tick(pg, 200)
+    assert st(pg, "!S.running") and st(pg, "!focusOn"), st(pg, "S.running")
+    r = pg.locator('#nav .navrefresh').bounding_box(); k = pg.locator('#nav .navkeys').bounding_box()
+    assert 0 <= k['y'] - (r['y'] + r['height']) < 12, (r, k)
+    assert not errs, errs; ctx.close()
+
+@test('v3.2 : horloge du jour qui avance ; surprise quand la dernière tâche du jour est cochée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 15))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    assert pg.locator('#main .dclock').count() == 1
+    assert pg.inner_text('#main .dclock .cdig') == '10:15'
+    assert pg.locator('#main .dline .dclock').count() == 1
+    m0 = pg.get_attribute('#main .dclock [data-live="cm"]', 'transform')
+    tick(pg, 61000)
+    assert pg.inner_text('#main .dclock .cdig') == '10:16'
+    assert pg.get_attribute('#main .dclock [data-live="cm"]', 'transform') != m0
+    pg.evaluate("()=>{dayTasks(today()).filter(t=>!t.done).slice(1).forEach(t=>{t.done=true});save();render()}"); tick(pg, 100)
+    last = st(pg, "dayTasks(today()).find(t=>!t.done).id")
+    pg.evaluate(f"()=>toggleDone('{last}')"); tick(pg, 400)
+    assert pg.locator('.cstars').count() == 1 and 'Journée bouclée' in pg.inner_text('#toast')
     assert not errs, errs; ctx.close()
 
 def main():
