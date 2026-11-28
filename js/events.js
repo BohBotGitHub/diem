@@ -198,6 +198,7 @@ document.addEventListener('click',async e=>{
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}
   case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel)t.channel=to});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
+  case'recnew':{S.recurring=S.recurring||[];const r={id:uid(),title:'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'recsheet':if(!e.target.closest('[data-sgrip]'))recSheet(b.dataset.id);break;
   case'rectohab':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const h=recToHabit(r);save();render();toast('« '+h.name+' » est maintenant une habitude · ⌘/Ctrl Z pour annuler');break}
   case'recdel':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const t0=today();S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0));S.tasks.filter(t=>t.recurId===r.id).forEach(t=>t.recurId=null);save();render();toast('Routine supprimée · ⌘/Ctrl Z pour annuler');break}
@@ -600,7 +601,7 @@ function keepUnder(b){
 }
 
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
-const UNDO_ACTS=new Set(['rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
+const UNDO_ACTS=new Set(['recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
 const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}

@@ -69,23 +69,27 @@ function hbMonthGrid(h,m0){
  for(let k=1;k<=nd;k++){const d=ymd(new Date(y,mo,k)),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0;
   cells+=`<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${k}">${k}</button>`}
  return `<div class="hbgrid">${['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('')}${cells}</div>`}
+// une semaine type : du lundi au dimanche de la semaine en cours, avec le jour en clair
+function hbWeekGrid(h){const w=monday(today()),t0=today();
+ return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0,j=parseYmd(d).getDate();
+  return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b><span>${j}</span></button>`}).join('')}</div>`}
 function hbCard(h){
  const f=hbForce(h),wk=h.freq==='week'?`<span class="hbwk">${hbWeekCount(h,today())}/${h.n||1} cette semaine</span>`:'';
  return `<div class="hbcard${h.paused?' paused':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
   <div class="hbtop">${hbIcon(h.icon)}<div class="hbname"><b>${esc(h.name)}</b><small>${h.kind==='quit'?'À arrêter · ':''}${hbFreqLabel(h)}${h.channel?' · '+esc(nodeLabel(h.channel)):''}${h.toDay&&h.est?' · '+fmtMin(h.est)+' dans ta journée':''}${h.paused?' · en pause':''}</small></div>
   <button class="sm ghost" data-act="hbedit" data-h="${h.id}">Modifier</button></div>
   <div class="hbstats"><span><b>${hbStreakLabel(h)}</b> de série</span><span class="hbforce"><b>${f} %</b> de force<i style="--f:${f}%"></i></span>${wk}</div>
-  ${hbMonthGrid(h)}</div>`}
+  ${hbWeekGrid(h)}</div>`}
 function viewHabits(){
  const hs=habits();
  return `<div class="head"><div><h1>Habitudes & routines</h1><div class="sub">De toutes petites étapes, un jour après l’autre. Un jour manqué ne remet pas tout à zéro.</div></div><div class="acts">${(S.habits||[]).length?genieBtn('habits',null,'Ajuster'):''}<button class="pri" data-act="hbnew">${ico('plus')} Nouvelle habitude</button></div></div>
- ${(()=>{const h=structSugHtml(['habit','routine']);return h?`<div class="sugrow"><span class="mute">Suggestions</span>${h}</div>`:''})()}
+ ${(()=>{const h=structSugHtml(['habit']);return h?`<div class="sugrow"><span class="mute">Suggestions</span>${h}</div>`:''})()}
  ${hs.length?`<div class="hblist" data-sort="hab">${hs.map(hbCard).join('')}</div>`:`<div class="empty"><p><b>Aucune habitude pour l’instant.</b></p><p class="mute">Commence petit : une seule habitude, facile à tenir. Tu pourras l’alléger ou la mettre en pause pendant la revue de la semaine.</p><button class="pri" data-act="hbnew">Créer ma première habitude</button></div>`}
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
  ${recListHtml()}
  <div style="margin-top:26px">${tplHtml()}</div>`}
 // routines (tâches qui reviennent) : liste, avec leur rythme et leur place dans la journée
-function recListHtml(){const rs=S.recurring||[];if(!rs.length)return '';return `<h2 class="prsec" style="margin-top:28px">Routines</h2><div class="reclist" data-sort="rec">${rs.map(r=>`<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la routine">${SGRIP}<b>${esc(r.title)}</b><span class="mute">${esc((RULES[r.rule]||'').toLowerCase())}${r.rule==='weekly'?' · '+['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][r.dow||0]:''}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`).join('')}</div>`}
+function recListHtml(){const rs=S.recurring||[],sg=structSugHtml(['routine'],4);return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">des tâches qui reviennent seules dans ta journée</span><span class="sp"></span><button class="sm pri" data-act="recnew">${ico('plus')} Nouvelle routine</button></div>${sg?`<div class="sugrow"><span class="mute">Suggestions</span>${sg}</div>`:''}${rs.length?'':'<p class="mute">Aucune routine pour l’instant.</p>'}<div class="reclist" data-sort="rec">${rs.map(r=>`<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la routine">${SGRIP}<b>${esc(r.title)}</b><span class="mute">${esc((RULES[r.rule]||'').toLowerCase())}${r.rule==='weekly'?' · '+['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][r.dow||0]:''}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`).join('')}</div>`}
 
 // pastilles en haut d'Aujourd'hui (6 au plus)
 function hbPills(d){

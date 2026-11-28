@@ -2011,8 +2011,9 @@ def _(c):
       S.archive=(S.archive||[]).concat(a);
       ['Peindre le salon','Choisir rideaux salon','Mesurer le salon'].forEach((t,i)=>S.tasks.push(mk({id:'ps'+i,title:t,day:null})));save();go('habits')}""")
     tick(pg, 200)
-    txt = pg.inner_text('#main .sugrow')
+    txt = pg.inner_text('#main')
     assert 'Routine : Lessive' in txt and 'Habitude : Méditation' in txt, txt
+    assert 'Routine : Courses' not in txt  # les idées toutes faites ne viennent que sans historique
     pg.click('#main [data-act="ssugadd"][data-k="r:lessive"]'); tick(pg, 150)
     r = st(pg, "S.recurring.find(r=>r.title==='Lessive')"); assert r and r['rule'] == 'weekly' and r['dow'] == datetime.date.fromisoformat(d()).isoweekday() % 7, r
     pg.click('#main [data-act="ssugadd"][data-k="h:meditation"]'); tick(pg, 150)
@@ -2101,11 +2102,16 @@ def _(c):
     pg.mouse.move(g['x']+4, g['y']+8); pg.mouse.down(); pg.mouse.move(g['x']+4, dst['y']+dst['height']-4, steps=10); pg.mouse.up(); tick(pg, 150)
     assert st(pg, "projTasks('PX')[2].id") == last, st(pg, "projTasks('PX').map(t=>t.title)")
     # Plus tard : le projet reste groupé, même trié par échéance
-    pg.evaluate("()=>{lsSet('journee.blsort','due');go('backlog')}"); tick(pg, 150)
-    assert pg.locator('#main .pgroup').count() == 1 and pg.locator('#main .pgroup .card').count() == 3
-    assert 'Hors projet' in pg.inner_text('#main')
+    # Plus tard : chaque tri fait ses groupes (comme les catégories)
+    pg.evaluate("()=>{lsSet('journee.blsort','proj');go('backlog')}"); tick(pg, 150)
+    assert pg.locator('#main .group[data-g="PX"] .card').count() == 3 and 'Sans projet' in pg.inner_text('#main')
+    pg.evaluate("()=>{const t=T('solo');t.day=null;t.block=null;lsSet('journee.blsort','due');render()}"); tick(pg, 150)
+    assert pg.locator('#main .group[data-g="late"] .card[data-id="solo"]').count() == 1 and 'Sans échéance' in pg.inner_text('#main')
+    pg.evaluate("()=>{T('solo').prio='high';lsSet('journee.blsort','prio');render()}"); tick(pg, 150)
+    assert pg.locator('#main .group[data-g="high"] .card[data-id="solo"]').count() == 1 and 'Priorité normale' in pg.inner_text('#main')
+    pg.evaluate("()=>{lsSet('journee.blsort','proj');render()}"); tick(pg, 150)
     # la marque du projet ouvre le projet
-    pg.click('#main .pgroup .card .pchip >> nth=0'); tick(pg, 200)
+    pg.click('#main .group[data-g="PX"] .card .pchip >> nth=0'); tick(pg, 200)
     assert st(pg, "view") == 'projects'
     # suppression : garder les tâches
     pg.click('#main #proj-PX [data-act="projdel"]'); tick(pg, 100)

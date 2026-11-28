@@ -220,30 +220,40 @@ function editTpl(id){
 }
 function tplHtml(){
  const tps=S.templates||[],sug=tplSuggestions();
- return `<div class="tpls"><div class="row" style="margin-bottom:8px"><h2 style="font-size:18px">Routines et modèles</h2><span class="sp"></span><button class="sm" data-act="tplfromday">Depuis aujourd’hui</button><button class="sm pri" data-act="tplnew">+ Nouveau modèle</button></div>
+ return `<div class="tpls"><div class="row" style="margin-bottom:8px"><h2 style="font-size:18px">Modèles de liste</h2><span class="sp"></span><button class="sm" data-act="tplfromday">Depuis aujourd’hui</button><button class="sm pri" data-act="tplnew">+ Nouveau modèle</button></div>
  ${tps.length?`<div class="tplgrid" data-sort="tpl">${tps.map(tp=>`<div class="tpl" data-sid="${tp.id}"><div class="row">${SGRIP}<b>${esc(tp.name)}</b><span class="sp"></span><button class="sm ghost" data-act="tpledit" data-id="${tp.id}">Modifier</button></div><small class="mute">${tp.items.length} tâche${tp.items.length>1?'s':''} · ${fmtMin(tp.items.reduce((a,i)=>a+(i.est||0),0))}</small><div class="tplitems">${tp.items.slice(0,5).map(i=>esc(i.title)).join(' · ')}${tp.items.length>5?' …':''}</div><div class="row"><button class="sm pri" data-act="tplapply" data-id="${tp.id}" data-day="${today()}">Aujourd’hui</button><button class="sm" data-act="tplapply" data-id="${tp.id}" data-day="${addDays(today(),1)}">Demain</button></div></div>`).join('')}</div>`:'<p class="mute">Crée des listes réutilisables (routine du matin, ménage, préparation de voyage) et ajoute-les à un jour en un clic. Aussi depuis la palette Cmd+K.</p>'}
- ${sug.length?`<div class="tplsug"><small class="mute">Suggestions d’après ton historique :</small>${sug.map(x=>`<div class="pitem"><div><b>Routine ${esc(ch(x.c).name)}</b><small class="mute">${x.items.map(i=>esc(i.title)+' ('+fmtMin(i.est)+')').join(' · ')}</small></div><button class="sm" data-act="tplsug" data-c="${esc(x.c)}">Créer</button></div>`).join('')}</div>`:''}</div>`;
+ ${sug.length?`<div class="tplsug"><small class="mute">Suggestions d’après ton historique :</small>${sug.map(x=>`<div class="pitem"><div><b>Modèle ${esc(ch(x.c).name)}</b><small class="mute">${x.items.map(i=>esc(i.title)+' ('+fmtMin(i.est)+')').join(' · ')}</small></div><button class="sm" data-act="tplsug" data-c="${esc(x.c)}">Créer</button></div>`).join('')}</div>`:''}</div>`;
 }
 
 /* ---------- vue Backlog ---------- */
 let blFilter='';
 function blApply(){const q=blFilter.trim().toLowerCase();document.querySelectorAll('#main .card[data-id]').forEach(c=>{const t=T(c.dataset.id);c.style.display=!q||(t&&(t.title+' '+(t.notes||'')).toLowerCase().includes(q))?'':'none'});document.querySelectorAll('#main .group').forEach(g=>{g.style.display=[...g.querySelectorAll('.card[data-id]')].some(c=>c.style.display!=='none')?'':'none'})}
 function viewBacklog(){
- const all=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order),aps=(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)),apIds=new Set(aps.map(p=>p.id)),ts=all.filter(t=>!apIds.has(t.proj));
- const gkey=t=>{const p=pathOf(t.channel);return p.length?(p[1]||p[0]).id:null};const groups=hasTree()?[...S.channels.filter(c=>c.lvl===1).sort((a,b)=>(pillarOf(a.id).o-pillarOf(b.id).o)||(a.o-b.o)).map(c=>({c,items:ts.filter(t=>gkey(t)===c.id)})),...pillars().map(c=>({c,items:ts.filter(t=>gkey(t)===c.id)})),{c:null,items:ts.filter(t=>!ch(t.channel))}].filter(g=>g.items.length):[...S.channels.map(c=>({c,items:ts.filter(t=>t.channel===c.id)})),{c:null,items:ts.filter(t=>!ch(t.channel))}].filter(g=>g.items.length);
+ const ts=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order);
+ const gkey=t=>{const p=pathOf(t.channel);return p.length?(p[1]||p[0]).id:null};
  const so=lsGet('journee.blsort')||'cat',PR={high:0,'':1,low:2},bk=t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`);
- const SORTS=[['cat','Catégorie','tag'],['due','Échéance','clock'],['prio','Priorité','star'],['est','Durée','clock'],['new','Récentes','plus'],['old','Anciennes','left']];
- const cmp=so==='cat'?projCmp:so==='due'?(a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:a.order-b.order:so==='prio'?(a,b)=>(PR[a.prio||'']-PR[b.prio||''])||a.order-b.order:so==='est'?(a,b)=>((a.est||999)-(b.est||999))||a.order-b.order:so==='new'?(a,b)=>(b.created||0)-(a.created||0)||b.order-a.order:(a,b)=>(a.created||0)-(b.created||0)||a.order-b.order;
- const sorted=so==='cat'?null:[...ts].sort(cmp);
- // les tâches d'un projet restent ensemble, quel que soit le tri (le tri s'applique à l'intérieur)
- const pgroups=aps.map(p=>({p,items:all.filter(t=>t.proj===p.id).sort(cmp)})).filter(g=>g.items.length);
- const pgHtml=pgroups.map(g=>`<div class="group pgroup" style="--c:${esc(projColor(g.p))}"><h3><button class="projtag" data-act="goproj" data-id="${esc(g.p.id)}" title="Ouvrir le projet">${PROJ_MARK}${esc(g.p.name)}</button><small>${g.items.length} tâche${g.items.length>1?'s':''}</small></h3><div class="list" data-drop="backlog">${g.items.map(bk).join('')}</div></div>`).join('');
- const sortbar=`<div class="blsort" role="radiogroup" aria-label="Trier le backlog"><span>Trier</span>${SORTS.map(([v,l,i])=>`<button role="radio" aria-checked="${so===v}" class="${so===v?'on':''}" data-act="blsort" data-v="${v}">${l}</button>`).join('')}</div>`;
- return `<div class="head"><div><h1>Plus tard</h1><div class="sub kicker">${all.length} tâche${all.length>1?'s':''} sans jour : idées et choses à caser</div></div><div class="acts">${all.length?genieBtn('backlog',null,'Trier'):''}</div></div>
+ const SORTS=[['cat','Catégorie'],['proj','Projet'],['due','Échéance'],['prio','Priorité'],['est','Durée'],['new','Récentes'],['old','Anciennes']];
+ const cmp=so==='proj'?projCmp:so==='due'?(a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:a.order-b.order:so==='prio'?(a,b)=>(PR[a.prio||'']-PR[b.prio||''])||a.order-b.order:so==='est'?(a,b)=>((a.est||999)-(b.est||999))||a.order-b.order:so==='new'?(a,b)=>(b.created||0)-(a.created||0)||b.order-a.order:so==='old'?(a,b)=>(a.created||0)-(b.created||0)||a.order-b.order:(a,b)=>a.order-b.order;
+ // chaque tri range les tâches en groupes, comme le tri par catégorie : un groupe par priorité, par échéance, par durée…
+ const t0=today(),wk=addDays(t0,7),mo=addDays(t0,31),ago=t=>Math.floor((Date.now()-(t.created||0))/864e5);
+ const G=(k,label,f,o={})=>({k,label,f,...o});
+ const DEF={
+  cat:()=>hasTree()?[...S.channels.filter(c=>c.lvl===1).sort((a,b)=>(pillarOf(a.id).o-pillarOf(b.id).o)||(a.o-b.o)).map(c=>G(c.id,'',t=>gkey(t)===c.id,{c})),...pillars().map(c=>G(c.id,'',t=>gkey(t)===c.id,{c})),G('none','Sans catégorie',t=>!ch(t.channel))]:[...S.channels.map(c=>G(c.id,'',t=>t.channel===c.id,{c})),G('none','Sans catégorie',t=>!ch(t.channel))],
+  proj:()=>[...(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(p=>G(p.id,'',t=>t.proj===p.id,{p})),G('none','Sans projet',t=>!t.proj||!proj(t.proj)||proj(t.proj).done)],
+  due:()=>[G('late','En retard',t=>t.due&&t.due<t0),G('week','Dans les 7 jours',t=>t.due&&t.due>=t0&&t.due<=wk),G('month','Dans le mois',t=>t.due&&t.due>wk&&t.due<=mo),G('later','Plus loin',t=>t.due&&t.due>mo),G('none','Sans échéance',t=>!t.due)],
+  prio:()=>[G('high','Priorité haute',t=>t.prio==='high'),G('mid','Priorité normale',t=>!t.prio),G('low','Priorité basse',t=>t.prio==='low')],
+  est:()=>[G('s','15 min ou moins',t=>t.est&&t.est<=15),G('m','De 15 min à 1 h',t=>t.est>15&&t.est<=60),G('l','Plus d’1 h',t=>t.est>60),G('none','Sans durée',t=>!t.est)],
+  new:()=>[G('w','Cette semaine',t=>ago(t)<7),G('m','Ce mois-ci',t=>ago(t)>=7&&ago(t)<31),G('o','Plus ancien',t=>ago(t)>=31)],
+ };
+ DEF.old=()=>DEF.new().reverse();
+ const used=new Set(),groups=DEF[so]().map(g=>{const items=ts.filter(t=>!used.has(t.id)&&g.f(t)).sort(cmp);items.forEach(t=>used.add(t.id));return {...g,items}}).filter(g=>g.items.length);
+ const gh=g=>g.c?`<span class="chip" style="--c:${esc(g.c.color)}">${esc(g.c.lvl===1?pillarOf(g.c.id).name+' › '+g.c.name:g.c.name)}</span>`:g.p?`<button class="projtag" data-act="goproj" data-id="${esc(g.p.id)}" style="--pc:${esc(projColor(g.p))}" title="Ouvrir le projet">${PROJ_MARK}${esc(g.p.name)}</button>`:esc(g.label);
+ const sortbar=`<div class="blsort" role="radiogroup" aria-label="Trier le backlog"><span>Trier</span>${SORTS.map(([v,l])=>`<button role="radio" aria-checked="${so===v}" class="${so===v?'on':''}" data-act="blsort" data-v="${v}">${l}</button>`).join('')}</div>`;
+ return `<div class="head"><div><h1>Plus tard</h1><div class="sub kicker">${ts.length} tâche${ts.length>1?'s':''} sans jour : idées et choses à caser</div></div><div class="acts">${ts.length?genieBtn('backlog',null,'Trier'):''}</div></div>
  ${addForm(null,'Ajouter pour plus tard… (une par ligne, ex. « Réserver le garage 1h #admin »)')}
  ${(S.dump||'').trim()?`<details class="olddump"><summary>Ton ancien braindump (${(S.dump||'').split('\n').filter(x=>x.trim()).length} lignes)</summary><textarea data-dump rows="6">${esc(S.dump)}</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button class="sm" data-act="dumptotasks">Une tâche par ligne</button></div></details>`:''}
- ${all.length>1?`<div class="bltools">${all.length>6?`<label class="blfilter">${ico('search')}<input data-blf placeholder="Filtrer le backlog…" aria-label="Filtrer le backlog" value="${esc(blFilter)}"></label>`:''}${sortbar}</div>`:''}
- <div class="list" data-drop="backlog" style="gap:0">${pgHtml}${pgHtml&&ts.length?'<h3 class="blrest">Hors projet</h3>':''}${sorted?`<div class="list" data-drop="backlog">${sorted.map(bk).join('')}</div>`:groups.length?groups.map(g=>`<div class="group"><h3>${g.c?`<span class="chip" style="--c:${esc(g.c.color)}">${esc(g.c.lvl===1?pillarOf(g.c.id).name+' › '+g.c.name:g.c.name)}</span>`:'Sans catégorie'}</h3><div class="list" data-drop="backlog">${g.items.map(t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`)).join('')}</div></div>`).join(''):pgHtml?'':'<div class="empty">Backlog vide. Les tâches sans date atterrissent ici.</div>'}</div>`;
+ ${ts.length>1?`<div class="bltools">${ts.length>6?`<label class="blfilter">${ico('search')}<input data-blf placeholder="Filtrer le backlog…" aria-label="Filtrer le backlog" value="${esc(blFilter)}"></label>`:''}${sortbar}</div>`:''}
+ <div class="list" data-drop="backlog" style="gap:0">${groups.length?groups.map(g=>`<div class="group" data-g="${esc(g.k)}"><h3>${gh(g)}<small class="gcount">${g.items.length}</small></h3><div class="list" data-drop="backlog">${g.items.map(bk).join('')}</div></div>`).join(''):'<div class="empty">Backlog vide. Les tâches sans date atterrissent ici.</div>'}</div>`;
 }
 
 /* ---------- vue Semaine (revue) : projets et chiffres ---------- */
@@ -579,6 +589,8 @@ function structSugs(){
   const by=[0,0,0,0,0,0,0];ds.forEach(d=>by[parseYmd(d).getDay()]++);const wd=by.indexOf(Math.max(...by));
   if(by[wd]>=3&&!no.has('r:'+k))out.push({k:'r:'+k,kind:'routine',title:h.t,why:`faite ${by[wd]} ${JOURS[wd]}s sur les 8 dernières semaines`,dow:wd,est:avg?Math.max(5,Math.round(avg/5)*5):0});
  }
+ // pas encore assez d'historique pour une routine : quelques idées courantes, que tu choisis ou écartes
+ if(!out.some(x=>x.kind==='routine'))[['Faire le point budget',0,20],['Préparer la semaine',0,20],['Ménage',6,45],['Courses',6,45],['Sortir les poubelles',2,5]].forEach(([title,dow,est])=>{const k=norm(title).trim();if(!known.has(k)&&!no.has('ri:'+k))out.push({k:'ri:'+k,kind:'routine',title,why:'idée · chaque '+JOURS[dow],dow,est})});
  // projet : au moins 3 tâches à faire, hors projet, qui partagent un mot important
  const open=S.tasks.filter(t=>!t.done&&!t.proj&&!t.recurId&&!t.habitId),words={};
  open.forEach(t=>{new Set(norm(t.title).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>=5&&!STOPW.has(w))).forEach(w=>{(words[w]=words[w]||[]).push(t.id)})});
