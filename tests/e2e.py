@@ -2181,6 +2181,39 @@ def _(c):
     assert pg.locator('.cstars').count() == 1 and 'Journée bouclée' in pg.inner_text('#toast')
     assert not errs, errs; ctx.close()
 
+@test('v3.2.1 : focus flottant (fenêtre image dans l’image) : minuteur, pause, terminée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    # Chromium fournit la vraie fenêtre image dans l'image ; sinon on la simule
+    pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return {document:d,close(){},addEventListener(){}}}}})}""")
+    id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
+    pg.evaluate(f"()=>openFocus('{id}')"); tick(pg, 200)
+    pg.click('#focus [data-act="focuspip"]'); tick(pg, 300)
+    P = "pipWin.document"
+    assert st(pg, f"{P}.querySelector('.piptitle').textContent") == st(pg, f"T('{id}').title")
+    assert st(pg, "!!S.running")
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
+    assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').textContent") == 'Reprendre'
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
+    assert st(pg, f"T('{id}').done") and st(pg, "!pipWin")
+    assert not errs, errs; ctx.close()
+
+@test('v3.2.1 : rituel express en un écran (⇧P) : heures, tâches, phrase, journée planifiée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.keyboard.press('Shift+P'); tick(pg, 200)
+    assert pg.locator('#sheet .xlist .rrow').count() == st(pg, "dayTasks(today()).filter(t=>!t.done).length")
+    id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
+    pg.click(f'#sheet [data-act="mv"][data-id="{id}"][data-to="backlog"]'); tick(pg, 150)
+    assert st(pg, f"!T('{id}').day")
+    pg.fill('#sheet [data-intent]', 'Finir le devis')
+    pg.click('#sheet [data-act="ritnext"]'); tick(pg, 200)
+    assert st(pg, "S.days[today()].planned") and st(pg, "S.days[today()].intent") == 'Finir le devis'
+    assert pg.is_hidden('#modal')
+    assert not errs, errs; ctx.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')

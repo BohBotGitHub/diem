@@ -133,6 +133,7 @@ function dayMenu(){
  const d=cur,info=S.days[d]||{};
  showModal(`<div class="rit"><h2>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</h2><div class="menu">
   <button data-act="plan">${info.planned?'Replanifier la journée':'Planifier la journée'}<kbd>P</kbd></button>
+  <button data-act="express">Rituel express <small class="mute">tout sur un écran, pour les jours chargés</small><kbd>⇧P</kbd></button>
   <button data-act="focusnext">Focus<kbd>F</kbd></button>
   <button data-act="shutdown">${info.shutdown?'Revoir le bilan du jour':'Clôturer la journée'}<kbd>S</kbd></button>
   ${flowOn()&&d===today()?`<button data-act="freeze">${info.frozen?'Libérer la journée (les créneaux suivent l’heure)':'Figer la journée (les créneaux ne glissent plus)'}</button>`:''}

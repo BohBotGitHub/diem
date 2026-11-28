@@ -129,7 +129,7 @@ function aiBox(){
  const items=propItems(a.prop),ap=a.applied||{};
  return `<div class="aibox">${genieTag()}${a.text?`<p>${esc(a.text)}</p>`:''}${items.map(it=>`<div class="pitem${ap[it.k]?' ok':''}"><div>${esc(it.label)}${it.reason?`<small class="mute">${esc(it.reason)}</small>`:''}</div>${ap[it.k]?'<small>Fait</small>':`<button class="sm pri" data-act="ritapply" data-k="${it.k}">Appliquer</button>`}</div>`).join('')}${items.filter(it=>!ap[it.k]).length>1?'<button class="sm" data-act="ritapplyall">Tout appliquer</button>':''}<div class="row"><span class="sp"></span><button class="sm ghost" data-act="ritai">Nouvelle proposition</button></div></div>`;
 }
-const RIT={plan:['Heures','Revenues','Choisir','Phare','Estimer','Planifier','Valider'],shutdown:['Bilan','Ce qui reste','Note','Citation'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
+const RIT={express:['Express'],plan:['Heures','Revenues','Choisir','Phare','Estimer','Planifier','Valider'],shutdown:['Bilan','Ce qui reste','Note','Citation'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
 function startRitual(type,day){modalTask=null;const sv=savedRit();ritual=sv&&sv.type===type&&sv.day===(day||cur)?Object.assign(sv,{step:0}):{type,step:0,day:day||cur,picked:{},ai:{}};if(type==='plan'&&todo.listId&&msOn())loadTodoTasks(todo.listId);renderRitual()}
 function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
 const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
@@ -141,7 +141,15 @@ function pushZones(d){
 function renderRitual(){try{renderRitual0()}catch(e){console.error(e);showModal(`<div class="rit"><h2>Le rituel n’a pas pu s’afficher</h2><p class="lead">Une erreur l’a bloqué : <code>${esc(e.message||String(e))}</code></p><p class="mute">Envoie ce message à Claude pour qu’il corrige.</p><div class="row" style="justify-content:flex-end"><button data-act="close">Fermer</button></div></div>`)}}
 function renderRitual0(){
  if(!ritual)return;const d=ritual.day,i=ritual.step,dl=fmtDay(d,{weekday:'long',day:'numeric',month:'long'});let h='';
- if(ritual.type==='plan'){
+ if(ritual.type==='express'){
+  // rituel express : tout sur un écran, pour les jours chargés
+  const info=S.days[d]||{},H=dayHours(d),ts=dayTasks(d).filter(t=>!t.done),pm=ts.reduce((a,t)=>a+(t.est||0),0),from=d===today()?Math.max(H.s,new Date().getHours()+new Date().getMinutes()/60):H.s,av=Math.max(0,Math.round((H.e-from)*60));
+  h=shell(`${quoteHtml(pickQuote('matin',d))}<h2>Ta journée en une minute</h2>
+   <div class="hoursrow"><label>Début<input type="time" step="900" data-rh="s" value="${hhmm(H.s)}"></label><span>→</span><label>Fin<input type="time" step="900" data-rh="e" value="${hhmm(H.e)}"></label></div>
+   <p class="lead xcap${pm>av?' over':''}">${fmtMin(pm)} prévues pour ${fmtMin(av)} disponibles${pm>av?' : allège en envoyant quelque chose à demain.':'. Ça tient.'}</p>
+   ${ts.length?`<div class="rlist xlist">${ts.map(t=>`<div class="rrow"><div><b>${esc(t.title)}</b><small>${t.est?fmtMin(t.est):'sans durée'}${(t.roll||0)>=1?' · ↻ '+t.roll:''}</small></div><div class="btns"><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Plus tard</button></div></div>`).join('')}</div>`:'<p class="mute">Aucune tâche pour l’instant.</p>'}
+   <label class="rsec" style="display:block;margin-top:14px">Une phrase pour ta journée<input data-intent value="${esc(info.intent||'')}" placeholder="Ex. : finir le devis, puis piscine"></label>`,'C’est parti');
+ }else if(ritual.type==='plan'){
   const info=S.days[d]||{},H=dayHours(d),rollRow=(t,opts)=>`<div class="rrow${(t.roll||0)>=4?' hot':''}"><button class="chk" data-act="ritdone" data-id="${t.id}" aria-label="Cocher : faite" title="Faite"></button><div><b>${esc(t.title)}</b><small>${(t.roll||0)>=4?`<span class="rollm">↻ ${t.roll}</span> reportée ${t.roll} fois`:`↻ revenue${t.roll>1?' '+t.roll+' fois':''}`}${t.est?' · '+fmtMin(t.est):''}</small></div><div class="btns">${opts}</div></div>`;
   if(i===0){
    h=shell(`${quoteHtml(pickQuote('matin',d))}<div class="row" style="justify-content:space-between;align-items:center"><h2>Ta journée</h2>${aiOn()?genieBtn('day',null,'Le Génie prépare ma journée'):''}</div><p class="lead">${cap1(dl)}. Quand commences-tu et quand t’arrêtes-tu ? Ce qui ne tient pas glissera tout seul à demain.</p>
@@ -224,11 +232,12 @@ function ritNext(){
  const n=RIT[ritual.type].length,d=ritual.day;
  const sh=$('#sheet');
  if(!ritKeep())return;
+ if(ritual.type==='express'){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''});if(typeof runFlow==='function')runFlow()}
  if(ritual.type==='plan'&&ritual.step===6){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''})}
  if(ritual.type==='shutdown'&&ritual.step===3){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer()}
  if(ritual.type==='weekplan'&&ritual.step===2){const w=monday(d);S.weeks[w]=Object.assign(S.weeks[w]||{},{planned:true})}
  save();
- if(ritual.step>=n-1){const ty=ritual.type;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown')chime(520);return}
+ if(ritual.step>=n-1){const ty=ritual.type;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown')chime(520);return}
  ritual.step++;renderRitual();
 }
 
@@ -274,13 +283,14 @@ function lampSvg(t,run){
  <circle class="fflame" cx="206" cy="104" r="7"/>
  </svg>`}
 function renderFocus(){
+ if(pipWin)setTimeout(pipRender,0);
  const el=$('#focus');
  if(!focusOn){el.classList.add('hidden');return}
  const t=T(focusOn);if(!t){focusOn=null;el.classList.add('hidden');return}
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
  el.classList.remove('hidden');el.classList.add('lamp');
  const sb=focusSub&&t.subtasks.find(x=>x.id===focusSub),nd=(t.subtasks||[]).filter(x=>x.d).length;
- el.innerHTML=`<div class="fwrap"><div class="ftop">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<span class="ftopacts"><button class="sm ghost" data-act="focusmin" title="Réduire (Échap) : le minuteur continue, une pastille permet de revenir">${ico('minimize')}<span class="fl">Réduire</span></button><button class="sm ghost" data-act="focusclose" title="Quitter le focus" aria-label="Quitter le focus">${ico('x')}<span class="fl">Quitter</span></button></span></div>
+ el.innerHTML=`<div class="fwrap"><div class="ftop">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<span class="ftopacts">${pipOk()?`<button class="sm ghost" data-act="focuspip" data-id="${t.id}" title="Fenêtre flottante : le minuteur reste par-dessus tes autres applis">${ico('pip')}<span class="fl">Flottant</span></button>`:''}<button class="sm ghost" data-act="focusmin" title="Réduire (Échap) : le minuteur continue, une pastille permet de revenir">${ico('minimize')}<span class="fl">Réduire</span></button><button class="sm ghost" data-act="focusclose" title="Quitter le focus" aria-label="Quitter le focus">${ico('x')}<span class="fl">Quitter</span></button></span></div>
  <div class="fhead">${sb?`<div class="fsub">${esc(t.title)} · sous-tâche ${t.subtasks.indexOf(sb)+1}/${t.subtasks.length}</div><h1 class="ftitle">${esc(sb.t)}</h1>`:`<h1 class="ftitle">${esc(t.title)}</h1>`}</div>
  <div class="fhero">
  <div class="ftimer"><div class="flamp">${lampSvg(t,run)}</div>
@@ -294,13 +304,38 @@ function renderFocus(){
  <textarea class="fnotes" data-fnotes="${t.id}" placeholder="Notes…">${esc(t.notes)}</textarea></div>`;
 }
 
+/* ---------- focus flottant : une petite fenêtre qui reste au premier plan, par-dessus les autres applis (Chrome, Edge) ---------- */
+let pipWin=null,pipId=null;
+const pipOk=()=>'documentPictureInPicture' in window;
+async function focusPip(id){
+ if(!pipOk()){toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
+ const t=T(id);if(!t)return;pipId=id;
+ if(!pipWin){
+  try{pipWin=await documentPictureInPicture.requestWindow({width:340,height:200})}catch(e){toast('Fenêtre flottante refusée par le navigateur');return}
+  const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
+  [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
+  d.title='Diem · focus';
+  d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]');if(!b)return;const tt=T(pipId);if(!tt)return;
+   if(b.dataset.pa==='timer'){if(S.running&&S.running.taskId===tt.id)stopTimer();else startTimer(tt.id);render();renderFocus();pipRender()}
+   else if(b.dataset.pa==='done'){await toggleDone(tt.id);if(focusOn===tt.id){focusOn=null;renderFocus()}pipClose();toast('Bravo !')}
+   else if(b.dataset.pa==='back'){window.focus();if(!focusOn){focusOn=tt.id;renderFocus()}}});
+  pipWin.addEventListener('pagehide',()=>{pipWin=null});
+ }
+ pipRender();
+}
+function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
+function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
+ pipWin.document.body.className='pipbody';
+ pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div></div><div class="pipbtns"><button class="${run?'ghost':'pri'}" data-pa="timer">${run?'Pause':'Reprendre'}</button><button class="ghost" data-pa="back" title="Revenir à Diem">Ouvrir Diem</button></div></div>`}
+function pipTick(){if(!pipWin)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
+
 /* ---------- boucle d'une seconde ---------- */
 setInterval(()=>{
  const r=S.running,t=r&&T(r.taskId);
  if(t){const el=document.querySelector('[data-live="run"]');if(el)el.textContent=clock(actualSec(t));const mi=document.querySelector('[data-live="mini"]');if(mi)mi.textContent=clock(actualSec(t));
   const f=document.querySelector('[data-live="focus"]');if(f&&focusOn===t.id){f.textContent=clock(actualSec(t));f.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60));const rg=document.querySelector('[data-live="ring"]');if(rg){rg.setAttribute('stroke-dasharray',(ringFrac(t)*RING_C).toFixed(1)+' '+RING_C.toFixed(1));rg.closest('svg').classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
   const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c)c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');}
- clockTick();
+ clockTick();pipTick();
  document.querySelectorAll('[data-live="now"]').forEach(nl=>{const n=new Date();nl.style.top=((n.getHours()-calGeom().st)*60+n.getMinutes())/60*PX+'px'});
  if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;genRecurring();render()}
 },1000);
