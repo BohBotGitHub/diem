@@ -1,22 +1,19 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
-  ['v3.0 · Ajouter','A ou ⌘K : une seule zone. Une phrase, ou plusieurs lignes (une tâche par ligne). Pendant la frappe : ce qui existe déjà, ce que tu as déjà fait, les écrans. ✦ Génie : en fait un plan.','today'],
-  ['v3.0 · Génie partout','Un bouton ✦ à chaque endroit (Organiser, Préparer, Répartir, Trier, Plan d’attaque, Ajuster, Je bloque) ; touche G. Plus aucun appel automatique.','today'],
-  ['v3.0 · Raccourcis Sunsama','? pour la liste. ↑↓ pour choisir une tâche, puis C, S, D, Z, X, Q, W, !, @, V, ⌘↑↓.','today'],
-  ['Langage naturel','Dans « Ajouter une tâche », écris par exemple : « Préparer le devis demain à 14h pendant 45 minutes, urgent, sous-tâches : chiffrer, relire et envoyer ». Aussi « chaque lundi », « nouveau projet … », « nouvelle habitude … ».','today'],
-  ['Réordonner','Projets & Routines, Habitudes : attrape la poignée ⋮⋮ et glisse.','projects'],
-  ['Relié à Claude','Réglages › « Claude : tes conversations » : une fois relié, ce que tu demandes dans une conversation Claude (« ajoute ça dans Diem », plan d’attaque) arrive ici ; les suggestions arrivent dans l’onglet du Génie. Inactif dans la démo.','settings'],
-  ['Focus Lampe','Lance le focus sur une tâche (▶) : la lampe du Génie, l’anneau doré se remplit avec le temps prévu, une volute de fumée par sous-tâche faite.','today'],
-  ['Page Habitudes','Menu › Habitudes : une carte par habitude avec la grille du mois (clique un jour pour le cocher), la série et la force (0–100 %).','habits'],
-  ['Nouvelle habitude','« Nouvelle habitude » : nom, à prendre ou à arrêter, fréquence (tous les jours, certains jours, X fois par semaine), catégorie, icône, et « la placer comme une tâche ».','habits'],
-  ['Pastilles du jour','En haut d’Aujourd’hui : jusqu’à 6 pastilles ; un clic coche l’habitude du jour.','today'],
-  ['Tâche liée','Une habitude « placée dans ma journée » devient une tâche les jours prévus ; cocher la tâche coche l’habitude (et l’inverse).','habits'],
-  ['X fois par semaine','Natation › Modifier : coche « la proposer chaque jour » ; la tâche revient chaque jour tant que l’objectif de la semaine n’est pas atteint.','habits'],
-  ['Revue de la semaine','••• › Revoir la semaine : nouvelle étape « Habitudes » avec Garder, Alléger (plus court ou moins souvent) et Pause.','today'],
-  ['Statistiques','Statistiques, tout en bas : la force de chaque habitude sur 3 mois.','stats'],
-  ['Menu et Braindump','Menu : Aujourd’hui, Semaine, Braindump, Habitudes, Backlog, Projets, Arbre, Statistiques. Sur téléphone, Habitudes est dans « Plus ».','today']];
- const K='journee.demo61.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  ['v3.2.1 · Focus flottant','Lance le focus sur une tâche, puis « Flottant » en haut : une petite fenêtre reste par-dessus tes autres applis (Chrome ou Edge sur ordinateur, hors de claude.ai).','today'],
+  ['v3.2.1 · Rituel express','⇧P, ou ••• puis « Rituel express » : heures, charge, tâches du jour (Demain / Plus tard), une phrase, « C’est parti ».','today'],
+  ['v3.2 · Horloge et surprise','Petite horloge à côté de la date. Coche la dernière tâche du jour… (ou clique l’horloge).','today'],
+  ['v3.2 · Sous « Ajouter une tâche »','Une ligne Habitudes, une ligne Suggestions : seulement des tâches pour aujourd’hui (suite d’un projet, routine à venir, Plus tard, souvent ce jour-là).','today'],
+  ['v3.2 · Mode focus','Titre en haut à gauche ; lampe et minuteur ensemble avec Pause, ↺, −5 / +5 min ; grosse case Terminée à droite.','today'],
+  ['v3.2 · Projets','Corbeille pour supprimer, poignées pour réordonner, « Aujourd’hui » sur chaque tâche, catégorie du projet, ◆ cliquable. Clic droit sur une tâche à sous-tâches : « En faire un projet ».','projects'],
+  ['v3.2 · Plus tard groupé','Les tâches d’un projet restent ensemble quel que soit le tri, puis « Hors projet ».','backlog'],
+  ['v3.2 · Routines','Clique une routine : titre, rythme, durée, place, sous-tâches ; « En faire une habitude » ou supprimer.','habits'],
+  ['v3.2 · Bascule liste / agenda','Toujours au même endroit, à gauche du bouton du volet de droite, sur toutes les pages.','today'],
+  ['v3.1 · Agenda','Zoom − / + (ou ⌘ molette), tâches côte à côte qui s’élargissent, pauses automatiques hachurées (Réglages › Journée type).','today'],
+  ['v3.1 · Menu d’une tâche','Clic droit : Demain, Dans 3 jours, Semaine prochaine, Plus tard sur une ligne ; mêmes choix dans la sélection multiple.','today'],
+  ['v3.1 · Cibles plus larges','Cases, ⋯ et bouton focus réagissent un peu autour d’eux ; gros bouton focus sur « Maintenant ».','today']];
+ const K='journee.demo321.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
@@ -60,6 +57,6 @@
   if(d==='tog'){min=!min;draw()}
   if(d==='show')show(b.dataset.k);
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['journee.v1','journee.demo','journee.demo61.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['journee.v1','journee.demo','journee.demo321.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();

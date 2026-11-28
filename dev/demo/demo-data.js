@@ -1,6 +1,6 @@
 // Démo MyDayBot : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
 (function(){
- const KEY='journee.v1',VER='demo-hab-1';
+ const KEY='journee.v1',VER='demo-321';
  try{if(localStorage.getItem('journee.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const t0=ymd(d),y=ymd(new Date(d.getTime()-864e5)),id=()=>Math.random().toString(36).slice(2,10);
@@ -18,6 +18,9 @@
   mk('Envoyer le plan de feu à l’équipe','c-villette',15,{day:y,roll:3}),
   mk('Trier les papiers de la banque','c-budget',30,{day:null,due:ymd(new Date(d.getTime()+3*864e5))}),
   mk('Monter le meuble de l’entrée','c-bricolage',60,{day:null}),
+  mk('Faire les cartons de livres','d-foyer',45,{day:null,proj:'pr-dem',po:0}),
+  mk('Résilier la box internet','c-admin',15,{day:null,proj:'pr-dem',po:1}),
+  mk('Réserver le camion','c-admin',20,{day:null,proj:'pr-dem',po:2}),
  ];
  tasks.forEach((t,i)=>t.order=i+1);
  // habitudes fictives, avec un historique sur 2 mois
@@ -27,7 +30,7 @@
   {id:'h2',name:'Lecture',kind:'build',freq:'days',days:[1,3,5],channel:null,icon:'book',log:lg(i=>i%2===0),created:d.getTime()-62*864e5,order:2},
   {id:'h3',name:'Natation',kind:'build',freq:'week',n:2,channel:'c-natation',icon:'swim',log:lg(i=>i%4===1),created:d.getTime()-62*864e5,order:3},
   {id:'h4',name:'Pas d’écran après 23 h',kind:'quit',freq:'daily',icon:'nophone',log:lg(i=>i%3!==0),created:d.getTime()-62*864e5,order:4}];
- localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects:[{id:'pr-dem',name:'Déménagement',end:null,done:false}]}));
+ localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects:[{id:'pr-dem',name:'Déménagement',end:null,done:false,channel:'d-foyer'}],recurring:[{id:'rc1',title:'Arroser les plantes',rule:'weekly',dow:(d.getDay()+2)%7,from:t0,skip:[],est:10,subs:['Balcon','Salon'],pos:'bottom'},{id:'rc2',title:'Faire le point budget',rule:'weekly',dow:(d.getDay()+1)%7,from:t0,skip:[],est:20,pos:'top'}]}));
  localStorage.setItem('journee.sync.hide',t0);localStorage.removeItem('journee.ritauto');localStorage.removeItem('journee.rit');
  localStorage.setItem('journee.demo',VER);
 })();
