@@ -259,7 +259,12 @@ function putFront(ids,day){if(!day||day==='backlog')return;const set=new Set(ids
  const rest=dayTasks(day).filter(t=>!set.has(t.id)),lo=rest.length?Math.min(...rest.map(t=>t.order||0)):1;mv.forEach((t,i)=>t.order=lo-mv.length+i);renorm(day)}
 
 /* ---------- récurrence ---------- */
-const RULES={daily:'Tous les jours',weekdays:'Jours ouvrés (lun–ven)',weekly:'Chaque semaine',monthly:'Chaque mois'};
+const RULES={daily:'Tous les jours',weekdays:'Jours ouvrés (lun–ven)',weekly:'Chaque semaine',monthly:'Chaque mois',manual:'À la demande'};
+// une routine peut aussi être une simple liste, ajoutée quand on veut (« à la demande ») : elle remplace les anciens modèles
+function tplToRoutines(){const tps=S.templates||[];if(!tps.length)return 0;S.recurring=S.recurring||[];
+ tps.forEach(tp=>{const its=tp.items||[];S.recurring.push({id:uid(),title:tp.name||'Liste',rule:'manual',from:today(),skip:[],est:its.reduce((a,i)=>a+(i.est||0),0),channel:(its.find(i=>i.channel)||{}).channel||null,subs:its.map(i=>i.title),pos:'bottom',notes:''})});
+ const n=tps.length;S.templates=[];return n}
+function routineToday(r,day){const d=day||today(),t=mk({title:r.title,est:r.est||0,channel:r.channel||null,day:d,order:nextOrder(d),subtasks:(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);placeNew(t);return t}
 function matches(r,day){const d=parseYmd(day),w=d.getDay();switch(r.rule){case'daily':return true;case'weekdays':return w>0&&w<6;case'weekly':return w===r.dow;case'monthly':return d.getDate()===r.dom}return false}
 // place d'une routine dans la journée : en haut, en bas, ou « Génie » (là où tu as l'habitude de la mettre)
 const RECPOS={bottom:'En bas de la journée',top:'En haut de la journée',genie:'Génie : là où je la mets d’habitude'};

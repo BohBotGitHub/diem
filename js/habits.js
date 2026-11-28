@@ -72,7 +72,7 @@ function hbMonthGrid(h,m0){
 // une semaine type : du lundi au dimanche de la semaine en cours, avec le jour en clair
 function hbWeekGrid(h){const w=monday(today()),t0=today();
  return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0,j=parseYmd(d).getDate();
-  return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b><span>${j}</span></button>`}).join('')}</div>`}
+  return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b></button>`}).join('')}</div>`}
 function hbCard(h){
  const f=hbForce(h),wk=h.freq==='week'?`<span class="hbwk">${hbWeekCount(h,today())}/${h.n||1} cette semaine</span>`:'';
  return `<div class="hbcard${h.paused?' paused':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
@@ -86,10 +86,9 @@ function viewHabits(){
  ${(()=>{const h=structSugHtml(['habit']);return h?`<div class="sugrow"><span class="mute">Suggestions</span>${h}</div>`:''})()}
  ${hs.length?`<div class="hblist" data-sort="hab">${hs.map(hbCard).join('')}</div>`:`<div class="empty"><p><b>Aucune habitude pour l’instant.</b></p><p class="mute">Commence petit : une seule habitude, facile à tenir. Tu pourras l’alléger ou la mettre en pause pendant la revue de la semaine.</p><button class="pri" data-act="hbnew">Créer ma première habitude</button></div>`}
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
- ${recListHtml()}
- <div style="margin-top:26px">${tplHtml()}</div>`}
+ ${recListHtml()}`}
 // routines (tâches qui reviennent) : liste, avec leur rythme et leur place dans la journée
-function recListHtml(){const rs=S.recurring||[],sg=structSugHtml(['routine'],4);return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">des tâches qui reviennent seules dans ta journée</span><span class="sp"></span><button class="sm pri" data-act="recnew">${ico('plus')} Nouvelle routine</button></div>${sg?`<div class="sugrow"><span class="mute">Suggestions</span>${sg}</div>`:''}${rs.length?'':'<p class="mute">Aucune routine pour l’instant.</p>'}<div class="reclist" data-sort="rec">${rs.map(r=>`<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la routine">${SGRIP}<b>${esc(r.title)}</b><span class="mute">${esc((RULES[r.rule]||'').toLowerCase())}${r.rule==='weekly'?' · '+['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][r.dow||0]:''}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`).join('')}</div>`}
+function recListHtml(){const rs=S.recurring||[],sg=structSugHtml(['routine'],4);return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">des tâches qui reviennent seules dans ta journée</span><span class="sp"></span><button class="sm pri" data-act="recnew">${ico('plus')} Nouvelle routine</button></div>${sg?`<div class="sugrow"><span class="mute">Suggestions</span>${sg}</div>`:''}${rs.length?'':'<p class="mute">Aucune routine pour l’instant.</p>'}<div class="reclist" data-sort="rec">${rs.map(r=>`<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la routine">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc((RULES[r.rule]||'').toLowerCase())}${r.rule==='weekly'?' · '+['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][r.dow||0]:''}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`).join('')}</div>`}
 
 // pastilles en haut d'Aujourd'hui (6 au plus)
 function hbPills(d){
@@ -164,7 +163,7 @@ function recSheet(id){const r=(S.recurring||[]).find(x=>x.id===id);if(!r)return;
  <label>Durée (min)<input type="number" min="0" max="600" step="5" data-rf="est" data-rid="${r.id}" value="${r.est||0}"></label>
  <label>Place dans la journée<select data-rf="pos" data-rid="${r.id}">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
  <label>Sous-tâches (une par ligne)<textarea rows="3" data-rf="subs" data-rid="${r.id}">${esc((r.subs||[]).join('\n'))}</textarea></label>
- <div class="menu"><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button><button class="danger" data-act="recdel" data-id="${r.id}">Supprimer la routine</button></div></div>`)}
+ <div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button><button class="danger" data-act="recdel" data-id="${r.id}">Supprimer la routine</button></div></div>`)}
 function recUpdate(r,k,v){
  if(k==='title')r.title=v.trim()||r.title;else if(k==='est')r.est=Math.max(0,+v||0);else if(k==='dow')r.dow=+v;else if(k==='pos')r.pos=v;else if(k==='subs')r.subs=v.split('\n').map(x=>x.trim()).filter(Boolean);else if(k==='rule'){r.rule=v;if(v==='weekly'&&r.dow==null)r.dow=parseYmd(today()).getDay()}
  // les occurrences à venir suivent la routine

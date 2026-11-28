@@ -315,17 +315,18 @@ def _(c):
     assert st(pg, "S.chat.some(m=>m.role==='assistant')")
     assert not errs, errs; ctx.close()
 
-@test('Modèles : créer, appliquer, depuis aujourd’hui')
+@test('Routines-listes : les anciens modèles deviennent des routines « à la demande », ajoutées en un clic')
 def _(c):
-    ctx, pg, errs = new_page(c['b'])
-    pg.click('#nav [data-view="habits"]'); pg.click('[data-act="tplnew"]')
-    pg.fill('[data-tplname]', 'Routine du matin'); pg.fill('[data-tpltext]', 'Méditer 10m\nPréparer le sac 10m\n- Gourde\n- Clés')
-    pg.click('[data-act="tplsave"]'); pg.wait_for_timeout(200)
-    assert st(pg, 'S.templates.length') == 1 and st(pg, 'S.templates[0].items[1].subs.length') == 2
-    pg.click('[data-act="tplapply"] >> nth=0'); pg.wait_for_timeout(200)
-    assert st(pg, "S.tasks.filter(t=>t.title==='Préparer le sac'&&t.day===today()&&t.subtasks.length===2).length") == 1
-    pg.click('[data-act="tplfromday"]'); pg.wait_for_timeout(200); pg.click('[data-act="tplsave"]'); pg.wait_for_timeout(200)
-    assert st(pg, 'S.templates.length') == 2
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('journee.v1',JSON.stringify({seeded:true,tasks:[],templates:[{id:'tp1',name:'Routine du matin',items:[{title:'Méditer',est:10},{title:'Préparer le sac',est:10}]}]}))")
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    assert st(pg, "(S.templates||[]).length") == 0
+    r = st(pg, "S.recurring.find(r=>r.title==='Routine du matin')"); assert r and r['rule'] == 'manual' and r['subs'] == ['Méditer','Préparer le sac'], r
+    assert st(pg, "!S.tasks.some(t=>t.title==='Routine du matin')")  # à la demande : rien d'automatique
+    pg.evaluate("()=>go('habits')"); tick(pg, 150)
+    assert 'Modèles' not in pg.inner_text('#main')
+    pg.click(f'#main .recrow[data-sid="{r["id"]}"] b'); tick(pg, 150)
+    pg.click('#modal [data-act="rectoday"]'); tick(pg, 150)
+    assert st(pg, "S.tasks.filter(t=>t.title==='Routine du matin'&&t.day===today()&&t.subtasks.length===2).length") == 1
     assert not errs, errs; ctx.close()
 
 @test('Import Sunsama, réimport sans doublon, statistiques, suggestions de routines, recherche historique')
@@ -340,7 +341,7 @@ def _(c):
     txt = pg.inner_text('#main')
     assert 'NaN' not in txt and 'undefined' not in txt and 'Infinity' not in txt, 'valeur invalide dans les stats'
     pg.click('#nav [data-view="habits"]'); pg.wait_for_timeout(200)
-    assert pg.locator('[data-act="tplsug"]').count() >= 1, 'pas de suggestion de routine'
+    assert pg.locator('[data-act="ssugadd"][data-k^="r"]').count() >= 1, 'pas de suggestion de routine'
     pg.keyboard.press('Control+k'); pg.wait_for_selector('[data-adtitle]'); pg.keyboard.type('lessive'); pg.wait_for_timeout(600)
     assert 'Déjà fait : ' in pg.inner_text('#modal .admatch'), pg.inner_text('#modal')
     pg.keyboard.press('Escape')

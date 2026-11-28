@@ -1600,3 +1600,6 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .recsec button svg{width:16px;height:16px;flex:none}
 .hbgrid.hbweek{display:grid;width:100%;max-width:420px}
 .hbgrid.hbweek .hbc{width:auto;min-width:0}
+.recrow .recn{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--panel2);margin-right:4px}
+.hbgrid.hbweek .hbc{height:40px}
+.hbgrid.hbweek .hbc b{font-size:13px;opacity:1}
