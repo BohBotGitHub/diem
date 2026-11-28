@@ -2221,6 +2221,24 @@ def _(c):
     assert pg.is_hidden('#modal')
     assert not errs, errs; ctx.close()
 
+@test('Synchro : un téléphone en retard ne ramène ni une tâche replanifiée ailleurs, ni une tâche supprimée, ni une routine déplacée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const d=today(),t1=addDays(d,2),T0=1000,T1=2000,T2=3000;
+      // le téléphone (L) a une vieille copie, retouchée par le placement automatique (u récent, uu ancien)
+      const L={tasks:[{id:'a',title:'A',day:d,u:T2,uu:T0},{id:'b',title:'B',day:d,u:T2,uu:T0}],deleted:{}};
+      // l'ordinateur (R) a replanifié A à après-demain et supprimé B
+      const R={tasks:[{id:'a',title:'A',day:t1,u:T1,uu:T1}],deleted:{'tasks:b':T1}};
+      const m=mergeState(L,R);return [m.tasks.find(x=>x.id==='a').day===t1, !m.tasks.some(x=>x.id==='b')]}""")
+    assert r == [True, True], r
+    # une tâche de routine déplacée à demain n'est pas recréée aujourd'hui
+    pg.evaluate("()=>{S.recurring.push({id:'RQ',title:'Arroser',rule:'daily',from:today(),skip:[],est:10});genRecurring();save()}")
+    rid = st(pg, "S.tasks.find(t=>t.recurId==='RQ'&&t.day===today()).id")
+    pg.evaluate(f"()=>{{moveTask('{rid}',addDays(today(),3));genRecurring();save()}}")
+    assert st(pg, "S.tasks.filter(t=>t.recurId==='RQ'&&t.day===today()).length") == 0
+    assert not errs, errs; ctx.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')
