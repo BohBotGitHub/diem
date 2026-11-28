@@ -109,7 +109,7 @@ function viewToday(){
  const pct=ts.length?Math.round(done.length/ts.length*100):0,ring=ts.length?`<span class="dayring${pct===100?' full':''}" title="${done.length}/${ts.length} tâches faites" aria-label="${done.length} sur ${ts.length} tâches faites"><svg viewBox="0 0 36 36"><circle class="rbg" cx="18" cy="18" r="15.9"/><circle class="rfg" cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="${pct} 100"/>${pct===100?'<g class="rsun"><circle cx="18" cy="18" r="5"/><path d="M18 8.5v2.5M18 25v2.5M8.5 18h2.5M25 18h2.5M11.3 11.3l1.8 1.8M22.9 22.9l1.8 1.8M24.7 11.3l-1.8 1.8M13.1 22.9l-1.8 1.8"/></g>':`<text x="18" y="21.5">${done.length}</text>`}</svg></span>`:'<span class="dayring" style="visibility:hidden" aria-hidden="true"></span>';
  const hz=isT?(()=>{const h=dayHours(d),b=+parseYmd(d),p=Math.max(0,Math.min(1,(Date.now()-(b+h.s*3600e3))/((h.e-h.s)*3600e3))),hr=new Date().getHours();const sky=hr<5||hr>=21?'night':hr<9?'dawn':hr<17?'day':'dusk';return `<div class="horizon sky-${sky}" style="--p:${p.toFixed(3)}" title="Ta journée : ${Math.round(p*100)} % du temps écoulé" aria-hidden="true"><i class="hsun${hr>=20||hr<6?' moon':''}"></i></div>`})():'<div class="horizon hzoff" aria-hidden="true"></div>';
  return `${hz}<div class="head tight"><div class="htitle"><h1>${title}${ring}</h1><div class="sub kicker dline"><span class="dnav"><button data-act="prev" aria-label="Jour précédent" title="Jour précédent (←)">‹</button><button data-act="next" aria-label="Jour suivant" title="Jour suivant (→)">›</button></span><span class="dtxt">${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${info.intent?' · <em>'+esc(info.intent)+'</em>':''}</span>${isT?'':'<button class="dtoday" data-act="gotoday">Revenir à aujourd’hui</button>'}</div></div>
- <div class="acts">${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}</div></div>
+ <div class="acts">${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}</div>${isT?clockHtml():''}</div>
  ${summaryHtml(d,isT)}${d>=today()&&typeof hbPills==='function'?hbPills(d):''}
 
  <button class="addopen" data-act="addopen" data-d="${d}" aria-label="Ajouter une tâche (touche A)">${ico('plus')}<span>Ajouter une tâche</span><kbd>A</kbd></button>
@@ -546,6 +546,10 @@ function daySugs(d){
  const push=(k,title,why,est,channel,id)=>{const n=norm(title).trim();if(!n||have.has(n)||no.has(k)||seen.has(n))return;seen.add(n);out.push({k,title,why,est:est||0,channel:channel||null,id:id||null})};
  // 1. échéance proche dans « Plus tard »
  S.tasks.filter(t=>!t.day&&!t.done&&t.due&&t.due<=addDays(d,2)).sort((a,b)=>a.due<b.due?-1:1).forEach(t=>push('b-'+t.id,t.title,t.due<=d?'échéance aujourd’hui':'échéance '+fmtDay(t.due,{weekday:'long'}),t.est,t.channel,t.id));
+ // 1b. la suite de chaque projet qui n'a rien de prévu ce jour-là
+ (S.projects||[]).filter(p=>!p.done).forEach(p=>{const xs=projTasks(p.id);if(xs.some(t=>t.day===d))return;const t=xs.find(t=>!t.day||t.day>d);if(t)push('p-'+t.id,t.title,'suite de « '+p.name+' »',t.est,t.channel,t.id)});
+ // 1c. une routine prévue un peu plus tard (dans les 3 jours) : la faire aujourd'hui
+ S.tasks.filter(t=>t.recurId&&!t.done&&t.day>d&&t.day<=addDays(d,3)).sort((a,b)=>a.day<b.day?-1:1).forEach(t=>push('r-'+t.id,t.title,'routine de '+fmtDay(t.day,{weekday:'long'}),t.est,t.channel,t.id));
  // 2. ce que tu fais souvent ce jour de la semaine (8 dernières semaines, au moins 2 fois)
  const wd=parseYmd(d).getDay(),from=addDays(d,-56),cnt={};
  const add=(title,day,est,c)=>{if(!day||day<from||day>=d||parseYmd(day).getDay()!==wd)return;const k=norm(title).trim();if(!k)return;(cnt[k]=cnt[k]||{t:title,n:0,est:0,c:null,days:new Set()});if(!cnt[k].days.has(day)){cnt[k].days.add(day);cnt[k].n++}if(est)cnt[k].est=est;if(c)cnt[k].c=c};
@@ -554,8 +558,11 @@ function daySugs(d){
  Object.values(cnt).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).forEach(x=>push('w-'+norm(x.t).trim(),x.t,'souvent le '+JOURS[wd],x.est,x.c));
  // 3. habitude du jour pas encore faite ni placée
  if(typeof habits==='function')habits().filter(h=>!h.paused&&h.kind!=='quit'&&!h.toDay&&(h.freq==='week'?hbWeekCount(h,d)<(h.n||1):hbDue(h,d))&&!hbDone(h,d)).forEach(h=>push('h-'+h.id,h.name,'habitude',h.est,h.channel));
- return out.slice(0,3)}
-function sugHtml(d){const xs=daySugs(d),st=d===today()?structSugHtml(['habit','routine'],3):'';if(!xs.length&&!st)return '';
+ // 4. la plus ancienne tâche de « Plus tard », s'il reste de la place
+ S.tasks.filter(t=>!t.day&&!t.done&&!t.proj).sort((a,b)=>(a.created||0)-(b.created||0)).slice(0,1).forEach(t=>push('o-'+t.id,t.title,'en attente dans Plus tard',t.est,t.channel,t.id));
+ return out.slice(0,4)}
+// sous « Ajouter une tâche » : seulement ce qui deviendra une tâche du jour (les idées de routines, habitudes et projets restent dans leurs pages)
+function sugHtml(d){const xs=daySugs(d),st='';if(!xs.length)return '';
  return `<div class="sugrow" aria-label="Suggestions"><span class="mute">Suggestions</span>${st}${xs.map(x=>`<span class="sugchip"><button data-act="sugadd" data-k="${esc(x.k)}" data-d="${d}" title="Ajouter à ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}">+ ${esc(x.title)}<small>${esc(x.why)}${x.est?' · '+fmtMin(x.est):''}</small></button><button class="sugno" data-act="sugno" data-k="${esc(x.k)}" data-d="${d}" aria-label="Ne plus proposer « ${esc(x.title)} » ce jour-là" title="Pas aujourd’hui">×</button></span>`).join('')}</div>`}
 
 /* ---------- suggestions de routines, habitudes et projets (v3.0.2) : d'après ton historique, sur l'appareil ---------- */

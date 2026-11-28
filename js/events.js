@@ -199,6 +199,7 @@ document.addEventListener('click',async e=>{
   case'recsheet':if(!e.target.closest('[data-sgrip]'))recSheet(b.dataset.id);break;
   case'rectohab':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const h=recToHabit(r);save();render();toast('« '+h.name+' » est maintenant une habitude · ⌘/Ctrl Z pour annuler');break}
   case'recdel':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const t0=today();S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0));S.tasks.filter(t=>t.recurId===r.id).forEach(t=>t.recurId=null);save();render();toast('Routine supprimée · ⌘/Ctrl Z pour annuler');break}
+  case'clockwow':clockWow();break;
   case'projdelgo':{const p=proj(b.dataset.id);closeModal();if(!p)break;projDelete(p.id,!!b.dataset.w);save();render();toast('Projet supprimé · ⌘/Ctrl Z pour annuler');break}
   case'mvup':closeModal();if(view==='projects'&&T(id)&&T(id).proj){projMove(T(id),'up');save();render();break}swapTask(id,-1);break;
   case'mvtop':case'mvbottom':{closeModal();const t=T(id);if(t&&view==='projects'&&t.proj){projMove(t,a==='mvtop'?'top':'bottom');save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}if(!t||!t.day)break;const ts=dayTasks(t.day).filter(x=>!x.done&&x!==t);if(!ts.length)break;t.order=a==='mvtop'?ts[0].order-1:ts[ts.length-1].order+1;renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day);save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}

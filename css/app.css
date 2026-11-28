@@ -1552,3 +1552,27 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 @media (pointer:coarse){.focus .fctl .fadj button{min-height:44px}}
 .focus .fctl .fadj{flex-direction:row}
 @media (max-width:720px){.focus .fhead,.focus .fhead .ftitle{text-align:left}}
+/* v3.2 : horloge du jour */
+.dclock{flex:none;display:inline-flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;padding:0;min-height:0;cursor:pointer;margin-left:14px;color:var(--ink)}
+.dclock svg{width:58px;height:58px;overflow:visible;transition:transform .3s}
+.dclock:hover svg{transform:scale(1.05)}
+.dclock .cface{fill:color-mix(in srgb,var(--panel) 85%,transparent);stroke:var(--line);stroke-width:1.2}
+.dclock .carc{fill:none;stroke:var(--gold,var(--acc));stroke-width:2.4;stroke-linecap:round;opacity:.9;transition:stroke-dasharray .6s}
+.dclock .tk{stroke:var(--mute);stroke-width:1;opacity:.55}.dclock .tk.big{stroke:var(--ink);stroke-width:1.6;opacity:.8}
+.dclock .hh{stroke:var(--ink);stroke-width:3.2;stroke-linecap:round}
+.dclock .mh{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.dclock .sd{fill:var(--gold,var(--acc))}
+.dclock .cc{fill:var(--gold,var(--acc));stroke:var(--bg);stroke-width:1}
+.dclock .cdig{font-size:11px;font-variant-numeric:tabular-nums;color:var(--mute);letter-spacing:.04em;line-height:1}
+.dclock.wow svg{animation:clockwow 1.4s cubic-bezier(.3,.7,.2,1)}
+.dclock .hands{transform-origin:32px 32px;transform-box:view-box}.dclock.wow .hands{animation:handspin 1.4s cubic-bezier(.3,.7,.2,1)}
+@keyframes clockwow{0%{transform:scale(1)}30%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes handspin{0%{transform:rotate(0)}100%{transform:rotate(720deg)}}
+.cstars{position:fixed;width:0;height:0;pointer-events:none;z-index:9999}
+.cstars i{position:absolute;left:-6px;top:-8px;font-style:normal;font-size:14px;color:var(--gold,var(--acc));opacity:0;animation:cstar 1.5s ease-out forwards;animation-delay:var(--d)}
+@keyframes cstar{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1.1) rotate(90deg);opacity:0}}
+@media (max-width:720px){.dclock{margin-left:8px}.dclock svg{width:44px;height:44px}.dclock .cdig{display:none}}
+@media (prefers-reduced-motion:reduce){.dclock .carc{transition:none}}
+.dclock{--gold:#C9A24A}.cstars{--gold:#D4B05A}
+@media (max-width:1100px){.head.tight{position:relative}.head.tight>.dclock{position:absolute;top:4px;right:0;margin:0}}
+@media (min-width:721px) and (max-width:1100px){.head.tight>.dclock{top:34px}}

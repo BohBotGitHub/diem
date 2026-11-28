@@ -242,6 +242,23 @@ function openFocus(id,sub){
 const RING_C=2*Math.PI*104;
 const FCHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // surprise (v3.0) : en cochant, le Génie sort de la lampe dans une volute d'or, puis s'envole
+// horloge du jour : aiguilles dorées, point des secondes qui fait le tour, arc = part de ta journée déjà passée
+function clockHtml(){const n=new Date(),h=dayHours(today()),b=+parseYmd(today()),p=Math.max(0,Math.min(1,(Date.now()-(b+h.s*3600e3))/((h.e-h.s)*3600e3)));
+ const ticks=Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180,r1=i%3?26.5:25,r2=28.5;return `<line x1="${(32+r1*Math.sin(a)).toFixed(2)}" y1="${(32-r1*Math.cos(a)).toFixed(2)}" x2="${(32+r2*Math.sin(a)).toFixed(2)}" y2="${(32-r2*Math.cos(a)).toFixed(2)}" class="${i%3?'tk':'tk big'}"/>`}).join('');
+ const [ah,am,as]=clockAngles(n);
+ return `<button class="dclock" data-act="clockwow" title="${clockTitle(n,p)}" aria-label="Il est ${n.getHours()} h ${String(n.getMinutes()).padStart(2,'0')}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="cface" cx="32" cy="32" r="31"/><circle class="carc" data-live="carc" cx="32" cy="32" r="31" pathLength="100" stroke-dasharray="${(p*100).toFixed(1)} 100" transform="rotate(-90 32 32)"/>${ticks}<g class="hands"><line class="hh" data-live="ch" x1="32" y1="32" x2="32" y2="17" transform="rotate(${ah} 32 32)"/><line class="mh" data-live="cm" x1="32" y1="32" x2="32" y2="10" transform="rotate(${am} 32 32)"/><g data-live="cs" transform="rotate(${as} 32 32)"><circle class="sd" cx="32" cy="6.5" r="2.2"/></g></g><circle class="cc" cx="32" cy="32" r="2.6"/></svg><span class="cdig" data-live="cdig">${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}</span></button>`}
+function clockAngles(n){const s=n.getSeconds(),m=n.getMinutes()+s/60,h=n.getHours()%12+m/60;return [(h*30).toFixed(2),(m*6).toFixed(2),(s*6).toFixed(0)]}
+function clockTitle(n,p){return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')} · ${Math.round(p*100)} % de ta journée`}
+function clockTick(){const c=document.querySelector('.dclock');if(!c)return;const n=new Date(),[ah,am,as]=clockAngles(n),q=k=>c.querySelector(`[data-live="${k}"]`);
+ q('ch')?.setAttribute('transform',`rotate(${ah} 32 32)`);q('cm')?.setAttribute('transform',`rotate(${am} 32 32)`);q('cs')?.setAttribute('transform',`rotate(${as} 32 32)`);
+ const dg=q('cdig');if(dg)dg.textContent=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+ const h=dayHours(today()),b=+parseYmd(today()),p=Math.max(0,Math.min(1,(Date.now()-(b+h.s*3600e3))/((h.e-h.s)*3600e3)));q('carc')?.setAttribute('stroke-dasharray',`${(p*100).toFixed(1)} 100`);c.title=clockTitle(n,p)}
+// surprise : la dernière tâche du jour cochée, l'horloge fait deux tours et lâche des étoiles
+function clockWow(){const c=document.querySelector('.dclock');if(!c||matchMedia('(prefers-reduced-motion: reduce)').matches)return;c.classList.remove('wow');void c.offsetWidth;c.classList.add('wow');
+ const r=c.getBoundingClientRect(),box=document.createElement('div');box.className='cstars';box.setAttribute('aria-hidden','true');box.style.left=(r.left+r.width/2)+'px';box.style.top=(r.top+r.height/2)+'px';
+ box.innerHTML=Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2,d=46+((i*37)%30);return `<i style="--x:${(Math.cos(a)*d).toFixed(0)}px;--y:${(Math.sin(a)*d).toFixed(0)}px;--d:${(i%5)*40}ms">✦</i>`}).join('');
+ document.body.appendChild(box);setTimeout(()=>{box.remove();c.classList.remove('wow')},1800)}
+bus.addEventListener('task:done',e=>{const t=e.detail&&e.detail.task;if(!t||t.day!==today())return;if(dayTasks(today()).every(x=>x.done))setTimeout(()=>{clockWow();toast('Journée bouclée ✦')},250)});
 function genieWish(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=document.createElement('div');el.className='gwish';el.setAttribute('aria-hidden','true');
  el.innerHTML=`<svg viewBox="0 0 200 220"><path class="gwsmoke" d="M100 200c-30-20 30-40 0-70s-35-45 5-70c25-16 35-30 22-48"/><g class="gwfig"><circle cx="128" cy="20" r="14"/><circle cx="123" cy="18" r="2.2" class="gweye"/><circle cx="133" cy="18" r="2.2" class="gweye"/><path d="M122 25q6 5 12 0" class="gwmouth"/></g>${[...Array(9)].map((_,i)=>`<circle class="gwstar" style="--i:${i}" cx="${100+Math.cos(i*0.7)*70}" cy="${110+Math.sin(i*1.3)*80}" r="${2+i%3}"/>`).join('')}</svg>`;
  document.body.appendChild(el);setTimeout(()=>el.remove(),1900)}
@@ -286,6 +303,7 @@ setInterval(()=>{
  if(t){const el=document.querySelector('[data-live="run"]');if(el)el.textContent=clock(actualSec(t));const mi=document.querySelector('[data-live="mini"]');if(mi)mi.textContent=clock(actualSec(t));
   const f=document.querySelector('[data-live="focus"]');if(f&&focusOn===t.id){f.textContent=clock(actualSec(t));f.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60));const rg=document.querySelector('[data-live="ring"]');if(rg){rg.setAttribute('stroke-dasharray',(ringFrac(t)*RING_C).toFixed(1)+' '+RING_C.toFixed(1));rg.closest('svg').classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
   const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c)c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');}
+ clockTick();
  document.querySelectorAll('[data-live="now"]').forEach(nl=>{const n=new Date();nl.style.top=((n.getHours()-calGeom().st)*60+n.getMinutes())/60*PX+'px'});
  if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;genRecurring();render()}
 },1000);

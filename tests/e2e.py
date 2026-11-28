@@ -1988,8 +1988,16 @@ def _(c):
     assert 'Payer la facture' in txt and 'Lessive' in txt and 'Étirements' in txt and 'souvent le' in txt, txt
     pg.click('#main .sugrow [data-act="sugadd"][data-k="b-due1"]'); tick(pg, 150)
     assert st(pg, "T('due1').day") == d()
+    n0 = pg.locator('#main .sugrow .sugchip').count()
     pg.click('#main .sugrow [data-act="sugno"] >> nth=0'); tick(pg, 150)
-    assert pg.locator('#main .sugrow .sugchip:not([class*=skind])').count() == 1
+    assert pg.locator('#main .sugrow .sugchip').count() == n0 - 1
+    # seulement des tâches du jour : ni routine, ni habitude, ni projet à créer
+    assert pg.locator('#main .sugrow [data-act="ssugadd"]').count() == 0
+    # la suite d'un projet et une routine prévue dans 2 jours sont proposées
+    pg.evaluate("""()=>{S.days[today()].sugNo=[];S.projects.push({id:'PS',name:'Salon',done:false});S.tasks.push(mk({id:'pn',title:'Poncer le mur',day:null,proj:'PS',po:0}));
+      S.tasks.push(mk({id:'rx',title:'Arroser',day:addDays(today(),2),recurId:'R1'}));S.tasks=S.tasks.filter(t=>!['s1'].includes(t.id));save();render()}"""); tick(pg, 150)
+    txt = st(pg, "daySugs(today()).map(x=>x.k).join(',')")
+    assert 'p-pn' in txt and 'r-rx' in txt, txt
     assert st(pg, "S.chat.length") == 0
     assert not errs, errs; ctx.close()
 
@@ -2154,6 +2162,21 @@ def _(c):
     assert st(pg, "!S.running") and st(pg, "!focusOn"), st(pg, "S.running")
     r = pg.locator('#nav .navrefresh').bounding_box(); k = pg.locator('#nav .navkeys').bounding_box()
     assert 0 <= k['y'] - (r['y'] + r['height']) < 12, (r, k)
+    assert not errs, errs; ctx.close()
+
+@test('v3.2 : horloge du jour qui avance ; surprise quand la dernière tâche du jour est cochée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 15))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    assert pg.locator('#main .dclock').count() == 1
+    assert pg.inner_text('#main .dclock .cdig') == '10:15'
+    m0 = pg.get_attribute('#main .dclock [data-live="cm"]', 'transform')
+    tick(pg, 61000)
+    assert pg.get_attribute('#main .dclock [data-live="cm"]', 'transform') != m0
+    pg.evaluate("()=>{dayTasks(today()).filter(t=>!t.done).slice(1).forEach(t=>{t.done=true});save();render()}"); tick(pg, 100)
+    last = st(pg, "dayTasks(today()).find(t=>!t.done).id")
+    pg.evaluate(f"()=>toggleDone('{last}')"); tick(pg, 400)
+    assert pg.locator('.cstars').count() == 1 and 'Journée bouclée' in pg.inner_text('#toast')
     assert not errs, errs; ctx.close()
 
 def main():
