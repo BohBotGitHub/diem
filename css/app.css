@@ -486,10 +486,7 @@ form.add:focus-within .addhint{display:block}
 /* bascule liste ⇄ agenda : exactement au même endroit dans toutes les vues (coin haut droit) */
 #main{position:relative}
 /* fixé à l'écran : ne bouge ni avec le défilement ni avec la barre de défilement */
-#main .head .layoutbtn{position:fixed;top:26px;right:calc(var(--sidew,360px) + clamp(16px,3vw,40px));height:40px;z-index:6}
 @media (max-width:1100px){#main .head .layoutbtn{--sidew:0px}}
-#main .head:has(.layoutbtn) .acts{margin-right:52px}
-#main .head:has(.layoutbtn){min-height:40px}
 #nav [data-drop].over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
 .dayrow{display:flex;gap:8px;align-items:center}.dayrow input{flex:1;min-width:0}.dayrow button,.dayrow span{flex:none;white-space:nowrap}
 .menu .mvrow{display:flex;gap:8px}
@@ -730,7 +727,6 @@ body.hidenav #navtog{left:12px}
 @media (max-width:760px){.paneltog{display:none}}
 body.hidenav #main{padding-left:clamp(56px,5vw,72px)}
 @media (min-width:761px){#nav{grid-column:1}#main{grid-column:2;grid-row:1}#side{grid-column:3;grid-row:1}}
-@media (min-width:761px) and (max-width:1100px){#main .head:has(.layoutbtn) .acts{margin-right:104px}}body.hideside #main .head:has(.layoutbtn) .acts{margin-right:104px}
 .sheet:has(>.addsheet){height:auto}
 /* v1.5 : volets identiques à gauche et à droite, à toutes les largeurs d'ordinateur */
 @media (min-width:761px){
@@ -740,10 +736,6 @@ body.hidenav #main{padding-left:clamp(56px,5vw,72px)}
  #side{position:relative;transform:none;width:auto;box-shadow:none;z-index:auto;transition:none}
  #nav #sidebtn{display:none}.stabs .closeside{display:none}
  .sidegrip{display:block}
- #main .head .layoutbtn{--sidew:0px;right:calc(var(--sidewr,300px) + 24px)}
- body.hideside #main .head .layoutbtn{right:64px}
- #main .head:has(.layoutbtn) .acts{margin-right:52px}
- body.hideside #main .head:has(.layoutbtn) .acts{margin-right:104px}
 }
 /* téléphone : le volet de droite s’ouvre avec « Plus » dans la barre du bas */
 .prsec{font-size:18px;margin:22px 0 10px}
@@ -1068,16 +1060,10 @@ button.pri:hover{filter:brightness(1.06)}
 @media (min-width:761px){body.hidenav #nav .navrefresh{margin-top:auto}}
 /* le bouton liste ⇄ agenda (et celui du volet quand l'agenda est caché) ne recouvre plus rien dans l'en-tête */
 @media (min-width:761px){
- #main .head:has(.layoutbtn) .acts{margin-right:0!important}
- #main .head:has(.layoutbtn){padding-right:56px}
- body.hideside #main .head:has(.layoutbtn){padding-right:104px}
 }
 @media (min-width:761px){body.hideside #main .head{padding-right:52px}}
 /* bouton liste ⇄ agenda : à sa place parmi les boutons de l'en-tête (plus de position flottante sous la ligne) */
 @media (min-width:761px){
- #main .head .layoutbtn,body.hideside #main .head .layoutbtn{position:static;right:auto;top:auto;height:auto;min-height:40px}
- #main .head:has(.layoutbtn){padding-right:0}
- body.hideside #main .head:has(.layoutbtn),body.hideside #main .head{padding-right:52px}
 }
 /* ============ bascule fluide des volets : rien ne saute, tout glisse ============ */
 @media (min-width:761px){
@@ -1552,27 +1538,43 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 @media (pointer:coarse){.focus .fctl .fadj button{min-height:44px}}
 .focus .fctl .fadj{flex-direction:row}
 @media (max-width:720px){.focus .fhead,.focus .fhead .ftitle{text-align:left}}
-/* v3.2 : horloge du jour */
-.dclock{flex:none;display:inline-flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;padding:0;min-height:0;cursor:pointer;margin-left:14px;color:var(--ink)}
-.dclock svg{width:58px;height:58px;overflow:visible;transition:transform .3s}
-.dclock:hover svg{transform:scale(1.05)}
-.dclock .cface{fill:color-mix(in srgb,var(--panel) 85%,transparent);stroke:var(--line);stroke-width:1.2}
-.dclock .carc{fill:none;stroke:var(--gold,var(--acc));stroke-width:2.4;stroke-linecap:round;opacity:.9;transition:stroke-dasharray .6s}
-.dclock .tk{stroke:var(--mute);stroke-width:1;opacity:.55}.dclock .tk.big{stroke:var(--ink);stroke-width:1.6;opacity:.8}
-.dclock .hh{stroke:var(--ink);stroke-width:3.2;stroke-linecap:round}
-.dclock .mh{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
-.dclock .sd{fill:var(--gold,var(--acc))}
-.dclock .cc{fill:var(--gold,var(--acc));stroke:var(--bg);stroke-width:1}
-.dclock .cdig{font-size:11px;font-variant-numeric:tabular-nums;color:var(--mute);letter-spacing:.04em;line-height:1}
-.dclock.wow svg{animation:clockwow 1.4s cubic-bezier(.3,.7,.2,1)}
-.dclock .hands{transform-origin:32px 32px;transform-box:view-box}.dclock.wow .hands{animation:handspin 1.4s cubic-bezier(.3,.7,.2,1)}
-@keyframes clockwow{0%{transform:scale(1)}30%{transform:scale(1.18)}100%{transform:scale(1)}}
+/* v3.2 : horloge du jour — petit cadran fin à côté de la date */
+.dclock{--gold:#C9A24A;display:inline-flex;align-items:center;gap:7px;background:transparent;border:0;padding:0 2px;min-height:0;cursor:pointer;margin-left:12px;color:var(--mute);font:inherit;border-radius:8px;vertical-align:middle}
+.dclock svg{width:22px;height:22px;overflow:visible}
+.dclock .cface{fill:none;stroke:currentColor;stroke-width:2.4;opacity:.55}
+.dclock .cm{fill:var(--gold)}
+.dclock .hh{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.dclock .mh{stroke:var(--ink);stroke-width:3.4;stroke-linecap:round}
+.dclock .cc{fill:var(--gold)}
+.dclock .cdig{font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--mute)}
+.dclock:hover .cdig{color:var(--ink)}
+.dclock .hands{transform-origin:32px 32px;transform-box:view-box}
+.dclock.wow svg{animation:clockwow 1.4s cubic-bezier(.3,.7,.2,1)}.dclock.wow .hands{animation:handspin 1.4s cubic-bezier(.3,.7,.2,1)}
+@keyframes clockwow{0%{transform:scale(1)}30%{transform:scale(1.5)}100%{transform:scale(1)}}
 @keyframes handspin{0%{transform:rotate(0)}100%{transform:rotate(720deg)}}
-.cstars{position:fixed;width:0;height:0;pointer-events:none;z-index:9999}
-.cstars i{position:absolute;left:-6px;top:-8px;font-style:normal;font-size:14px;color:var(--gold,var(--acc));opacity:0;animation:cstar 1.5s ease-out forwards;animation-delay:var(--d)}
+.cstars{--gold:#D4B05A;position:fixed;width:0;height:0;pointer-events:none;z-index:9999}
+.cstars i{position:absolute;left:-6px;top:-8px;font-style:normal;font-size:14px;color:var(--gold);opacity:0;animation:cstar 1.5s ease-out forwards;animation-delay:var(--d)}
 @keyframes cstar{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1.1) rotate(90deg);opacity:0}}
-@media (max-width:720px){.dclock{margin-left:8px}.dclock svg{width:44px;height:44px}.dclock .cdig{display:none}}
-@media (prefers-reduced-motion:reduce){.dclock .carc{transition:none}}
-.dclock{--gold:#C9A24A}.cstars{--gold:#D4B05A}
-@media (max-width:1100px){.head.tight{position:relative}.head.tight>.dclock{position:absolute;top:4px;right:0;margin:0}}
-@media (min-width:721px) and (max-width:1100px){.head.tight>.dclock{top:34px}}
+/* habitudes et suggestions : un seul bloc sous « Ajouter une tâche », même forme de pastilles */
+.daysugs{display:flex;flex-direction:column;gap:8px;margin:-2px 0 14px}
+.daysugs .hbpills,.daysugs .sugrow{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.daysugs .dslbl{width:86px;flex:none;font-size:12px;letter-spacing:.02em}
+.daysugs .hbpill,.daysugs .sugchip{height:32px}
+.daysugs .sugchip{border-radius:999px}
+.daysugs .sugchip button{min-height:0;height:100%}
+@media (max-width:720px){.daysugs .dslbl{width:100%}}
+.dclock svg{width:26px;height:26px}
+.dclock .cface{fill:color-mix(in srgb,var(--gold) 8%,transparent);stroke:color-mix(in srgb,var(--gold) 70%,var(--mute));opacity:1;stroke-width:2.6}
+.daysugs .sugchip{max-width:100%;min-width:0}
+.daysugs .sugchip button[data-act="sugadd"]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:30px}
+.daysugs .sugchip small{margin-left:6px}
+@media (max-width:720px){.daysugs .sugchip small{display:none}}
+
+/* bouton de bascule liste / grand agenda : toujours au même endroit, juste à gauche du bouton du volet de droite */
+@media (min-width:721px){
+ #main .head .layoutbtn{position:fixed;z-index:31;top:18px;right:52px;width:34px;min-width:34px;height:34px;min-height:34px;border:0;background:transparent;color:var(--mute);border-radius:8px;box-shadow:none}
+ #main .head .layoutbtn:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+ #main .head .layoutbtn svg{width:18px;height:18px}
+}
+@media (min-width:761px){body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}}
+.stabs button{white-space:nowrap}

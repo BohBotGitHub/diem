@@ -1984,7 +1984,7 @@ def _(c):
       S.tasks.push(mk({id:'due1',title:'Payer la facture',day:null,due:addDays(d,1),est:10}));
       S.habits=[{id:'hs',name:'Étirements',kind:'build',freq:'daily',icon:'lotus',est:5,log:{},skip:[],created:Date.now()}];save();render()}""")
     tick(pg, 200)
-    txt = pg.inner_text('#main .sugrow')
+    txt = pg.inner_text('#main .daysugs')
     assert 'Payer la facture' in txt and 'Lessive' in txt and 'Étirements' in txt and 'souvent le' in txt, txt
     pg.click('#main .sugrow [data-act="sugadd"][data-k="b-due1"]'); tick(pg, 150)
     assert st(pg, "T('due1').day") == d()
@@ -2170,8 +2170,10 @@ def _(c):
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     assert pg.locator('#main .dclock').count() == 1
     assert pg.inner_text('#main .dclock .cdig') == '10:15'
+    assert pg.locator('#main .dline .dclock').count() == 1
     m0 = pg.get_attribute('#main .dclock [data-live="cm"]', 'transform')
     tick(pg, 61000)
+    assert pg.inner_text('#main .dclock .cdig') == '10:16'
     assert pg.get_attribute('#main .dclock [data-live="cm"]', 'transform') != m0
     pg.evaluate("()=>{dayTasks(today()).filter(t=>!t.done).slice(1).forEach(t=>{t.done=true});save();render()}"); tick(pg, 100)
     last = st(pg, "dayTasks(today()).find(t=>!t.done).id")

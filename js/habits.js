@@ -90,7 +90,7 @@ function recListHtml(){const rs=S.recurring||[];if(!rs.length)return '';return `
 // pastilles en haut d'Aujourd'hui (6 au plus)
 function hbPills(d){
  const hs=habits().filter(h=>!h.paused&&(h.freq==='week'||hbDue(h,d))).slice(0,HB_MAX_PILLS);if(!hs.length)return '';
- return `<div class="hbpills" aria-label="Habitudes du jour">${hs.map(h=>{const dn=hbDone(h,d);return `<button class="hbpill${dn?' on':''}" style="--hc:${esc(hbColor(h))}" data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${esc(h.name)}${h.freq==='week'?' · '+hbWeekCount(h,d)+'/'+(h.n||1)+' cette semaine':''} · série ${hbStreakLabel(h)}" ${d>today()?'disabled':''}>${ico('hb-'+(h.icon||'spark'))}<span>${esc(h.name)}</span></button>`}).join('')}<button class="hbpill more" data-act="go" data-v="habits" title="Toutes les habitudes">${ico('right')}</button></div>`}
+ return `<div class="hbpills" aria-label="Habitudes du jour"><span class="mute dslbl">Habitudes</span>${hs.map(h=>{const dn=hbDone(h,d);return `<button class="hbpill${dn?' on':''}" style="--hc:${esc(hbColor(h))}" data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${esc(h.name)}${h.freq==='week'?' · '+hbWeekCount(h,d)+'/'+(h.n||1)+' cette semaine':''} · série ${hbStreakLabel(h)}" ${d>today()?'disabled':''}>${ico('hb-'+(h.icon||'spark'))}<span>${esc(h.name)}</span></button>`}).join('')}<button class="hbpill more" data-act="go" data-v="habits" title="Toutes les habitudes">${ico('right')}</button></div>`}
 
 /* ---------- éditeur ---------- */
 let hbDraft=null;
