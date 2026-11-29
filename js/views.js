@@ -321,12 +321,12 @@ function viewReview(){
 /* ---------- vue Réglages ---------- */
 let advOpen=false,aiKeyOpen=false;
 function viewSettings(){
- const s=S.settings,num=(k,l,min,max)=>`<label>${l}<input type="number" min="${min}" max="${max}" data-set="${k}" value="${esc(s[k]??({breakEvery:90,breakLen:10})[k])}"></label>`;
+ const s=S.settings,num=(k,l,min,max)=>`<label>${l}<input type="number" min="${min}" max="${max}" data-set="${k}" value="${esc(s[k]??({breakEvery:90,breakLen:10,dayCut:4})[k])}"></label>`;
  return `<div class="head"><div><h1>Réglages</h1><div class="sub">L’essentiel ici ; le reste dans « Réglages avancés » en bas.</div></div></div>
  <div class="set">
  <section><h2>Apparence</h2><div class="grid2"><label>Mode<select data-set="mode"><option value="auto" ${(s.mode||'auto')==='auto'?'selected':''}>Comme l’appareil</option><option value="light" ${s.mode==='light'?'selected':''}>Clair</option><option value="dark" ${s.mode==='dark'?'selected':''}>Sombre</option></select></label><label>Sons<select data-set="sounds"><option value="1" ${s.sounds!==false?'selected':''}>Cristal (tâche cochée, focus)</option><option value="" ${s.sounds===false?'selected':''}>Silence</option></select></label></div>
   <p class="mute" style="margin:10px 0 6px">Couleur d’accent</p><div class="swatches">${ACCENTS.map(a=>`<button class="swatch${(s.accent||'or')===a.k?' on':''}" data-act="accent" data-v="${a.k}" style="--sl:${a.l};--sd:${a.d}" aria-pressed="${(s.accent||'or')===a.k}"><i></i>${a.n}</button>`).join('')}</div></section>
- <section><h2>Journée type</h2><div class="grid2">${num('workStart','Ma journée : début (h)',0,23)}${num('workEnd','Ma journée : fin (h)',1,24)}${num('jobStart','Boulot : début habituel (h)',0,23)}${num('jobEnd','Boulot : fin habituelle (h)',1,24)}${num('travel','Trajet boulot (min)',0,180)}${num('breakEvery','Pause après (min de travail, 0 = jamais)',0,240)}${num('breakLen','Durée de la pause (min)',0,60)}<label>Agenda vivant<select data-set="liveShift"><option value="1" ${s.liveShift!==false?'selected':''}>Vivant : suit la liste et l’heure</option><option value="" ${s.liveShift===false?'selected':''}>Manuel : je place mes créneaux</option></select></label></div></section>
+ <section><h2>Journée type</h2><div class="grid2">${num('workStart','Ma journée : début (h)',0,23)}${num('workEnd','Ma journée : fin (h)',1,24)}${num('dayCut','Fin de journée (h) : les tâches se reportent et Diem passe au lendemain à cette heure',0,8)}${num('jobStart','Boulot : début habituel (h)',0,23)}${num('jobEnd','Boulot : fin habituelle (h)',1,24)}${num('travel','Trajet boulot (min)',0,180)}${num('breakEvery','Pause après (min de travail, 0 = jamais)',0,240)}${num('breakLen','Durée de la pause (min)',0,60)}<label>Agenda vivant<select data-set="liveShift"><option value="1" ${s.liveShift!==false?'selected':''}>Vivant : suit la liste et l’heure</option><option value="" ${s.liveShift===false?'selected':''}>Manuel : je place mes créneaux</option></select></label></div></section>
  <section><h2>Indisponibilités récurrentes</h2><p>Des créneaux qui reviennent chaque semaine (cours, sport, enfants…) : Diem ne place rien dessus et les montre dans l’agenda, sans rien écrire dans Google.</p>
   <div class="ualist">${(S.unavail||[]).map(u=>`<div class="uarow" data-uaid="${esc(u.id)}"><input data-ua="label" value="${esc(u.label||'')}" placeholder="ex. Cours de piano" aria-label="Nom"><div class="uadays" role="group" aria-label="Jours">${UA_DAYS.map(([v,l])=>`<button class="${(u.days||[]).includes(v)?'on':''}" data-act="uaday" data-id="${esc(u.id)}" data-v="${v}" aria-pressed="${(u.days||[]).includes(v)}" title="${['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][+v]}">${l}</button>`).join('')}</div><input type="time" data-ua="s" value="${esc(u.s||'')}" aria-label="Début"><span class="mute">→</span><input type="time" data-ua="e" value="${esc(u.e||'')}" aria-label="Fin"><button class="ghost sm" data-act="uadel" data-id="${esc(u.id)}" aria-label="Supprimer ce créneau" title="Supprimer">${ico('trash')}</button></div>`).join('')||'<p class="mute" style="font-size:13px">Aucun pour l’instant.</p>'}</div>
   <button class="sm" data-act="uaadd">${ico('plus')} Ajouter un créneau</button></section>
@@ -408,18 +408,22 @@ function calCol(d){
   const t=it.t,c=ch(t.channel),act=S.running&&S.running.taskId===t.id;return `<div class="blk${t.done?' done':''}${act?' active':''}${sh}" style="${pos};--c:${esc(c?c.color:'var(--acc)')}" draggable="true" data-drag="blk|${t.id}" data-act="open" data-id="${t.id}"><button class="bchk" data-act="toggle" data-id="${t.id}" aria-label="${t.done?'Rouvrir':'Terminer'}">${t.done?'✓':''}</button><b>${t.pinned?'📌 ':''}${esc(t.title)}</b><small>${hm(it.s)}${sh?'':'–'+hm(it.e)}</small><i class="rz" data-rz="${t.id}" title="Étirer pour changer la durée"></i></div>`;
  }).join('');
  const brkHtml=(flowOn()&&d>=today()?(flowBreaks[d]||[]):[]).map(([a,b])=>{const t0=y(new Date(a)),hh=Math.max(8,y(new Date(b))-t0);return `<div class="brk" style="top:${t0}px;height:${hh}px" title="Pause de ${Math.round((b-a)/60000)} min">${hh>=14?'Pause':''}</div>`}).join('');
- const nowTop=d===today()?y(new Date()):-1;
+ const nowTop=d===ymd(new Date())?y(new Date()):-1;
  return `<div class="tlin" data-drop="cal" data-day="${d}" style="height:${H}px">${hrs}
  <div class="work" style="top:${(dayHours(d).s-st)*PX}px;height:${Math.max(0,(dayHours(d).e-dayHours(d).s)*PX)}px"></div>
  ${brkHtml}${blocksHtml}${nowTop>=0&&nowTop<=H?`<div class="now" data-live="now" style="top:${nowTop}px"></div>`:''}<div class="ghostblk hidden"></div></div>`;
 }
 const alldayHtml=d=>{const a=(gEvents[d]||[]).filter(e=>e.start.date);return a.length?`<div class="allday">${a.map(e=>`<a href="${/^https:/.test(e.htmlLink||'')?esc(e.htmlLink):'#'}" target="_blank" rel="noopener">${esc(e.summary||'(sans titre)')}</a>`).join('')}</div>`:''};
 function gStateHtml(d){return gTok()?(gErr?`<div class="pill">${esc(gErr)} — reconnecte Google et coche toutes les cases<button class="sm pri" data-act="gin">Reconnecter</button></div>`:(gScope()&&!/calendar/.test(gScope())?`<div class="pill">Google connecté sans l’accès Agenda<button class="sm pri" data-act="gin">Reconnecter</button></div>`:'')):gWas()?`<div class="pill">Session Google expirée<button class="sm pri" data-act="gin">Reconnecter</button></div>`:`<div class="pill">Connecte Google Agenda pour voir tes rendez-vous<button class="sm" data-act="gin">Connecter</button></div>`}
+// agenda du volet : un défilement sans fin, jour après jour (3 jours chargés, puis 3 de plus en arrivant en bas)
+let sideDays=3,sideDaysFor='';
 function viewCal(){
- const d=cur;
- return `<div class="calhead"><span>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'short'}))}</span><span class="sp"></span>${zoomBtns()}${gTok()?'<button class="sm ghost" data-act="refresh">Actualiser</button>':''}</div>
- ${gStateHtml(d)}${alldayHtml(d)}
- <div class="tl">${calCol(d)}</div>
+ if(sideDaysFor!==cur){sideDaysFor=cur;sideDays=3}
+ const ds=Array.from({length:sideDays},(_,i)=>addDays(cur,i));
+ return ds.map((d,i)=>`<section class="calday" data-cd="${d}"><div class="calhead"><span>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'short'}))}${d===today()?' <small class="mute">· auj.</small>':''}</span><span class="sp"></span>${i===0?`${zoomBtns()}${gTok()?'<button class="sm ghost" data-act="refresh">Actualiser</button>':''}`:''}</div>
+ ${i===0?gStateHtml(d):''}${alldayHtml(d)}
+ <div class="tl">${calCol(d)}</div></section>`).join('')+`
+ <div class="calmore" aria-hidden="true">…</div>
  <div class="sinfo" style="padding-top:0"><span>${flowOn()?'Agenda vivant : les tâches suivent l’ordre de la liste. Glisse une tâche ici pour fixer son heure.':'Glisse une tâche sur l’agenda pour lui réserver un créneau.'}</span>${flowOn()?'':'<button class="sm" data-act="autobox">Placer les tâches</button>'}</div>`;
 }
 /* ---------- grand agenda (vue inversée) ---------- */

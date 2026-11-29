@@ -9,7 +9,9 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
-const today=()=>ymd(new Date());
+// « fin de journée » : avant cette heure (réglage, 4 h par défaut), on est encore la veille — les tâches se reportent et la vue passe au lendemain à cette heure-là
+const dayCut=()=>{const v=typeof S!=='undefined'&&S&&S.settings?S.settings.dayCut:undefined;return typeof v==='number'?Math.max(0,Math.min(8,v)):4};
+const today=()=>ymd(new Date(Date.now()-dayCut()*3600e3));
 const monday=s=>{const d=parseYmd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
 const fmtMin=m=>{m=Math.round(m||0);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+pad(r):'')};
 const fmtDay=(s,o)=>parseYmd(s).toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'});

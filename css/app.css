@@ -1603,3 +1603,6 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .recrow .recn{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--panel2);margin-right:4px}
 .hbgrid.hbweek .hbc{height:40px}
 .hbgrid.hbweek .hbc b{font-size:13px;opacity:1}
+.calday+.calday .calhead{border-top:1px solid var(--line)}.calmore{text-align:center;color:var(--mute);padding:6px}
+@media (min-width:721px){.daysugs .hbpills,.daysugs .sugrow{position:relative;padding-left:92px}.daysugs .dslbl{position:absolute;left:0;top:9px;width:86px}}
+.calday .calhead small{font-weight:500;white-space:nowrap}
