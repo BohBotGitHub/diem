@@ -22,7 +22,7 @@ function renderSide(){
  const bigOn=layout==='cal'&&(view==='today'||view==='week');sb.innerHTML=sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal();
  const tb=document.querySelector('.stabs [data-side="cal"]');if(tb)tb.textContent=bigOn?'Tâches':'Agenda';
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
- if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&scrolledCal!==cur){scrolledCal=cur;sb.scrollTop=calFocus(sb,cur===today())}else sb.scrollTop=st;
+ if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&scrolledCal!==cur){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today())}else sb.scrollTop=st+(sideShift||0);sideShift=0;
 }
 let focusMin=null;
 function renderMini(){let el=$('#minifocus');if(!el){el=document.createElement('div');el.id='minifocus';document.body.appendChild(el)}
@@ -338,7 +338,7 @@ setInterval(()=>{
   const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c)c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');}
  clockTick();pipTick();
  document.querySelectorAll('[data-live="now"]').forEach(nl=>{const n=new Date();nl.style.top=((n.getHours()-calGeom().st)*60+n.getMinutes())/60*PX+'px'});
- if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;genRecurring();render()}
+ if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;if(lastDay<was&&unrollOver())save();genRecurring();render()}
 },1000);
 
 // une respiration avant de commencer : le cercle grandit (inspire) puis se resserre (expire), puis s'efface ; ne bloque rien

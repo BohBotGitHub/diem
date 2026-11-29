@@ -758,5 +758,11 @@ document.addEventListener('pointerup',srtEnd);document.addEventListener('pointer
 // zoom de l'agenda : ⌘/Ctrl + molette, ou pincer sur le trackpad (qui envoie une molette avec Ctrl)
 {let zAcc=0,zT=0;document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;const z=e.target.closest&&e.target.closest('.tlin,.bigcal,.tl');if(!z)return;e.preventDefault();zAcc+=e.deltaY;const now=Date.now();if(Math.abs(zAcc)<(e.deltaMode?1:40)||now-zT<120)return;zT=now;calZoom(zAcc<0?1:-1,e.clientY);zAcc=0},{passive:false})}
 
-// agenda du volet : en arrivant en bas, on charge les jours suivants (jusqu'à 30)
-document.addEventListener('scroll',e=>{const sb=e.target;if(!sb||sb.id!=='sidebody'||sideTab!=='cal'||sideDays>=30||!sb.querySelector('.calday')||drag||document.body.classList.contains('dragging'))return;if(sb.scrollTop+sb.clientHeight>sb.scrollHeight-700){sideDays+=3;render()}},true);
+// agenda du volet : la journée en haut de l'agenda devient la journée affichée ; en arrivant en haut ou en bas, d'autres jours se chargent
+{let scT=0;document.addEventListener('scroll',e=>{const sb=e.target;if(!sb||sb.id!=='sidebody'||sideTab!=='cal'||!sb.querySelector('.calday')||drag||document.body.classList.contains('dragging'))return;
+ if(scT)return;scT=requestAnimationFrame(()=>{scT=0;
+  const top=sb.getBoundingClientRect().top+70;let d=null;sb.querySelectorAll('.calday').forEach(x=>{if(x.getBoundingClientRect().top<=top)d=x.dataset.cd});
+  if(sb.scrollTop+sb.clientHeight>sb.scrollHeight-700&&sideDays<45){sideDays+=3;render();return}
+  if(sb.scrollTop<400&&sideStart>addDays(today(),-30)){const h0=sb.scrollHeight;sideStart=addDays(sideStart,-2);sideDays+=2;render();sb.scrollTop+=sb.scrollHeight-h0;return}
+  if(d&&d!==cur&&view==='today'&&Date.now()-sideQuiet>250){cur=d;sideDaysFor=d;scrolledCal=d;render()}
+ })},true)}

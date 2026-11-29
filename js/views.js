@@ -380,10 +380,10 @@ let PX=ZOOMS.includes(+lsGet('journee.zoom'))?+lsGet('journee.zoom'):76;
 const calScroller=()=>document.querySelector('.bigcal')||(typeof sideTab!=='undefined'&&sideTab==='cal'?document.getElementById('sidebody'):null);
 function calZoom(dir,clientY){
  const i=ZOOMS.indexOf(PX),j=Math.max(0,Math.min(ZOOMS.length-1,i+dir));if(j===i)return;
- const sc=calScroller(),tl=sc&&sc.querySelector('.tlin'),r=ZOOMS[j]/PX;
+ const sc=calScroller(),tl=sc&&(sc.querySelector(`.tlin[data-day="${cur}"]`)||sc.querySelector('.tlin')),r=ZOOMS[j]/PX;
  const o=tl?tl.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop:0,vy=sc?(clientY!=null?clientY-sc.getBoundingClientRect().top:sc.clientHeight/2):0,top=sc?sc.scrollTop:0;
- PX=ZOOMS[j];lsSet('journee.zoom',String(PX));render();
- const s2=calScroller();if(s2)s2.scrollTop=Math.max(0,o+(top+vy-o)*r-vy);
+ PX=ZOOMS[j];lsSet('journee.zoom',String(PX));sideQuiet=Date.now();render();
+ const s2=calScroller();if(s2){const t2=s2.querySelector(`.tlin[data-day="${cur}"]`)||s2.querySelector('.tlin'),o2=t2?t2.getBoundingClientRect().top-s2.getBoundingClientRect().top+s2.scrollTop:0;s2.scrollTop=Math.max(0,o2+(top+vy-o)*r-vy)}
 }
 const zoomBtns=()=>`<span class="zoom" role="group" aria-label="Zoom de l’agenda"><button class="sm ghost" data-act="zoom" data-z="-1" aria-label="Dézoomer" title="Dézoomer (⌘ molette)"${PX===ZOOMS[0]?' disabled':''}>−</button><button class="sm ghost" data-act="zoom" data-z="1" aria-label="Zoomer" title="Zoomer (⌘ molette)"${PX===ZOOMS[ZOOMS.length-1]?' disabled':''}>+</button></span>`;
 // l'agenda va jusqu'à minuit : la fin de journée réglée ne sert qu'au placement automatique
@@ -416,12 +416,13 @@ function calCol(d){
 const alldayHtml=d=>{const a=(gEvents[d]||[]).filter(e=>e.start.date);return a.length?`<div class="allday">${a.map(e=>`<a href="${/^https:/.test(e.htmlLink||'')?esc(e.htmlLink):'#'}" target="_blank" rel="noopener">${esc(e.summary||'(sans titre)')}</a>`).join('')}</div>`:''};
 function gStateHtml(d){return gTok()?(gErr?`<div class="pill">${esc(gErr)} — reconnecte Google et coche toutes les cases<button class="sm pri" data-act="gin">Reconnecter</button></div>`:(gScope()&&!/calendar/.test(gScope())?`<div class="pill">Google connecté sans l’accès Agenda<button class="sm pri" data-act="gin">Reconnecter</button></div>`:'')):gWas()?`<div class="pill">Session Google expirée<button class="sm pri" data-act="gin">Reconnecter</button></div>`:`<div class="pill">Connecte Google Agenda pour voir tes rendez-vous<button class="sm" data-act="gin">Connecter</button></div>`}
 // agenda du volet : un défilement sans fin, jour après jour (3 jours chargés, puis 3 de plus en arrivant en bas)
-let sideDays=3,sideDaysFor='';
+// la veille est chargée au-dessus : on peut remonter ; défiler l'agenda change la journée affichée à gauche
+let sideDays=4,sideDaysFor='',sideStart='',sideShift=0,sideQuiet=0;
 function viewCal(){
- if(sideDaysFor!==cur){sideDaysFor=cur;sideDays=3}
- const ds=Array.from({length:sideDays},(_,i)=>addDays(cur,i));
- return ds.map((d,i)=>`<section class="calday" data-cd="${d}"><div class="calhead"><span>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'short'}))}${d===today()?' <small class="mute">· auj.</small>':''}</span><span class="sp"></span>${i===0?`${zoomBtns()}${gTok()?'<button class="sm ghost" data-act="refresh">Actualiser</button>':''}`:''}</div>
- ${i===0?gStateHtml(d):''}${alldayHtml(d)}
+ if(sideDaysFor!==cur){sideDaysFor=cur;sideStart=addDays(cur,-1);sideDays=4}
+ const ds=Array.from({length:sideDays},(_,i)=>addDays(sideStart,i));
+ return ds.map((d,i)=>`<section class="calday" data-cd="${d}"><div class="calhead"><span>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'short'}))}${d===today()?' <small class="mute">· auj.</small>':''}</span><span class="sp"></span>${zoomBtns()}</div>
+ ${d===cur?gStateHtml(d):''}${alldayHtml(d)}
  <div class="tl">${calCol(d)}</div></section>`).join('')+`
  <div class="calmore" aria-hidden="true">…</div>
  <div class="sinfo" style="padding-top:0"><span>${flowOn()?'Agenda vivant : les tâches suivent l’ordre de la liste. Glisse une tâche ici pour fixer son heure.':'Glisse une tâche sur l’agenda pour lui réserver un créneau.'}</span>${flowOn()?'':'<button class="sm" data-act="autobox">Placer les tâches</button>'}</div>`;

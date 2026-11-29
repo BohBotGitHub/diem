@@ -4,6 +4,7 @@ if(navigator.webdriver)document.documentElement.classList.add('notrans');
 /* ---------- démarrage ---------- */
 const treePending=ensureTree();
 if(tplToRoutines())save();
+if(typeof unrollOver==='function'&&unrollOver())save();
 genRecurring();
 render();
 runFlow(); // les fonctions des autres modules n'existaient pas encore pendant l'initialisation des données
