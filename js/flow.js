@@ -37,6 +37,13 @@ function cascade(d){
 function flowOn(){return S.settings.liveShift!==false}
 var flowQ=null,inFlow=false,flowBreaks={};
 // les tâches non faites des jours passés reviennent aujourd'hui, sans bruit ; on compte seulement les reports
+// « fin de journée » rétroactive : si l'heure de fin recule la journée (ex. passée de minuit à 4 h), les tâches reportées trop tôt reviennent
+function unrollOver(){const t0=today(),cut=dayCut()*3600e3;let n=0;
+ for(const t of S.tasks){const rb=t.rb;if(t.done||!rb||!t.day||t.day<=t0||Date.now()-rb.at>30*3600e3)continue;
+  if((t.uu||0)>rb.at+3000)continue;            // tu l'as déplacée toi-même depuis : on n'y touche pas
+  if(ymd(new Date(rb.at-cut))>t0||rb.from>t0)continue; // reportée pendant une journée finie aussi selon le nouveau réglage
+  t.day=t0;t.roll=Math.max(0,(t.roll||1)-1);delete t.rb;if(t.block)clearBlock(t,true);n++}
+ return n}
 function rollOver(){
  // un appareil resté hors ligne ne reporte rien avant d'avoir reçu les changements des autres appareils
  if(!syncTried&&(gTok()||gWas()))return 0;
@@ -45,7 +52,7 @@ function rollOver(){
   if(t.recurId||t.habitId){deleteTask(t.id);n++;continue}
   if(t.evId&&t.block){t.done=true;t.doneAt=+new Date(t.block.end);continue} // rendez-vous passé : compté comme fait, il ne revient pas
   if(t.block)clearBlock(t,true);
-  t.rf=t.u||0;t.rfAt=Date.now();t.roll=(t.roll||0)+1;t.pinned=false;t.day=t0;t.order=nextOrder(t0);moved.push(t.id);n++;
+  t.rb={from:t.day,at:Date.now()};t.rf=t.u||0;t.rfAt=Date.now();t.roll=(t.roll||0)+1;t.pinned=false;t.day=t0;t.order=nextOrder(t0);moved.push(t.id);n++;
  }
  putFront(moved,t0);
  return n;

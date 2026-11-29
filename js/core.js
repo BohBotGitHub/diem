@@ -9,7 +9,9 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
-const today=()=>ymd(new Date());
+// « fin de journée » : avant cette heure (réglage, 4 h par défaut), on est encore la veille — les tâches se reportent et la vue passe au lendemain à cette heure-là
+const dayCut=()=>{const v=typeof S!=='undefined'&&S&&S.settings?S.settings.dayCut:undefined;return typeof v==='number'?Math.max(0,Math.min(8,v)):4};
+const today=()=>ymd(new Date(Date.now()-dayCut()*3600e3));
 const monday=s=>{const d=parseYmd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
 const fmtMin=m=>{m=Math.round(m||0);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+pad(r):'')};
 const fmtDay=(s,o)=>parseYmd(s).toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'});
@@ -59,7 +61,7 @@ function mergeState(L,R){
  // fusion élément par élément : pour chaque tâche, objectif, jour… la version la plus récente gagne ; les suppressions sont respectées
  const out=Object.assign({},L),del=Object.assign({},L.deleted||{});
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
- for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);if(!r)m.set(x.id,x);else{const lw=(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);if(lw!==stale)m.set(x.id,x)}}out[c]=[...m.values()].filter(x=>!((del[c+':'+x.id]||0)>(x.uu||x.u||0)))}
+ for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);if(!r)m.set(x.id,x);else{const xu=x.uu||0,ru=r.uu||0,lw=xu!==ru?xu>ru:(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);if(lw!==stale)m.set(x.id,x)}}out[c]=[...m.values()].filter(x=>!((del[c+':'+x.id]||0)>(x.uu||x.u||0)))}
  for(const c of MAPS){out[c]=Object.assign({},R[c]||{});for(const [k,v] of Object.entries(L[c]||{})){const r=out[c][k];if(!r||((v&&v.u)||0)>=((r&&r.u)||0))out[c][k]=v}}
  const ids=new Set((L.archive||[]).map(a=>a.id));out.archive=[...(L.archive||[]),...(R.archive||[]).filter(a=>!ids.has(a.id))];
  out.su=Object.assign({},L.su||{});
@@ -238,6 +240,9 @@ function moveTask(id,to,noRender){
  let day=to==='backlog'?null:to;day=allowedDay(t,day);
  // une tâche en focus qui quitte aujourd'hui : le focus s'arrête (le temps passé est gardé)
  if(day!==today()&&S.running&&S.running.taskId===id){stopTimer();if(typeof focusOn!=="undefined"&&focusOn===id){focusOn=null;focusSub=null}if(typeof focusMin!=="undefined"&&focusMin===id)focusMin=null;if(typeof renderFocus==="function")renderFocus()}
+ // une tâche de routine ou d'habitude déplacée : son jour d'origine est marqué « fait ailleurs », pour qu'aucun appareil ne la recrée
+ if(t.day&&day!==t.day){if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&!(r.skip||[]).includes(t.day))r.skip=(r.skip||[]).concat(t.day)}
+  if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&!(h.skip||[]).includes(t.day))h.skip=(h.skip||[]).concat(t.day)}}
  if(t.block&&ymd(new Date(t.block.start))!==day)clearBlock(t,true);
  t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);save();if(!noRender)render();
 }

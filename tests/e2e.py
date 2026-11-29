@@ -223,7 +223,7 @@ def _(c):
 @test('Épingler en glissant dans l’agenda, libérer en revenant à la liste')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
-    pg.locator('#main .card').first.drag_to(pg.locator('.tlin'), target_position={'x': 80, 'y': 76 * 16 + 4}); tick(pg)
+    pg.locator('#main .card').first.drag_to(pg.locator('#sidebody .tlin[data-day="'+st(pg,'today()')+'"]'), target_position={'x': 80, 'y': 76 * 16 + 4}); tick(pg)
     assert st(pg, 'S.tasks.filter(t=>t.pinned).length') == 1
     h = st(pg, "new Date(S.tasks.find(t=>t.pinned).block.start).getHours()")
     assert h == 16, h  # l'agenda commence à minuit
@@ -406,7 +406,7 @@ def _(c):
 
 @test('Grand agenda (touche C) : 3 jours, semaine, dépôt sur un autre jour')
 def _(c):
-    ctx, pg, errs = new_page(c['b'])
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 0))
     pg.keyboard.press('j'); pg.wait_for_timeout(300)
     assert pg.locator('.bccol').count() == 3
     pg.locator('#sidebody .card').first.drag_to(pg.locator('.bccol .tlin').nth(2), target_position={'x': 40, 'y': 76 * 5 + 4}); pg.wait_for_timeout(300)
@@ -1021,10 +1021,10 @@ def _(c):
     assert pg.locator('#side').is_visible() and pg.locator('#nav').is_visible()
     assert not errs, errs; ctx.close()
 
-@test('Report à minuit : ce qui n’est pas fait passe au lendemain au changement de jour')
+@test('Report à la fin de journée : ce qui n’est pas fait passe au lendemain à l’heure réglée (minuit ici)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(23, 50))
-    pg.evaluate("()=>{const S=window.journee.state;S.days[window.journee.fn.today()]={hs:7,he:22,planned:true};window.journee.save()}"); tick(pg, 300)
+    pg.evaluate("()=>{const S=window.journee.state;S.settings.dayCut=0;S.days[window.journee.fn.today()]={hs:7,he:22,planned:true};window.journee.save()}"); tick(pg, 300)
     n = st(pg, "dayTasks(today()).filter(t=>!t.done).length"); d0 = st(pg, "today()")
     assert n >= 1 and st(pg, f"dayTasks(addDays('{d0}',1)).length") == 0
     tick(pg, 15 * 60 * 1000)
@@ -1207,7 +1207,7 @@ def _(c):
     u = st(pg, "S.unavail[0]"); assert u['label'] == 'Cours de piano' and u['s'] == '10:00' and u['e'] == '12:00' and wd in u['days'], u
     # agenda + planification
     pg.evaluate("()=>{S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);S.tasks.push(mk({id:'u1',title:'Avant',day:today(),est:60,order:1}),mk({id:'u2',title:'Après',day:today(),est:60,order:2}));save();go('today');sideTab='cal';render()}"); tick(pg, 300)
-    assert pg.locator('#side .ev.ua:has-text("Cours de piano")').count() == 1
+    assert pg.locator('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua:has-text("Cours de piano")').count() == 1
     b2 = st(pg, "T('u2').block"); assert b2, 'u2 sans créneau'
     s2 = st(pg, "new Date(T('u2').block.start).getHours()")
     assert s2 >= 12 or st(pg, "new Date(T('u2').block.end).getHours()") <= 10, (st(pg, "T('u1').block"), b2)
@@ -1444,7 +1444,7 @@ def _(c):
 @test('Report au lendemain : la tâche reportée passe devant celles déjà prévues (minuit, Demain, sélection)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(23, 40))
-    pg.evaluate("()=>{const tm=addDays(today(),1);S.tasks.filter(t=>t.day===today()||t.day===tm).forEach(t=>t.day=null);S.tasks.push(mk({id:'r1',title:'Pas faite',day:today(),est:30,order:1}),mk({id:'r2',title:'Déjà demain A',day:tm,est:30,order:1}),mk({id:'r3',title:'Déjà demain B',day:tm,est:30,order:2}));save();render()}")
+    pg.evaluate("()=>{S.settings.dayCut=0;const tm=addDays(today(),1);S.tasks.filter(t=>t.day===today()||t.day===tm).forEach(t=>t.day=null);S.tasks.push(mk({id:'r1',title:'Pas faite',day:today(),est:30,order:1}),mk({id:'r2',title:'Déjà demain A',day:tm,est:30,order:1}),mk({id:'r3',title:'Déjà demain B',day:tm,est:30,order:2}));save();render()}")
     tick(pg, 40 * 60 * 1000)
     o = st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.id)")
     assert o[:3] == ['r1', 'r2', 'r3'], o
@@ -2219,6 +2219,63 @@ def _(c):
     pg.click('#sheet [data-act="ritnext"]'); tick(pg, 200)
     assert st(pg, "S.days[today()].planned") and st(pg, "S.days[today()].intent") == 'Finir le devis'
     assert pg.is_hidden('#modal')
+    assert not errs, errs; ctx.close()
+
+@test('Synchro : un téléphone en retard ne ramène ni une tâche replanifiée ailleurs, ni une tâche supprimée, ni une routine déplacée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const d=today(),t1=addDays(d,2),T0=1000,T1=2000,T2=3000;
+      // le téléphone (L) a une vieille copie, retouchée par le placement automatique (u récent, uu ancien)
+      const L={tasks:[{id:'a',title:'A',day:d,u:T2,uu:T0},{id:'b',title:'B',day:d,u:T2,uu:T0}],deleted:{}};
+      // l'ordinateur (R) a replanifié A à après-demain et supprimé B
+      const R={tasks:[{id:'a',title:'A',day:t1,u:T1,uu:T1}],deleted:{'tasks:b':T1}};
+      const m=mergeState(L,R);return [m.tasks.find(x=>x.id==='a').day===t1, !m.tasks.some(x=>x.id==='b')]}""")
+    assert r == [True, True], r
+    # une tâche de routine déplacée à demain n'est pas recréée aujourd'hui
+    pg.evaluate("()=>{S.recurring.push({id:'RQ',title:'Arroser',rule:'daily',from:today(),skip:[],est:10});genRecurring();save()}")
+    rid = st(pg, "S.tasks.find(t=>t.recurId==='RQ'&&t.day===today()).id")
+    pg.evaluate(f"()=>{{moveTask('{rid}',addDays(today(),3));genRecurring();save()}}")
+    assert st(pg, "S.tasks.filter(t=>t.recurId==='RQ'&&t.day===today()).length") == 0
+    assert not errs, errs; ctx.close()
+
+@test('Fin de journée à 4 h (par défaut) : à 1 h on est encore la veille, à 4 h Diem passe au lendemain')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(23, 50))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    d0 = st(pg, "today()")
+    tick(pg, 70 * 60 * 1000)   # 1 h du matin
+    assert st(pg, "today()") == d0
+    assert st(pg, "ymd(new Date())") != d0
+    tick(pg, 3 * 3600 * 1000 + 10 * 60 * 1000)   # 4 h 10
+    assert st(pg, "today()") != d0 and st(pg, "cur") == st(pg, "today()")
+    # l'agenda du volet défile sur plusieurs jours, et en charge d'autres en arrivant en bas
+    pg.evaluate("()=>{sideTab='cal';render()}"); tick(pg, 150)
+    n = pg.locator('#sidebody .calday').count(); assert n == 4, n
+    pg.evaluate("()=>{const s=document.getElementById('sidebody');s.scrollTop=s.scrollHeight;s.dispatchEvent(new Event('scroll'))}"); tick(pg, 300)
+    assert pg.locator('#sidebody .calday').count() > n
+    # défiler l'agenda change la journée affichée
+    d1 = st(pg, "addDays(today(),1)")
+    pg.evaluate(f"()=>{{const s=document.getElementById('sidebody'),x=s.querySelector('.calday[data-cd=\"{d1}\"]');s.scrollTop+=x.getBoundingClientRect().top-s.getBoundingClientRect().top+200;s.dispatchEvent(new Event('scroll'))}}"); tick(pg, 300)
+    assert st(pg, "cur") == d1, st(pg, "cur")
+    assert d1 in pg.inner_text('#main .dline') or st(pg, "cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))") in pg.inner_text('#main')
+    assert not errs, errs; ctx.close()
+
+@test('Fin de journée rétroactive : passer de minuit à 4 h ramène les tâches reportées à minuit')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(23, 50))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{S.settings.dayCut=0;S.tasks.push(mk({id:'rr',title:'Pas finie',day:today(),est:30}));save()}")
+    d0 = st(pg, "today()")
+    tick(pg, 70 * 60 * 1000)   # 1 h : reportée à minuit
+    assert st(pg, "T('rr').day") != d0
+    pg.evaluate("()=>{S.settings.dayCut=4;save()}"); tick(pg, 1500)
+    assert st(pg, "today()") == d0 and st(pg, "T('rr').day") == d0 and st(pg, "cur") == d0
+    # une tâche déplacée à la main n'est pas ramenée
+    pg.evaluate("()=>{S.settings.dayCut=0;save()}"); tick(pg, 6000)
+    pg.evaluate("()=>{moveTask('rr',addDays(today(),2))}"); tick(pg, 4000); pg.evaluate("()=>save()")
+    pg.evaluate("()=>{S.settings.dayCut=4;save()}"); tick(pg, 1500)
+    assert st(pg, "T('rr').day") != st(pg, "today()")
     assert not errs, errs; ctx.close()
 
 def main():
