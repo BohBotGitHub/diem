@@ -1,7 +1,7 @@
-// Démo MyDayBot : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
+// Démo Diem : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
 (function(){
- const KEY='journee.v1',VER='demo-321';
- try{if(localStorage.getItem('journee.demo')===VER)return}catch(e){return}
+ const KEY='diem.v1',VER='demo-321';
+ try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const t0=ymd(d),y=ymd(new Date(d.getTime()-864e5)),id=()=>Math.random().toString(36).slice(2,10);
  const mk=(title,channel,est,o={})=>Object.assign({id:id(),title,notes:'',channel,est,actual:0,day:t0,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
@@ -31,8 +31,8 @@
   {id:'h3',name:'Natation',kind:'build',freq:'week',n:2,channel:'c-natation',icon:'swim',log:lg(i=>i%4===1),created:d.getTime()-62*864e5,order:3},
   {id:'h4',name:'Pas d’écran après 23 h',kind:'quit',freq:'daily',icon:'nophone',log:lg(i=>i%3!==0),created:d.getTime()-62*864e5,order:4}];
  localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects:[{id:'pr-dem',name:'Déménagement',end:null,done:false,channel:'d-foyer'}],recurring:[{id:'rc1',title:'Arroser les plantes',rule:'weekly',dow:(d.getDay()+2)%7,from:t0,skip:[],est:10,subs:['Balcon','Salon'],pos:'bottom'},{id:'rc2',title:'Faire le point budget',rule:'weekly',dow:(d.getDay()+1)%7,from:t0,skip:[],est:20,pos:'top'}]}));
- localStorage.setItem('journee.sync.hide',t0);localStorage.removeItem('journee.ritauto');localStorage.removeItem('journee.rit');
- localStorage.setItem('journee.demo',VER);
+ localStorage.setItem('diem.sync.hide',t0);localStorage.removeItem('diem.ritauto');localStorage.removeItem('diem.rit');
+ localStorage.setItem('diem.demo',VER);
 })();
 // démo : deux projets fictifs pour la revue de la semaine
-(function(){try{const K=Object.keys(localStorage).find(k=>k==='journee.v1');if(!K)return;const s=JSON.parse(localStorage.getItem(K));if((s.projects||[]).some(p=>p.id==='pj-spec'))return;const d=new Date(),iso=x=>x.toISOString().slice(0,10),e1=new Date(d);e1.setDate(d.getDate()+3);const e2=new Date(d);e2.setDate(d.getDate()+40);s.projects=(s.projects||[]).concat([{id:'pj-spec',name:'Spectacle Villette',end:iso(e1)},{id:'pj-salon',name:'Salon',end:iso(e2)}]);(s.tasks||[]).forEach(t=>{if(/plan de feu|devis lumi/i.test(t.title))t.proj='pj-spec';if(/salon|étagère/i.test(t.title))t.proj='pj-salon'});localStorage.setItem(K,JSON.stringify(s))}catch(e){}})();
+(function(){try{const K=Object.keys(localStorage).find(k=>k==='diem.v1');if(!K)return;const s=JSON.parse(localStorage.getItem(K));if((s.projects||[]).some(p=>p.id==='pj-spec'))return;const d=new Date(),iso=x=>x.toISOString().slice(0,10),e1=new Date(d);e1.setDate(d.getDate()+3);const e2=new Date(d);e2.setDate(d.getDate()+40);s.projects=(s.projects||[]).concat([{id:'pj-spec',name:'Spectacle Villette',end:iso(e1)},{id:'pj-salon',name:'Salon',end:iso(e2)}]);(s.tasks||[]).forEach(t=>{if(/plan de feu|devis lumi/i.test(t.title))t.proj='pj-spec';if(/salon|étagère/i.test(t.title))t.proj='pj-salon'});localStorage.setItem(K,JSON.stringify(s))}catch(e){}})();

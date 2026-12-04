@@ -27,7 +27,7 @@ Réponds toujours en **français**.
 
 - Tests (Playwright, ~7 min) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (105 au 29/11). Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
-- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'mydaybot-vNN'` dans `sw.js` (v104 au 29/11), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
+- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v105 au 4/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
 - Mise en ligne (sur « mets en ligne ») :
   ```
   git fetch && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
@@ -42,6 +42,8 @@ Réponds toujours en **français**.
 ## Architecture (js/)
 
 core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le réglage « fin de journée » `dayCut`, 4 h par défaut), sync (Drive appData ; fusion dans `mergeState` : `uu` = changement fait par Jonathan, prioritaire sur `u` = changement automatique), flow (placement auto, pauses automatiques, report `rollOver` et retour `unrollOver` si la fin de journée recule), google (agenda, OAuth), ai (le Génie : API Anthropic avec la clé de Jonathan), habits, inbox (lien Claude), mail, render, views, events, icons (dont `LAMP_SVG`, la lampe du Génie).
+
+Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des anciennes `journee.*` dans `core.js`), objet global `window.diem`. Deux noms historiques gardés exprès pour ne rien casser entre appareils : le fichier de synchro Drive `journee.json` et la marque `journeeTask` des créneaux Google.
 
 ## Lien avec Claude (v2.5)
 

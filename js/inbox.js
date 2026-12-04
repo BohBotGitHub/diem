@@ -6,11 +6,11 @@
 // Diem ne fait que lire (accès drive.readonly) ; les fichiers déjà traités sont retenus par leur identifiant.
 const INBOX_NAME='Diem · boîte de réception';
 let inboxBusy=false,inboxState='';
-function inboxWanted(){return !!lsGet('journee.g.inbox')}
+function inboxWanted(){return !!lsGet('diem.g.inbox')}
 function inboxOk(){return !!gTok()&&/auth\/drive(\.readonly)?(\s|$)/.test(gScope())}
-function inboxAllow(){lsSet('journee.g.inbox','1');gLogin()}
-function inboxStop(){lsDel('journee.g.inbox');const t=gTok();
- if(t){toast('Lien avec Claude arrêté : reconnexion à Google…');fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}}).catch(()=>{}).finally(()=>{lsDel('journee.g');setTimeout(()=>gLogin(),600)});return}
+function inboxAllow(){lsSet('diem.g.inbox','1');gLogin()}
+function inboxStop(){lsDel('diem.g.inbox');const t=gTok();
+ if(t){toast('Lien avec Claude arrêté : reconnexion à Google…');fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}}).catch(()=>{}).finally(()=>{lsDel('diem.g');setTimeout(()=>gLogin(),600)});return}
  render()}
 
 async function inboxPoll(){

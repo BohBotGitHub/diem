@@ -8,14 +8,14 @@ const calId=()=>encodeURIComponent(S.settings.calendarId||'primary');
 // agenda cible d'une tâche : celui de sa catégorie, sinon celui de son contexte, sinon l'agenda par défaut
 function taskCal(t){const c=ch(t.channel);if(c&&c.lvl!==undefined)return nodeCal(c.id)||S.settings.calendarId||'primary';return (c&&c.cal)||(c&&c.ctx&&(S.settings.ctxCal||{})[c.ctx])||S.settings.calendarId||'primary'}
 const blkCal=t=>encodeURIComponent((t.block&&t.block.cal)||S.settings.calendarId||'primary');
-function gTok(){try{const o=JSON.parse(lsGet('journee.g')||'null');return o&&o.exp>Date.now()+30000?o.t:null}catch(e){return null}}
-const gWas=()=>!!lsGet('journee.g.on');
+function gTok(){try{const o=JSON.parse(lsGet('diem.g')||'null');return o&&o.exp>Date.now()+30000?o.t:null}catch(e){return null}}
+const gWas=()=>!!lsGet('diem.g.on');
 function gLogin(silent){
  if(!S.settings.googleClientId){toast('Ajoute d’abord ton identifiant client Google dans Réglages');go('settings');return}
- const hint=lsGet('journee.g.email');
- const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('journee.g.mail')?' https://www.googleapis.com/auth/gmail.readonly':'')+(lsGet('journee.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':''),include_granted_scopes:'true',state:(silent?'gs':'g')+'|'+view+'|'+cur,prompt:silent?'none':'consent'});
+ const hint=lsGet('diem.g.email');
+ const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('diem.g.mail')?' https://www.googleapis.com/auth/gmail.readonly':'')+(lsGet('diem.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':''),include_granted_scopes:'true',state:(silent?'gs':'g')+'|'+view+'|'+cur,prompt:silent?'none':'consent'});
  if(hint)p.set('login_hint',hint);
- if(silent)lsSet('journee.g.last',String(Date.now()));
+ if(silent)lsSet('diem.g.last',String(Date.now()));
  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
 }
 function gSilent(){
@@ -23,20 +23,20 @@ function gSilent(){
  if(gTok()||!gWas()||document.hidden||!S.settings.googleClientId)return;
  if(!$('#modal').classList.contains('hidden')||focusOn||drag||rz)return;
  const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.value)return;
- const last=+(lsGet('journee.g.last')||0),fail=+(lsGet('journee.g.fail')||0);
+ const last=+(lsGet('diem.g.last')||0),fail=+(lsGet('diem.g.fail')||0);
  if(Date.now()-last<3*60000||Date.now()-fail<30*60000)return;
  gLogin(true);
 }
-function gLogout(){lsDel('journee.g');lsDel('journee.g.on');lsDel('journee.g.email');gEvents={};render()}
+function gLogout(){lsDel('diem.g');lsDel('diem.g.on');lsDel('diem.g.email');gEvents={};render()}
 async function gFetch(path,opts={}){
  const t=gTok();if(!t)throw new Error('session expirée, reconnecte Google');
  const r=await fetch('https://www.googleapis.com/calendar/v3'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
- if(r.status===401){lsDel('journee.g');throw new Error('session expirée, reconnecte Google')}
+ if(r.status===401){lsDel('diem.g');throw new Error('session expirée, reconnecte Google')}
  if(r.status===204)return null;
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('erreur '+r.status));return j;
 }
 let gErr='',gCals=null;
-const gScope=()=>{try{return (JSON.parse(lsGet('journee.g')||'{}').scope)||''}catch(e){return ''}};
+const gScope=()=>{try{return (JSON.parse(lsGet('diem.g')||'{}').scope)||''}catch(e){return ''}};
 async function loadCals(){
  if(gCals)return gCals;
  try{const j=await gFetch('/users/me/calendarList?minAccessRole=reader&maxResults=100');gCals=(j.items||[]).map(c=>({id:c.id,name:c.summaryOverride||c.summary,color:c.backgroundColor,primary:!!c.primary,selected:c.selected!==false,write:c.accessRole==='owner'||c.accessRole==='writer'}))}
@@ -68,6 +68,7 @@ async function ensureRange(from,to,force){
 }
 const evKey=e=>e.recurringEventId||e.id;
 const evFree=e=>{const m=(S.evMode||{})[evKey(e)];return m?m==='free':e.transparency==='transparent'};
+// « journeeTask » : marque historique des créneaux posés par Diem dans Google Agenda, gardée pour reconnaître les anciens
 const isMine=e=>!!(e.extendedProperties&&e.extendedProperties.private&&e.extendedProperties.private.journeeTask);
 // indisponibilités récurrentes réglées dans Diem : vues comme des rendez-vous occupés (agenda, planification, temps libre, Génie)
 const UA_DAYS=[['1','L'],['2','M'],['3','M'],['4','J'],['5','V'],['6','S'],['0','D']];

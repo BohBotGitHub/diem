@@ -123,7 +123,7 @@ function runFlow(){
 }
 const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permission==='granted';
 function notify(key,title,body){
- const d=today();let n;try{n=JSON.parse(lsGet('journee.notified')||'{}')}catch(e){n={}}if(n.d!==d)n={d,k:[]};if(n.k.includes(key))return;n.k.push(key);lsSet('journee.notified',JSON.stringify(n));
+ const d=today();let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(e){n={}}if(n.d!==d)n={d,k:[]};if(n.k.includes(key))return;n.k.push(key);lsSet('diem.notified',JSON.stringify(n));
  const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:key};
  if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{try{new Notification(title,opt)}catch(e){}});
  else{try{new Notification(title,opt)}catch(e){}}

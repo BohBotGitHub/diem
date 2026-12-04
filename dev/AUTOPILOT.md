@@ -24,9 +24,9 @@ Ce fichier guide chaque lancement automatique. Chaque lancement repart de zéro 
 1. Choisir la ligne la plus prioritaire du plan (ou de la file de `dev/STATE.md`).
 2. Coder dans `js/`, `css/`, `index.html`.
 3. Tests : `python3 tests/e2e.py` (Playwright) : **tout doit passer** ; ajouter un test pour chaque nouveauté.
-4. Version : incrémenter `?v=NN` dans `index.html` et le cache `mydaybot-vNN` dans `sw.js` une fois par lancement.
+4. Version : incrémenter `?v=NN` dans `index.html` et le cache `diem-vNN` dans `sw.js` une fois par lancement.
 5. Démo : `python3 dev/tools/build_demo.py` puis `python3 dev/tools/crawl.py` (aucune erreur) et `python3 dev/tools/shots.py today,tree,settings` (regarder les captures `/tmp/s_*`).
-   Mettre à jour `dev/demo/demo-panel.js` (liste ITEMS des points à tester, changer la clé `journee.demoNN.checks`).
+   Mettre à jour `dev/demo/demo-panel.js` (liste ITEMS des points à tester, changer la clé `diem.demoNN.checks`).
    Publier sur l'artefact démo `d3133bc8-48ab-40f2-ba0c-f60e40a36b16` avec `publish_files` (fichiers de `/tmp/diem-demo`).
 6. Commit sur `dev` (message en français), `git push origin dev`.
 7. Plan : passer la ligne traitée à « Fait (v1.x, en démo) », ajouter une ligne de version si besoin.

@@ -22,9 +22,11 @@ const strip=h=>{try{return new DOMParser().parseFromString(h||'','text/html').bo
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+// v105 : Journée devient Diem. Reprise unique des anciennes clés « journee.* » en « diem.* » (les anciennes restent, en secours).
+try{if(!localStorage.getItem('diem.renamed')){Object.keys(localStorage).filter(k=>k.startsWith('journee.')).forEach(k=>{const n='diem.'+k.slice(8);if(localStorage.getItem(n)===null)localStorage.setItem(n,localStorage.getItem(k))});localStorage.setItem('diem.renamed','1')}}catch(e){}
 
 /* ---------- données ---------- */
-const KEY='journee.v1';
+const KEY='diem.v1';
 const defaults=()=>({habits:[],tasks:[],recurring:[],objectives:[],days:{},weeks:{},running:null,seeded:false,
  channels:[],projects:[],
  settings:{googleClientId:'',msClientId:'',calendarId:'primary',todoList:'',dayStart:7,dayEnd:21,workStart:9,workEnd:18,jobStart:9,jobEnd:18,travel:60,allDayStart:8,allDayEnd:18,aiKey:'',aiModel:'claude-haiku-5-5',aiAuto:true,aiBudget:3,notif:false},chat:[],archive:[],templates:[]});
@@ -106,7 +108,7 @@ const todo={lists:null,listId:S.settings.todoList||null,tasks:{},loading:false,t
 /* ---------- bus d'événements (point d'accroche des futurs modules : gamification, import…) ---------- */
 const bus=new EventTarget();
 const emit=(type,detail)=>{try{bus.dispatchEvent(new CustomEvent(type,{detail}))}catch(e){}};
-window.journee={bus,get state(){return S},save:()=>save(),render:()=>render(),get fn(){return {dayTasks,today,addDays,loadInfo,pushBlock,monday,hasTree,nodeLabel,findNode,applyTree,pathOf,nodeCal,taskCal}}};
+window.diem={bus,get state(){return S},save:()=>save(),render:()=>render(),get fn(){return {dayTasks,today,addDays,loadInfo,pushBlock,monday,hasTree,nodeLabel,findNode,applyTree,pathOf,nodeCal,taskCal}}};
 
 /* ---------- tâches ---------- */
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');

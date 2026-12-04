@@ -13,7 +13,7 @@
   ['v3.1 · Agenda','Zoom − / + (ou ⌘ molette), tâches côte à côte qui s’élargissent, pauses automatiques hachurées (Réglages › Journée type).','today'],
   ['v3.1 · Menu d’une tâche','Clic droit : Demain, Dans 3 jours, Semaine prochaine, Plus tard sur une ligne ; mêmes choix dans la sélection multiple.','today'],
   ['v3.1 · Cibles plus larges','Cases, ⋯ et bouton focus réagissent un peu autour d’eux ; gros bouton focus sur « Maintenant ».','today']];
- const K='journee.demo321.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const K='diem.demo321.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
@@ -29,7 +29,7 @@
  let min=window.innerWidth<760;
  function show(k){
   if(['habits','stats','week','settings','dump'].includes(k)){if(typeof go==='function')go(k);return}
-  if(k==='today'){window.journee&&location.hash!=='#today'&&(location.hash='#today');document.querySelector('#nav [data-view="today"]').click()}
+  if(k==='today'){window.diem&&location.hash!=='#today'&&(location.hash='#today');document.querySelector('#nav [data-view="today"]').click()}
   if(k==='future'){document.querySelector('#nav [data-view="today"]').click()}
   if(k==='mvision'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{cur=addDays(today(),3);render()},120)}
   if(k==='backlog')document.querySelector('#nav [data-view="backlog"]').click();
@@ -38,8 +38,8 @@
   if(k==='picker'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const c=document.querySelector('#main .chip.pc');if(c)c.click()},150)}
   if(k==='projects')document.querySelector('#nav [data-view="projects"]').click();
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
-  if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('journee.pside','show');applyPanes()}renderSide()}
-  if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('journee.pside','show');applyPanes()}renderSide()}
+  if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
+  if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='plan')startRitual('plan',today());
@@ -57,6 +57,6 @@
   if(d==='tog'){min=!min;draw()}
   if(d==='show')show(b.dataset.k);
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['journee.v1','journee.demo','journee.demo321.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo','diem.demo321.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();

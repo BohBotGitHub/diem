@@ -1,4 +1,4 @@
-"""Batterie de tests de bout en bout pour Journée.
+"""Batterie de tests de bout en bout pour Diem.
 
 Lance un serveur local, simule Google (Agenda, Drive), Anthropic et l'horloge,
 puis exerce chaque fonction dans un vrai Chrome. Usage :
@@ -137,7 +137,7 @@ def new_page(b, w=1440, h=900, clock=None, real=False, google=None, claude=False
     else: pg.wait_for_timeout(900)
     return ctx, pg, errs
 
-def st(pg, expr): return pg.evaluate(f'()=>{{const S=window.journee.state;const {{dayTasks,today,addDays,loadInfo,pushBlock,monday}}=window.journee.fn;return {expr}}}')
+def st(pg, expr): return pg.evaluate(f'()=>{{const S=window.diem.state;const {{dayTasks,today,addDays,loadInfo,pushBlock,monday}}=window.diem.fn;return {expr}}}')
 def add(pg, text):
     # on passe par la fenêtre d'ajout : bouton « Ajouter une tâche », titre, Entrée, Échap
     if pg.locator('#modal:not(.hidden) [data-adtitle]').count() == 0:
@@ -148,7 +148,7 @@ def tick(pg, ms=400):
     try: pg.clock.run_for(ms)
     except Exception: pg.wait_for_timeout(ms)
 
-TOKEN = "localStorage.setItem('journee.g',JSON.stringify({t:'tok',exp:Date.now()+3600e3,scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'}));localStorage.setItem('journee.g.on','1');"
+TOKEN = "localStorage.setItem('diem.g',JSON.stringify({t:'tok',exp:Date.now()+3600e3,scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'}));localStorage.setItem('diem.g.on','1');"
 
 # ---------------------------------------------------------------- tests
 @test('Démarrage sans erreur et tâches d’exemple')
@@ -167,10 +167,10 @@ def _(c):
     assert t['est'] == 30 and t['day'] == d(1), (t['est'], t['day'])
     assert t['channel'] == 'c-natation', t['channel']
     # raccourci partiel et accents ignorés, projet avec +
-    pg.evaluate("()=>{const S=window.journee.state;S.projects.push({id:'pr1',name:'Déménagement',end:null,done:false});window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.projects.push({id:'pr1',name:'Déménagement',end:null,done:false});window.diem.save()}")
     add(pg, 'Cartons cuisine #villet +demen')
     t = st(pg, 'S.tasks.at(-1)'); assert t['channel'] == 'c-villette' and t['proj'] == 'pr1' and t['title'] == 'Cartons cuisine', t
-    # sans # : MyDayBot devine par mots-clés
+    # sans # : Diem devine par mots-clés
     add(pg, 'Passer l’aspirateur 20m')
     assert st(pg, 'S.tasks.at(-1).channel') == 'c-menage'
     assert 'Foyer › Ménage' in pg.inner_text('#main .list')
@@ -245,7 +245,7 @@ def _(c):
 @test('Focus : tâche active, sous-tâches, le temps décale la suite')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
-    pg.evaluate("()=>{const S=window.journee.state;const {dayTasks,today}=window.journee.fn;const t=dayTasks(today())[1];t.subtasks=[{id:'s1',t:'Étape A',d:false},{id:'s2',t:'Étape B',d:false}];window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;const {dayTasks,today}=window.diem.fn;const t=dayTasks(today())[1];t.subtasks=[{id:'s1',t:'Étape A',d:false},{id:'s2',t:'Étape B',d:false}];window.diem.save()}")
     pg.click('#main .card >> nth=1 >> [data-act="play"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape A'
     pg.click('[data-act="focussubdone"]'); tick(pg)
@@ -260,7 +260,7 @@ def _(c):
 
 @test('Rituel du matin : étapes, reprise après rechargement, suggestions Claude')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
+    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.click('[data-act="plan"] >> nth=0')
     for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
@@ -293,7 +293,7 @@ def _(c):
 
 @test('v3.0 : zone d’ajout unique (A, ⌘K) : plusieurs lignes, doublons, aller à, Génie')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k'}}))")
+    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k'}}))")
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.keyboard.press('a'); pg.wait_for_selector('[data-adtitle]')
     pg.fill('[data-adtitle]', 'Rappeler garagiste\nAcheter ampoules demain 15m\nOffrir livre avant 12/12'); pg.dispatch_event('[data-adtitle]', 'input')
@@ -315,9 +315,20 @@ def _(c):
     assert st(pg, "S.chat.some(m=>m.role==='assistant')")
     assert not errs, errs; ctx.close()
 
+@test('Renommage Diem : les données « journee.* » sont reprises une seule fois en « diem.* »')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], storage="if(!localStorage.getItem('diem.renamed')){localStorage.setItem('journee.v1',JSON.stringify({seeded:true,tasks:[{id:'t1',title:'Tâche d’avant',day:new Date().toISOString().slice(0,10),est:30,subtasks:[]}]}));localStorage.setItem('journee.zoom','96')}")
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    assert st(pg, "S.tasks.some(t=>t.title==='Tâche d’avant')")
+    assert pg.evaluate("()=>localStorage.getItem('diem.zoom')==='96'&&localStorage.getItem('diem.renamed')==='1'&&!!localStorage.getItem('journee.v1')")
+    pg.evaluate("()=>{localStorage.removeItem('diem.zoom')}"); pg.reload(); tick(pg, 300)
+    assert pg.evaluate("()=>localStorage.getItem('diem.zoom')===null")  # pas de seconde reprise
+    assert pg.evaluate("()=>!!window.diem&&!window.journee")
+    assert not errs, errs; ctx.close()
+
 @test('Routines-listes : les anciens modèles deviennent des routines « à la demande », ajoutées en un clic')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('journee.v1',JSON.stringify({seeded:true,tasks:[],templates:[{id:'tp1',name:'Routine du matin',items:[{title:'Méditer',est:10},{title:'Préparer le sac',est:10}]}]}))")
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({seeded:true,tasks:[],templates:[{id:'tp1',name:'Routine du matin',items:[{title:'Méditer',est:10},{title:'Préparer le sac',est:10}]}]}))")
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     assert st(pg, "(S.templates||[]).length") == 0
     r = st(pg, "S.recurring.find(r=>r.title==='Routine du matin')"); assert r and r['rule'] == 'manual' and r['subs'] == ['Méditer','Préparer le sac'], r
@@ -360,14 +371,14 @@ def _(c):
     pg.click('.evrow:has-text("Réunion équipe") [data-act="evtoggle"]'); tick(pg)
     assert st(pg, 'loadInfo(today()).meet') < load1
     # agenda du pilier Bâtir -> Pro ; hérité par La Villette
-    pg.evaluate("()=>{const S=window.journee.state;S.channels.find(c=>c.id==='p-batir').cal='pro@group';window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.channels.find(c=>c.id==='p-batir').cal='pro@group';window.diem.save()}")
     add(pg, 'Préparer offre 30m #villette'); tick(pg, 1500)
     posts = [p for m, p in g.calls if m == 'POST' and p.endswith('/events')]
     assert any('pro%40group' in p or 'pro@group' in p for p in posts), posts
     t = st(pg, "S.tasks.find(t=>t.title==='Préparer offre')")
     assert t['block']['cal'] == 'pro@group', t['block']
-    pg.evaluate("()=>{const S=window.journee.state;const t=S.tasks.find(t=>t.title==='Préparer offre');t.channel='c-natation';window.journee.save()}")
-    pg.evaluate("()=>window.journee.fn.pushBlock(window.journee.state.tasks.find(t=>t.title==='Préparer offre'))"); tick(pg, 800)
+    pg.evaluate("()=>{const S=window.diem.state;const t=S.tasks.find(t=>t.title==='Préparer offre');t.channel='c-natation';window.diem.save()}")
+    pg.evaluate("()=>window.diem.fn.pushBlock(window.diem.state.tasks.find(t=>t.title==='Préparer offre'))"); tick(pg, 800)
     assert any(p.endswith('/move') for m, p in g.calls), 'pas de déplacement d’agenda'
     pg.goto(BASE + '#today'); tick(pg, 1500)
     pg.click('[data-act="next"]'); tick(pg, 800)
@@ -378,7 +389,7 @@ def _(c):
 def _(c):
     g = Google()
     ctx, pg, errs = new_page(c['b'], google=g, storage=TOKEN)
-    pg.evaluate("()=>{const S=window.journee.state;S.settings.aiKey='sk-test';S.settings.workStart=8;window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.settings.aiKey='sk-test';S.settings.workStart=8;window.diem.save()}")
     add(pg, 'Tâche synchronisée'); pg.wait_for_timeout(5000)
     assert g.drive and any(t['title'] == 'Tâche synchronisée' for t in g.drive.get('tasks', [])), 'rien envoyé sur Drive'
     ctx.close()
@@ -387,19 +398,19 @@ def _(c):
     assert st(pg2, "S.settings.aiKey") == 'sk-test', 'clé Claude non recopiée'
     assert st(pg2, "S.settings.workStart") == 8, 'réglages non recopiés'
     # un réglage changé sur le 2e appareil n'efface pas la clé
-    pg2.evaluate("()=>{const S=window.journee.state;S.settings.workEnd=19;window.journee.save()}"); pg2.wait_for_timeout(2500)
+    pg2.evaluate("()=>{const S=window.diem.state;S.settings.workEnd=19;window.diem.save()}"); pg2.wait_for_timeout(2500)
     assert g.drive['settings']['aiKey'] == 'sk-test' and g.drive['settings']['workEnd'] == 19
     assert not errs and not errs2, (errs, errs2); ctx2.close()
 
 @test('Claude : chat, application des propositions, coût, plafond')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.click('.stabs [data-side="ai"]'); pg.fill('[data-keep="ai"]', 'Organise'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
     assert pg.locator('[data-act="aiapply"]').count() >= 2
     pg.click('[data-act="aiapplyall"]'); pg.wait_for_timeout(200)
     assert st(pg, "S.tasks.some(t=>t.title==='Tâche proposée')")
     assert 'requête' in pg.inner_text('[data-live="aicost"]')
-    pg.evaluate("()=>{window.journee.state.settings.aiBudget=0.0001}")
+    pg.evaluate("()=>{window.diem.state.settings.aiBudget=0.0001}")
     pg.fill('[data-keep="ai"]', 'Encore'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400)
     assert 'plafond' in pg.locator('.msg.a').last.inner_text()
     assert not errs, errs; ctx.close()
@@ -427,7 +438,7 @@ def _(c):
 @test('Notifications : début de créneau')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
-    pg.evaluate("()=>{window.__n=[];window.Notification=function(t,o){window.__n.push(t)};window.Notification.permission='granted';if(window.ServiceWorkerRegistration)ServiceWorkerRegistration.prototype.showNotification=function(t){window.__n.push(t);return Promise.resolve()};window.journee.state.settings.notif=true}")
+    pg.evaluate("()=>{window.__n=[];window.Notification=function(t,o){window.__n.push(t)};window.Notification.permission='granted';if(window.ServiceWorkerRegistration)ServiceWorkerRegistration.prototype.showNotification=function(t){window.__n.push(t);return Promise.resolve()};window.diem.state.settings.notif=true}")
     first = st(pg, "new Date(dayTasks(today())[0].block.start).getTime()-Date.now()")
     tick(pg, int(first) + 31000)
     assert any('C’est l’heure' in n or 'Planifie' in n for n in pg.evaluate('window.__n')), pg.evaluate('window.__n')
@@ -464,13 +475,13 @@ def _(c):
 @test('Synchro par fusion : modifications sur deux appareils, aucune perte, suppressions respectées')
 def _(c):
     g = Google()
-    a, pa, ea = new_page(c['b'], google=g, storage=TOKEN + "localStorage.setItem('journee.v1',JSON.stringify({settings:{workEnd:24}}));", real=True); pa.wait_for_timeout(1500)
+    a, pa, ea = new_page(c['b'], google=g, storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{workEnd:24}}));", real=True); pa.wait_for_timeout(1500)
     add(pa, 'Créée sur le Mac'); pa.wait_for_timeout(4800)
     b_, pb, eb = new_page(c['b'], google=g, storage=TOKEN, real=True); pb.wait_for_timeout(1500)
     assert st(pb, "S.tasks.some(t=>t.title==='Créée sur le Mac')"), 'pas récupérée sur le téléphone'
     add(pb, 'Créée sur le téléphone'); pb.wait_for_timeout(300)
     add(pa, 'Autre tâche Mac'); pa.wait_for_timeout(300)
-    pb.evaluate("()=>{const S=window.journee.state;S.tasks=S.tasks.filter(t=>t.title!=='Créée sur le Mac');window.journee.save()}")
+    pb.evaluate("()=>{const S=window.diem.state;S.tasks=S.tasks.filter(t=>t.title!=='Créée sur le Mac');window.diem.save()}")
     pb.wait_for_timeout(4800); pa.wait_for_timeout(4800)
     pa.evaluate("()=>window.dispatchEvent(new Event('focus'))"); pa.evaluate("()=>{document.dispatchEvent(new Event('visibilitychange'))}"); pa.wait_for_timeout(2500)
     titles = st(pa, "S.tasks.map(t=>t.title)")
@@ -496,7 +507,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], 390, 844, clock=at(9, 2), google=g, storage=TOKEN); tick(pg, 1500)
     assert pg.locator('.mtl .mev').count() == 2, pg.locator('.mtl .mev').count()
     assert pg.locator('.mtl .card').count() == 3
-    pg.evaluate("()=>window.journee.fn&&0")
+    pg.evaluate("()=>window.diem.fn&&0")
     cid = pg.locator('.mtl .card').nth(1).get_attribute('data-id')
     pg.evaluate(f"()=>{{const el=document.querySelector('.card[data-id=\"{cid}\"] .ctitle');const t=new Touch({{identifier:1,target:el,clientX:100,clientY:300}});el.dispatchEvent(new TouchEvent('touchstart',{{touches:[t],bubbles:true}}))}}")
     tick(pg, 600)
@@ -510,18 +521,18 @@ def _(c):
 @test('Revue : semaine et projets (plus d’objectifs), statistiques dans un seul onglet')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn;S.projects=[{id:'pj1',name:'Stardust',end:f.addDays(f.today(),2)}];S.tasks[0].proj='pj1';window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.projects=[{id:'pj1',name:'Stardust',end:f.addDays(f.today(),2)}];S.tasks[0].proj='pj1';window.diem.save()}")
     pg.click('#nav [data-view="stats"]'); pg.wait_for_timeout(200)
     assert 'Statistiques' in pg.inner_text('#main h1')
     pg.click('#nav [data-view="projects"]'); pg.wait_for_timeout(200)
     assert 'Stardust' in pg.inner_text('#main') and 'objectif' not in pg.inner_text('#main').lower()
-    pg.evaluate("()=>startRitual('weekplan',window.journee.fn.today())"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>startRitual('weekplan',window.diem.fn.today())"); pg.wait_for_timeout(200)
     assert pg.locator('#sheet .rsteps .rtab').count() == 3 and pg.locator('#sheet .jobday').count() == 7
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(150)
     assert 'Stardust' in pg.inner_text('#sheet')
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(150); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
     assert st(pg, "S.weeks[monday(today())].planned") is True
-    pg.evaluate("()=>openTask(window.journee.state.tasks[0].id)"); pg.wait_for_timeout(150)
+    pg.evaluate("()=>openTask(window.diem.state.tasks[0].id)"); pg.wait_for_timeout(150)
     assert 'Objectif' not in pg.inner_text('#sheet')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
     pg.click('#nav [data-view="stats"]'); pg.wait_for_timeout(200)
@@ -535,11 +546,11 @@ def _(c):
     assert st(pg, "S.channels.filter(c=>c.lvl===0).map(c=>c.name).join(',')") == 'Être,Grandir,Relier,Bâtir'
     assert st(pg, "S.channels.filter(c=>c.lvl===1).length") == 10
     assert st(pg, "S.channels.filter(c=>c.lvl===2).length") == 35
-    assert st(pg, "window.journee.fn.nodeLabel('c-jdr')") == 'Jeu › MJ de JDR'
+    assert st(pg, "window.diem.fn.nodeLabel('c-jdr')") == 'Jeu › MJ de JDR'
     # agenda : catégorie > domaine > pilier
-    pg.evaluate("()=>{const S=window.journee.state,n=id=>S.channels.find(c=>c.id===id);n('p-grandir').cal='A';n('d-jeu').cal='B';window.journee.save()}")
-    assert st(pg, "window.journee.fn.nodeCal('c-piano')") == 'A'
-    assert st(pg, "window.journee.fn.nodeCal('c-magic')") == 'B'
+    pg.evaluate("()=>{const S=window.diem.state,n=id=>S.channels.find(c=>c.id===id);n('p-grandir').cal='A';n('d-jeu').cal='B';window.diem.save()}")
+    assert st(pg, "window.diem.fn.nodeCal('c-piano')") == 'A'
+    assert st(pg, "window.diem.fn.nodeCal('c-magic')") == 'B'
     pg.click('#nav [data-view="tree"]'); pg.wait_for_timeout(200)
     assert pg.locator('.tvsvg .tvn').count() == 4 + 10 + 35, pg.locator('.tvsvg .tvn').count()
     # déployer un seul arbre : seuls ses nœuds restent détaillés
@@ -552,9 +563,9 @@ def _(c):
     assert st(pg, "S.channels.at(-1).parent") == 'd-jeu'
     pg.fill(f'[data-nn="{nid}"]', 'Jeux vidéo'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100)
     pg.fill(f'[data-nk="{nid}"]', 'JV'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100)
-    assert st(pg, f"window.journee.fn.findNode('jv').id") == nid
+    assert st(pg, f"window.diem.fn.findNode('jv').id") == nid
     # supprimer : on choisit où vont les tâches
-    pg.evaluate(f"()=>{{const S=window.journee.state;S.tasks[0].channel='{nid}';window.journee.save()}}")
+    pg.evaluate(f"()=>{{const S=window.diem.state;S.tasks[0].channel='{nid}';window.diem.save()}}")
     pg.click(f'.tnode[data-node="{nid}"] [data-act="nodemenu"]'); pg.click('#modal [data-act="nodedelask"]'); pg.wait_for_selector('#pickov')
     assert pg.locator('#pickov [data-act="pkok"][disabled]').count() == 1
     pg.click('#pickov .pkt:has-text("Grandir")'); pg.click('#pickov .pkt:has-text("Jeu")')
@@ -623,8 +634,8 @@ def _(c):
     pg.keyboard.press('Escape'); tick(pg, 100)
     assert pg.locator(f'#main .card[data-id="{tid}"] .pflag').count() == 1
     # échéance demain : reporter à après-demain est bloqué, puis « Repousser l'échéance »
-    pg.evaluate(f"()=>{{const S=window.journee.state;const t=S.tasks.find(t=>t.id==='{tid}');t.due=window.journee.fn.addDays(window.journee.fn.today(),1);window.journee.save()}}")
-    pg.evaluate(f"()=>moveTask('{tid}',window.journee.fn.addDays(window.journee.fn.today(),2))"); tick(pg, 100)
+    pg.evaluate(f"()=>{{const S=window.diem.state;const t=S.tasks.find(t=>t.id==='{tid}');t.due=window.diem.fn.addDays(window.diem.fn.today(),1);window.diem.save()}}")
+    pg.evaluate(f"()=>moveTask('{tid}',window.diem.fn.addDays(window.diem.fn.today(),2))"); tick(pg, 100)
     assert st(pg, f"S.tasks.find(t=>t.id==='{tid}').day") == d(1), 'la date prévue a dépassé l’échéance'
     assert 'Repousser' in pg.inner_text('#toast')
     pg.click('#toast [data-act="toastact"]'); tick(pg, 100)
@@ -636,8 +647,8 @@ def _(c):
     pg.fill('#modal [data-f="due"]', d(1)); pg.dispatch_event('#modal [data-f="due"]', 'change'); tick(pg, 150)
     assert st(pg, f"S.tasks.find(t=>t.id==='{tid}').day") == d(1)
     # rappels : matin du jour J et retard
-    pg.evaluate("()=>{window.__n=[];const S=window.journee.state;S.settings.notif=true;const T=window.journee.fn.today,A=window.journee.fn.addDays;S.tasks.push(Object.assign({},S.tasks[0],{id:'dj',title:'Rendre dossier',due:T(),day:null,done:false,block:null}),Object.assign({},S.tasks[0],{id:'dl',title:'Vieux devis',due:A(T(),-2),day:null,done:false,block:null}),Object.assign({},S.tasks[0],{id:'ds',title:'Billets train',due:A(T(),3),day:null,done:false,block:null}));window.notify=(k,t,b)=>window.__n.push(t+' | '+b)}")
-    pg.evaluate("()=>dueNotify(window.journee.fn.today(),Date.now(),+parseYmd(window.journee.fn.today()),window.journee.state.settings)"); tick(pg, 200)
+    pg.evaluate("()=>{window.__n=[];const S=window.diem.state;S.settings.notif=true;const T=window.diem.fn.today,A=window.diem.fn.addDays;S.tasks.push(Object.assign({},S.tasks[0],{id:'dj',title:'Rendre dossier',due:T(),day:null,done:false,block:null}),Object.assign({},S.tasks[0],{id:'dl',title:'Vieux devis',due:A(T(),-2),day:null,done:false,block:null}),Object.assign({},S.tasks[0],{id:'ds',title:'Billets train',due:A(T(),3),day:null,done:false,block:null}));window.notify=(k,t,b)=>window.__n.push(t+' | '+b)}")
+    pg.evaluate("()=>dueNotify(window.diem.fn.today(),Date.now(),+parseYmd(window.diem.fn.today()),window.diem.state.settings)"); tick(pg, 200)
     n = ' / '.join(pg.evaluate('window.__n||[]'))
     assert 'Rendre dossier' in n and 'Vieux devis' in n and 'Billets train' in n, n
     assert not errs, errs; ctx.close()
@@ -651,20 +662,20 @@ def _(c):
     pg.fill('[data-rh="e"]', '17:30'); pg.click('[data-act="ritnext"]'); tick(pg, 400)
     assert st(pg, "S.days[today()].he") == 17.5
     assert st(pg, "dayTasks(today()).length") == 3, 'rien ne doit glisser pendant le rituel'
-    pg.keyboard.press('Escape'); pg.evaluate("()=>{const S=window.journee.state;S.days[window.journee.fn.today()].planned=true;window.journee.save()}"); tick(pg, 400)
+    pg.keyboard.press('Escape'); pg.evaluate("()=>{const S=window.diem.state;S.days[window.diem.fn.today()].planned=true;window.diem.save()}"); tick(pg, 400)
     # v1.5 : plus de report en cours de journée, tout reste aujourd'hui jusqu'à minuit
     assert st(pg, "dayTasks(addDays(today(),1)).length") == 0 and st(pg, "dayTasks(today()).length") == 3
     # une priorité haute ne glisse pas
-    pg.evaluate("()=>{const S=window.journee.state;S.tasks.forEach(t=>{if(t.day)t.prio='high'});S.tasks.filter(t=>t.day).forEach(t=>t.day=window.journee.fn.today());window.journee.save()}"); tick(pg, 400)
+    pg.evaluate("()=>{const S=window.diem.state;S.tasks.forEach(t=>{if(t.day)t.prio='high'});S.tasks.filter(t=>t.day).forEach(t=>t.day=window.diem.fn.today());window.diem.save()}"); tick(pg, 400)
     assert st(pg, "dayTasks(today()).length") == 3
     # tâche d'hier : revient, compteur ; visible au matin (Revenues) et à la clôture
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn;S.days[f.today()].he=23;S.tasks.push(Object.assign({},S.tasks[0],{id:'old',title:'Vieille tâche',day:f.addDays(f.today(),-1),prio:'',roll:3,block:null,done:false}));window.journee.save()}"); tick(pg, 400)
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()].he=23;S.tasks.push(Object.assign({},S.tasks[0],{id:'old',title:'Vieille tâche',day:f.addDays(f.today(),-1),prio:'',roll:3,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
     t = st(pg, "S.tasks.find(t=>t.id==='old')"); assert t['day'] == d() and t['roll'] == 4
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); tick(pg, 200)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
     if 'Ce qui revient' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
     assert 'Vieille tâche' in pg.inner_text('#sheet') and pg.locator('#sheet .rrow.hot [data-act="phare"]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.journee.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
     assert pg.locator('#sheet .rrow.hot').count() == 1
     pg.click('[data-act="ritnext"]'); tick(pg, 100); pg.click('[data-act="ritnext"]'); tick(pg, 100)
     assert pg.locator('#sheet .quote').count() == 1, 'citation du soir absente'
@@ -689,7 +700,7 @@ def _(c):
     assert pg.locator('#sheet .pzone').count() == 4, 'le rituel doit rester ouvert'
     assert not errs, errs; ctx.close()
 
-OLD = """localStorage.setItem('journee.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false},channels:[{id:'o1',name:'Perso',color:'#2f9e6a',cal:'pro@group'},{id:'o2',name:'Ménage',color:'#888'},{id:'o3',name:'Déménagement',color:'#c90'}],
+OLD = """localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false},channels:[{id:'o1',name:'Perso',color:'#2f9e6a',cal:'pro@group'},{id:'o2',name:'Ménage',color:'#888'},{id:'o3',name:'Déménagement',color:'#c90'}],
  tasks:[{id:'t1',title:'Douche',channel:'o1',day:null,subtasks:[]},{id:'t2',title:'Lessive',channel:'o2',day:null,subtasks:[]},{id:'t3',title:'Truc bizarre',channel:'o1',day:null,subtasks:[]},{id:'t4',title:'Cartons salon',channel:'o3',day:null,subtasks:[]}],
  archive:[{id:'a1',t:'Natation',c:'o1',d:'2025-01-01',a:1800},{id:'a2',t:'Méditation du soir',c:'o1',d:'2025-01-02',a:600}]}))"""
 
@@ -705,7 +716,7 @@ def _(c):
     assert st(pg, "S.tasks.find(t=>t.id==='t4').proj") and st(pg, "S.projects[0].name") == 'Déménagement'
     assert st(pg, "S.archive.map(a=>a.c).join(',')") == 'c-natation,c-meditation'
     assert st(pg, "S.channels.some(c=>c.lvl===undefined)") is False
-    assert pg.evaluate("!!localStorage.getItem('journee.backup.pretree')")
+    assert pg.evaluate("!!localStorage.getItem('diem.backup.pretree')")
     pg.click('#nav [data-view="settings"]'); pg.wait_for_timeout(200)
     pg.click('[data-act="refine"]'); pg.wait_for_selector('[data-act="refineok"]')
     pg.click('[data-act="refineok"]'); pg.wait_for_timeout(200)
@@ -726,7 +737,7 @@ def _(c):
     pg.evaluate("()=>window.dispatchEvent(new Event('focus'))"); pg.wait_for_timeout(800)
     assert st(pg, "S.tasks.some(t=>t.title==='Venue du téléphone')"), 'modif distante non récupérée'
     ctx.close()
-    ctx2, pg2, errs2 = new_page(c['b'], storage="localStorage.setItem('journee.sync.test','1')")
+    ctx2, pg2, errs2 = new_page(c['b'], storage="localStorage.setItem('diem.sync.test','1')")
     assert pg2.locator('#syncbar:not(.hidden) [data-act="gin"]').count() == 1, 'bandeau absent'
     pg2.click('[data-act="synchide"]'); assert pg2.locator('#syncbar.hidden').count() == 1
     assert not errs and not errs2, (errs, errs2); ctx2.close()
@@ -743,8 +754,8 @@ def _(c):
 @test('Rituels : cocher une tâche d’hier au matin et une tâche restante le soir')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn;S.days[f.today()]=Object.assign(S.days[f.today()]||{},{he:23});S.tasks.push(Object.assign({},S.tasks[0],{id:'y1',title:'Hier pas faite',day:f.addDays(f.today(),-1),prio:'',roll:0,block:null,done:false}));S.tasks.push(Object.assign({},S.tasks[0],{id:'y2',title:'Reste ce soir',day:f.today(),prio:'',roll:0,block:null,done:false}));window.journee.save()}"); tick(pg, 400)
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); tick(pg, 200)
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()]=Object.assign(S.days[f.today()]||{},{he:23});S.tasks.push(Object.assign({},S.tasks[0],{id:'y1',title:'Hier pas faite',day:f.addDays(f.today(),-1),prio:'',roll:0,block:null,done:false}));S.tasks.push(Object.assign({},S.tasks[0],{id:'y2',title:'Reste ce soir',day:f.today(),prio:'',roll:0,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
     if 'Hier pas faite' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
     row = pg.locator('#sheet .rrow', has_text='Hier pas faite')
     assert row.locator('.chk').count() == 1 and row.locator('.btns [data-act="ritdone"]').count() == 0
@@ -752,7 +763,7 @@ def _(c):
     assert st(pg, "S.tasks.find(t=>t.id==='y1').done") is True
     assert not pg.locator('#modal').get_attribute('class').count('hidden'), 'le rituel doit rester ouvert'
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.journee.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
     pg.locator('#sheet .rrow', has_text='Reste ce soir').locator('.chk').click(); tick(pg, 300)
     assert st(pg, "S.tasks.find(t=>t.id==='y2').done") is True
     assert not errs, errs; ctx.close()
@@ -761,7 +772,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], claude=True, storage=OLD)
     pg.wait_for_selector('[data-act="treego"]'); pg.click('[data-act="treego"]'); pg.wait_for_timeout(200)
-    pg.evaluate("()=>{const S=window.journee.state;S.tasks.push(Object.assign({},S.tasks[0],{id:'inc',title:'Truc Inclassable',channel:null,mig:1,done:false,block:null}));window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.tasks.push(Object.assign({},S.tasks[0],{id:'inc',title:'Truc Inclassable',channel:null,mig:1,done:false,block:null}));window.diem.save()}")
     pg.click('#nav [data-view="settings"]'); pg.wait_for_timeout(200)
     pg.click('[data-act="refine"]'); pg.wait_for_selector('[data-act="refineok"]')
     assert 'À ranger toi-même' in pg.inner_text('#sheet') and 'Truc Inclassable' in pg.inner_text('#sheet')
@@ -772,15 +783,15 @@ def _(c):
     pg.select_option('[data-refsel="0"]', 'c-demarches'); pg.click('[data-act="refineok"]'); pg.wait_for_timeout(200)
     assert st(pg, "S.tasks.find(t=>t.id==='inc').channel") == 'c-demarches'
     # l'assistant (outil « proposer ») n'impose plus tool_choice
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); pg.wait_for_timeout(200)
     assert not errs, errs; ctx.close()
 
 @test('Priorité : haute monte en tête, basse descend en fin, normale se place après les hautes')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn;S.tasks=S.tasks.filter(t=>t.day!==f.today());['A','B','C','D'].forEach((n,i)=>S.tasks.push({id:'p'+n,title:'Tâche '+n,day:f.today(),order:i+1,est:15,prio:'',done:false,subtasks:[]}));window.journee.save();window.journee.render&&window.journee.render()}"); tick(pg, 300)
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.tasks=S.tasks.filter(t=>t.day!==f.today());['A','B','C','D'].forEach((n,i)=>S.tasks.push({id:'p'+n,title:'Tâche '+n,day:f.today(),order:i+1,est:15,prio:'',done:false,subtasks:[]}));window.diem.save();window.diem.render&&window.diem.render()}"); tick(pg, 300)
     order = lambda: st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.id).join(',')")
-    pg.evaluate("()=>window.journee.fn.openTask?0:0")
+    pg.evaluate("()=>window.diem.fn.openTask?0:0")
     def setp(i, p):
         pg.evaluate(f"()=>{{openTask('{i}')}}"); tick(pg, 100)
         pg.click(f'#modal [data-act="setprio"][data-p="{p}"]'); tick(pg, 100); pg.keyboard.press('Escape'); tick(pg, 100)
@@ -794,10 +805,10 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     for ty in ('shutdown', 'plan'):
-        pg.evaluate(f"()=>startRitual('{ty}',window.journee.fn.today())"); tick(pg, 150)
+        pg.evaluate(f"()=>startRitual('{ty}',window.diem.fn.today())"); tick(pg, 150)
         pg.click('[data-act="ritnext"]'); tick(pg, 150)
         pg.click('[data-act="close"] >> nth=-1'); tick(pg, 150)
-        pg.evaluate(f"()=>startRitual('{ty}',window.journee.fn.today())"); tick(pg, 150)
+        pg.evaluate(f"()=>startRitual('{ty}',window.diem.fn.today())"); tick(pg, 150)
         assert 'on' in pg.locator('#sheet .rsteps .rtab').nth(0).get_attribute('class'), ty
         pg.keyboard.press('Escape'); tick(pg, 100)
     assert not errs, errs; ctx.close()
@@ -808,7 +819,7 @@ def _(c):
     tid = st(pg, "dayTasks(today()).find(t=>!t.done).id")
     pg.evaluate(f"()=>openFocus('{tid}')")
     tick(pg, 200)
-    pg.evaluate(f"()=>{{const t=window.journee.state.tasks.find(x=>x.id==='{tid}');t.actual=600;window.journee.save()}}"); tick(pg, 100)
+    pg.evaluate(f"()=>{{const t=window.diem.state.tasks.find(x=>x.id==='{tid}');t.actual=600;window.diem.save()}}"); tick(pg, 100)
     assert st(pg, f"!!(S.running&&S.running.taskId==='{tid}')") is True
     pg.click('#focus [data-act="timerreset"]'); tick(pg, 150)
     assert st(pg, "S.running") is None, 'la remise à zéro doit mettre en pause'
@@ -846,16 +857,16 @@ def _(c):
 @test('Moteur : boulot en veille / sans pause, lieu des tâches, trajet')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;[['A','any'],['B','home'],['C','any'],['D','']].forEach(([n,w],i)=>S.tasks.push({id:'m'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w,channel:n==='D'?'c-menage':null}));window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;[['A','any'],['B','home'],['C','any'],['D','']].forEach(([n,w],i)=>S.tasks.push({id:'m'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w,channel:n==='D'?'c-menage':null}));window.diem.save()}")
     plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
     p = plan(); assert p['mA'] == '10:00' and p['mB'] == '10:30', p
-    pg.evaluate("()=>{const S=window.journee.state;S.days[window.journee.fn.today()].job='watch';S.days[window.journee.fn.today()].js=9;S.days[window.journee.fn.today()].je=18}")
+    pg.evaluate("()=>{const S=window.diem.state;S.days[window.diem.fn.today()].job='watch';S.days[window.diem.fn.today()].js=9;S.days[window.diem.fn.today()].je=18}")
     p = plan(); assert p['mA'] == '10:00' and p['mC'] == '10:30' and p['mB'] == '19:00' and p['mD'] == '19:30', p
-    pg.evaluate("()=>{window.journee.state.days[window.journee.fn.today()].job='busy'}")
+    pg.evaluate("()=>{window.diem.state.days[window.diem.fn.today()].job='busy'}")
     p = plan(); assert p['mA'] == '19:00' and p['mB'] == '19:30', p
     assert st(pg, "whereOf(T('mD'))") == 'home' if st(pg, "!!node('c-menage')") else True
     # interface : choix dans le rituel du matin et lieu dans la tâche
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); tick(pg, 200)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
     pg.click('#sheet [data-act="setjob"][data-v="watch"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job") == 'watch' and pg.locator('#sheet [data-jh="s"]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
@@ -867,24 +878,24 @@ def _(c):
 @test('Moteur 2 : horaires de boulot lus dans l’agenda (phases, ignorés, journée entière), réglage manuel prioritaire')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("""()=>{const S=window.journee.state,f=window.journee.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;
+    pg.evaluate("""()=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;
       const at=h=>{const x=new Date(f.parseYmd?f.parseYmd(d):new Date(d+'T00:00'));x.setMinutes(h*60);return x.toISOString()};
       const ev=(id,t,a,b)=>({id,summary:t,start:{dateTime:at(a)},end:{dateTime:at(b)},_cid:'travail-id',_cal:'Travail'});
       gEvents[d]=[ev('e1','AXA France / Montage',8,10),ev('e2','AXA France / Exploitation',10,15),ev('e3','Autre / Indisponible sur la phase',16,18)];
       window.__def=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'phases'};
-      [['A','any'],['B','home'],['C','any']].forEach(([n,w],i)=>S.tasks.push({id:'g'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w}));window.journee.save()}""")
+      [['A','any'],['B','home'],['C','any']].forEach(([n,w],i)=>S.tasks.push({id:'g'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w}));window.diem.save()}""")
     plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
     assert st(pg, "window.__def") == 'busy', 'Exploitation occupée par défaut'
     j = st(pg, "jobOf(today())"); assert j['auto'] and j['s'] == 8 and j['e'] == 15 and len(j['segs']) == 2, j
     p = plan(); assert p['gA'] == '10:00' and p['gC'] == '10:30' and p['gB'] == '16:00', p
     assert 'agenda' in st(pg, "jobLabel(today())")
     # journée entière = sans pause 8–18
-    pg.evaluate("()=>{const d=window.journee.fn.today();gEvents[d]=[{id:'e9',summary:'Mvision',start:{date:d},end:{date:window.journee.fn.addDays(d,1)},_cid:'travail-id',_cal:'Travail',transparency:'transparent'}]}")
+    pg.evaluate("()=>{const d=window.diem.fn.today();gEvents[d]=[{id:'e9',summary:'Mvision',start:{date:d},end:{date:window.diem.fn.addDays(d,1)},_cid:'travail-id',_cal:'Travail',transparency:'transparent'}]}")
     p = plan(); assert p['gA'] == '19:00', p
     # réglage manuel : libre l'emporte, puis retour à l'agenda
-    pg.evaluate("()=>{const S=window.journee.state;S.days[window.journee.fn.today()].job=''}")
+    pg.evaluate("()=>{const S=window.diem.state;S.days[window.diem.fn.today()].job=''}")
     p = plan(); assert p['gA'] == '10:00' and p['gB'] == '10:30', p
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); tick(pg, 200)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
     pg.click('#sheet [data-act="setjob"][data-v="auto"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job===undefined") is True and pg.locator('#sheet .jobseg').count() == 1
     assert not errs, errs; ctx.close()
@@ -892,7 +903,7 @@ def _(c):
 @test('Rituels : onglets cliquables, heures gardées, heures invalides bloquent')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>startRitual('plan',window.journee.fn.today())"); tick(pg, 200)
+    pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
     pg.fill('[data-rh="e"]', '20:00')
     pg.click('#sheet .rtab[data-i="4"]'); tick(pg, 150)
     assert st(pg, "ritual.step") == 4 and st(pg, "S.days[today()].he") == 20
@@ -927,7 +938,7 @@ def _(c):
 @test('Cocher à la chaîne : la case suivante revient sous le curseur')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.evaluate("()=>{const S=window.journee.state,f=window.journee.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);['Une tâche courte','Une tâche avec un titre bien plus long qui passe sur deux lignes dans la liste du jour, pour voir','Courte','Encore une','Dernière'].forEach((n,i)=>S.tasks.push({id:'k'+i,title:n,day:d,order:i+1,est:15,done:false,subtasks:[],due:i===1?d:null}));window.journee.save();render()}"); tick(pg, 300)
+    pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);['Une tâche courte','Une tâche avec un titre bien plus long qui passe sur deux lignes dans la liste du jour, pour voir','Courte','Encore une','Dernière'].forEach((n,i)=>S.tasks.push({id:'k'+i,title:n,day:d,order:i+1,est:15,done:false,subtasks:[],due:i===1?d:null}));window.diem.save();render()}"); tick(pg, 300)
     bb = pg.locator('#main .card:not(.done) .chk').nth(0).bounding_box(); x, y = bb['x']+bb['width']/2, bb['y']+bb['height']/2
     for i in range(4): pg.mouse.click(x, y); tick(pg, 250)
     assert st(pg, "dayTasks(today()).filter(t=>t.done).length") == 4, st(pg, "dayTasks(today()).filter(t=>t.done).map(t=>t.title)")
@@ -939,7 +950,7 @@ def _(c):
     assert pg.locator('#main .card.isnow .nowlbl').count() == 1 and pg.locator('#main .card.isnow .chk').count() == 1 and pg.locator('#main .nownext').count() == 0
     assert 'prévues' in pg.inner_text('#main .summary')
     # durée apprise + saisie rapide
-    pg.evaluate("()=>{const S=window.journee.state;S.archive=(S.archive||[]).concat([{id:'a1',t:'Tonte barbe',a:14*60,d:'2026-11-01'},{id:'a2',t:'Tonte barbe',a:11*60,d:'2026-11-08'},{id:'a3',t:'tonte  barbe',a:13*60,d:'2026-11-15'}]);window.journee.save()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.archive=(S.archive||[]).concat([{id:'a1',t:'Tonte barbe',a:14*60,d:'2026-11-01'},{id:'a2',t:'Tonte barbe',a:11*60,d:'2026-11-08'},{id:'a3',t:'tonte  barbe',a:13*60,d:'2026-11-15'}]);window.diem.save()}")
     pg.click('#main [data-act="addopen"]'); tick(pg, 100)
     inp = '[data-adtitle]'
     pg.fill(inp, 'Tonte barbe demain ! @maison'); pg.dispatch_event(inp, 'input'); tick(pg, 100)
@@ -1024,7 +1035,7 @@ def _(c):
 @test('Report à la fin de journée : ce qui n’est pas fait passe au lendemain à l’heure réglée (minuit ici)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(23, 50))
-    pg.evaluate("()=>{const S=window.journee.state;S.settings.dayCut=0;S.days[window.journee.fn.today()]={hs:7,he:22,planned:true};window.journee.save()}"); tick(pg, 300)
+    pg.evaluate("()=>{const S=window.diem.state;S.settings.dayCut=0;S.days[window.diem.fn.today()]={hs:7,he:22,planned:true};window.diem.save()}"); tick(pg, 300)
     n = st(pg, "dayTasks(today()).filter(t=>!t.done).length"); d0 = st(pg, "today()")
     assert n >= 1 and st(pg, f"dayTasks(addDays('{d0}',1)).length") == 0
     tick(pg, 15 * 60 * 1000)
@@ -1041,7 +1052,7 @@ def _(c):
     assert st(pg, "S.tasks.length") == n - 1
     pg.keyboard.press('Control+z'); tick(pg, 150)
     assert st(pg, "S.tasks.length") == n
-    pg.evaluate("()=>{const S=window.journee.state;S.tasks.push(Object.assign({},S.tasks[0],{id:'tm',title:'Pour demain',day:window.journee.fn.addDays(window.journee.fn.today(),1),block:null,done:false}));window.journee.save();render()}")
+    pg.evaluate("()=>{const S=window.diem.state;S.tasks.push(Object.assign({},S.tasks[0],{id:'tm',title:'Pour demain',day:window.diem.fn.addDays(window.diem.fn.today(),1),block:null,done:false}));window.diem.save();render()}")
     pg.evaluate("()=>taskSheet('tm')"); tick(pg, 100)
     pg.click('#sheet [data-act="sheetmv"][data-to="' + st(pg, "today()") + '"]'); tick(pg, 150)
     assert st(pg, "T('tm').day") == st(pg, "today()")
@@ -1344,7 +1355,7 @@ def _(c):
     def claude(route):
         seen['body'] = route.request.post_data; return claude_route(route)
     # sans accès Gmail : pas de bouton
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=TOKEN + "localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 0
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
@@ -1352,7 +1363,7 @@ def _(c):
     ctx.close()
     # avec accès Gmail
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.readonly'")
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=tok + "localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.route('https://gmail.googleapis.com/**', gmail); pg.unroute('https://api.anthropic.com/**'); pg.route('https://api.anthropic.com/**', claude)
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
@@ -1392,7 +1403,7 @@ def _(c):
     # les autres tâches ne passent pas dessus, et la tâche ne bouge pas
     s0 = t['block']['start']
     for i in range(4): add(pg, f'Tâche {i} 45m')
-    pg.evaluate("()=>{const {today}=window.journee.fn;autoBox(today());cascade(today());pushOverlaps(today())}"); tick(pg, 200)
+    pg.evaluate("()=>{const {today}=window.diem.fn;autoBox(today());cascade(today());pushOverlaps(today())}"); tick(pg, 200)
     assert st(pg, "S.tasks.find(t=>t.evId).block.start") == s0, 'la tâche-rendez-vous a bougé'
     over = st(pg, """(()=>{const r=S.tasks.find(t=>t.evId).block,a=+new Date(r.start),b=+new Date(r.end);return S.tasks.filter(t=>!t.evId&&t.block&&!t.done).filter(t=>+new Date(t.block.start)<b&&+new Date(t.block.end)>a).map(t=>t.title)})()""")
     assert not over, over
@@ -1402,7 +1413,7 @@ def _(c):
     assert st(pg, "S.tasks.filter(t=>t.evId).length") == 0
     assert pg.locator(sel).count() >= 1
     # un rendez-vous passé non coché est compté comme fait (il ne revient pas le lendemain)
-    pg.evaluate(f"()=>{{const t=evToTask('{eid}');t.day=window.journee.fn.addDays(t.day,-1);rollOver()}}")
+    pg.evaluate(f"()=>{{const t=evToTask('{eid}');t.day=window.diem.fn.addDays(t.day,-1);rollOver()}}")
     assert st(pg, "S.tasks.find(t=>t.evId).done") is True
     assert not errs, errs; ctx.close()
 
@@ -1713,7 +1724,7 @@ def _(c):
 
 @test('Génie : réponse vide ou coupée, nouvel essai, jamais « Voici mes propositions. » vide')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false},chat:[{role:'user',text:'a'},{role:'assistant',text:'Voici mes propositions.'}]}))")
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false},chat:[{role:'user',text:'a'},{role:'assistant',text:'Voici mes propositions.'}]}))")
     calls = []
     def route(r):
         body = json.loads(r.request.post_data); calls.append(body)
@@ -1737,8 +1748,8 @@ def _(c):
 def _(c):
     g = Google()
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.readonly'")
-    ctx, pg, errs = new_page(c['b'], google=g, storage=tok + "localStorage.setItem('journee.g.inbox','1');")
-    pg.evaluate("()=>{window.journee.state.projects=[];}")
+    ctx, pg, errs = new_page(c['b'], google=g, storage=tok + "localStorage.setItem('diem.g.inbox','1');")
+    pg.evaluate("()=>{window.diem.state.projects=[];}")
     g.inbox['fileAAAAAAAA1'] = {'diem': 1, 'kind': 'add', 'note': 'plan déménagement', 'items': [
         {'type': 'project', 'name': 'Déménagement', 'end': '2026-12-20', 'tasks': ['Cartons cuisine 1h demain #menage', {'title': 'Résilier la box', 'est': 15, 'prio': 'high', 'subtasks': ['Trouver le contrat', 'Appeler']}]},
         {'type': 'task', 'quick': 'Appeler le notaire 15m lundi'},
@@ -1848,7 +1859,7 @@ def _(c):
 
 @test('v2.7 : le Génie peut tout proposer sauf réglages et suppressions')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 2), storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2), storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.evaluate("()=>{S.habits.push({id:'hp',name:'Piano',kind:'build',freq:'daily',icon:'piano',log:{},skip:[],created:Date.now()});S.tasks.push(mk({id:'ta',title:'Vieux truc',day:today(),order:99}),mk({id:'tb',title:'Mail',day:today(),order:98}));save();render()}")
     inp = {'message': 'Voilà.', 'updates': [{'id': 'ta', 'day': 'backlog', 'drop': True}, {'id': 'tb', 'title': 'Répondre au mail', 'prio': 'high', 'at': '15:00', 'repeat': 'weekly', 'notes': 'avant midi'}],
            'new_items': [{'type': 'routine', 'title': 'Arroser', 'rule': 'weekly', 'dow': 'samedi'}, {'type': 'habit', 'name': 'Marche', 'icon': 'run'}, {'type': 'project', 'name': 'Vacances', 'tasks': ['Réserver le train']}],
@@ -1918,7 +1929,7 @@ def _(c):
 
 @test('v3.0 : boutons ✦ Génie par endroit (contexte limité, consignes en cache), aucun appel automatique')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 2), storage="localStorage.setItem('journee.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2), storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
     bodies = []
     def route(r):
         bodies.append(json.loads(r.request.post_data))
@@ -2078,7 +2089,7 @@ def _(c):
     tick(pg, 200)
     wa = pg.locator('#sidebody .blk[data-id="pA"]').bounding_box()['width']; wc = pg.locator('#sidebody .blk[data-id="pC"]').bounding_box()['width']
     assert wc > wa * 1.6, (wa, wc)
-    pg.evaluate("()=>localStorage.removeItem('journee.zoom')")
+    pg.evaluate("()=>localStorage.removeItem('diem.zoom')")
     # cibles : 32 px de zone cliquable autour de la case, du ⋯ et du bouton focus
     pg.evaluate("()=>{sideTab='cal';go('today')}"); tick(pg, 150)
     hit = pg.evaluate("""()=>['.card .chk','.card .cmore','.card .play'].map(q=>{const e=document.querySelector('#main '+q),b=e.getBoundingClientRect();const x=document.elementFromPoint(b.left+b.width/2-15,b.top+b.height/2);return !!(x&&x.closest(q))})""")
@@ -2104,13 +2115,13 @@ def _(c):
     assert st(pg, "projTasks('PX')[2].id") == last, st(pg, "projTasks('PX').map(t=>t.title)")
     # Plus tard : le projet reste groupé, même trié par échéance
     # Plus tard : chaque tri fait ses groupes (comme les catégories)
-    pg.evaluate("()=>{lsSet('journee.blsort','proj');go('backlog')}"); tick(pg, 150)
+    pg.evaluate("()=>{lsSet('diem.blsort','proj');go('backlog')}"); tick(pg, 150)
     assert pg.locator('#main .group[data-g="PX"] .card').count() == 3 and 'Sans projet' in pg.inner_text('#main')
-    pg.evaluate("()=>{const t=T('solo');t.day=null;t.block=null;lsSet('journee.blsort','due');render()}"); tick(pg, 150)
+    pg.evaluate("()=>{const t=T('solo');t.day=null;t.block=null;lsSet('diem.blsort','due');render()}"); tick(pg, 150)
     assert pg.locator('#main .group[data-g="late"] .card[data-id="solo"]').count() == 1 and 'Sans échéance' in pg.inner_text('#main')
-    pg.evaluate("()=>{T('solo').prio='high';lsSet('journee.blsort','prio');render()}"); tick(pg, 150)
+    pg.evaluate("()=>{T('solo').prio='high';lsSet('diem.blsort','prio');render()}"); tick(pg, 150)
     assert pg.locator('#main .group[data-g="high"] .card[data-id="solo"]').count() == 1 and 'Priorité normale' in pg.inner_text('#main')
-    pg.evaluate("()=>{lsSet('journee.blsort','proj');render()}"); tick(pg, 150)
+    pg.evaluate("()=>{lsSet('diem.blsort','proj');render()}"); tick(pg, 150)
     # la marque du projet ouvre le projet
     pg.click('#main .group[data-g="PX"] .card .pchip >> nth=0'); tick(pg, 200)
     assert st(pg, "view") == 'projects'
@@ -2133,7 +2144,7 @@ def _(c):
     assert 'Achats' in pg.inner_text('#toast'), pg.inner_text('#toast')
     pg.click('#toast [data-act="toastact"]'); tick(pg, 150)
     assert st(pg, f"projTasks('{pid}')[0].day===today()")
-    pg.evaluate("()=>lsDel('journee.blsort')")
+    pg.evaluate("()=>lsDel('diem.blsort')")
     assert not errs, errs; ctx.close()
 
 @test('v3.2 : routine modifiable (fiche), devient une habitude avec sous-tâches, suppression')

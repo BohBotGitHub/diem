@@ -2,7 +2,7 @@
 /* Rien n'est lu tant que l'accès n'a pas été accordé (Gmail : gmail.readonly ; Outlook : Mail.Read).
    Les mails ne sont jamais enregistrés : seules les tâches proposées restent dans la conversation. */
 function gmailOk(){return !!gTok()&&/gmail\.readonly/.test(gScope())}
-function outlookOk(){try{const o=JSON.parse(lsGet('journee.m')||'null');return !!(o&&/Mail\.Read/i.test(o.scope||''))}catch(e){return false}}
+function outlookOk(){try{const o=JSON.parse(lsGet('diem.m')||'null');return !!(o&&/Mail\.Read/i.test(o.scope||''))}catch(e){return false}}
 function mailOn(){return gmailOk()||outlookOk()}
 let mailBusy=false;
 /* Message clair selon la cause réelle du refus Gmail */
@@ -60,12 +60,12 @@ async function mailSort(){
  finally{mailBusy=aiBusy=false;S.chat=S.chat.slice(-30);save();renderSide();renderBadge()}
 }
 // autoriser la lecture : on relance la connexion avec l'accès en plus (la page de consentement officielle s'ouvre)
-function mailAllow(k){if(k==='g'){lsSet('journee.g.mail','1');gLogin()}else{lsSet('journee.m.mail','1');msLogin()}}
+function mailAllow(k){if(k==='g'){lsSet('diem.g.mail','1');gLogin()}else{lsSet('diem.m.mail','1');msLogin()}}
 function mailStop(k){if(k==='g'){
   // vraiment arrêter : Google retire l'accès donné à Diem (agenda compris), puis on se reconnecte sans les mails
-  lsDel('journee.g.mail');const t=gTok();
-  if(t){toast('Gmail arrêté : reconnexion à Google pour garder l’agenda…');fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}}).catch(()=>{}).finally(()=>{lsDel('journee.g');setTimeout(()=>gLogin(),600)});return}
-  toast('Gmail : lecture des mails arrêtée')}else{lsDel('journee.m.mail');toast('Outlook : lecture des mails désactivée à la prochaine connexion')}render()}
+  lsDel('diem.g.mail');const t=gTok();
+  if(t){toast('Gmail arrêté : reconnexion à Google pour garder l’agenda…');fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}}).catch(()=>{}).finally(()=>{lsDel('diem.g');setTimeout(()=>gLogin(),600)});return}
+  toast('Gmail : lecture des mails arrêtée')}else{lsDel('diem.m.mail');toast('Outlook : lecture des mails désactivée à la prochaine connexion')}render()}
 function mailSettingsHtml(){
  const g=gmailOk(),o=outlookOk();
  return `<section><h2>Trier mes mails</h2><p>Le Génie lit tes mails non lus des 14 derniers jours (lecture seule, sans rien enregistrer) quand tu cliques « Trier mes mails » dans son onglet, et propose des tâches : réponses attendues, colis, rendez-vous, factures, échéances. Les mails partent seulement vers Claude, avec ta clé.</p>
