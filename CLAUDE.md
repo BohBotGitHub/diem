@@ -1,7 +1,7 @@
 # Diem : consignes pour Claude Code
 
 Diem est l'appli perso de planification de Jonathan (équivalent de Sunsama), en PWA statique.
-En ligne : https://bohbotgithub.github.io/journee/ (GitHub Pages, branche `main`).
+En ligne : https://bohbotgithub.github.io/diem/ (GitHub Pages, branche `main`). Dépôt `BohBotGitHub/diem` (ex-`journee`, renommé le 4/12 ; l'ancienne adresse /journee/ n'est plus servie).
 Réponds toujours en **français**.
 
 ## Façon de travailler avec Jonathan (à respecter)
@@ -22,7 +22,6 @@ Réponds toujours en **français**.
 
 - `dev` : tout le travail. `main` : le site en ligne. Jamais de commit direct sur `main` hors mise en ligne.
 - Les anciennes branches (`avant-audit`, `audit-structure`, `v3-structure`) ont été supprimées le 4/12 : leurs derniers commits sont notés dans `dev/archive/README.md`.
-- Le dépôt s'appelle encore `journee` exprès : le renommer changerait l'adresse du site (GitHub Pages suit le nom du dépôt).
 
 ## Commandes
 
@@ -38,7 +37,7 @@ Réponds toujours en **français**.
   git add -A && git commit -m "vX.Y : …" && git push origin main; git checkout dev
   ```
   `CLAUDE.md` et `dev/` restent sur `dev` uniquement.
-  Puis vérifier `https://bohbotgithub.github.io/journee/sw.js?nc=<n>` (le cache doit avoir le nouveau numéro ; Pages met 1 à 3 min).
+  Puis vérifier `https://bohbotgithub.github.io/diem/sw.js?nc=<n>` (le cache doit avoir le nouveau numéro ; Pages met 1 à 3 min).
 
 ## Architecture (js/)
 

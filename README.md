@@ -28,10 +28,10 @@ Les connexions Google et Microsoft ont besoin que l'appli soit servie en **https
 
 ### 1. Mettre l'appli en ligne avec GitHub Pages
 
-1. Crée un dépôt sur GitHub nommé `journee` (public ou privé, avec un compte Pro pour le privé).
+1. Crée un dépôt sur GitHub nommé `diem` (public ou privé, avec un compte Pro pour le privé).
 2. Choisis **Add file → Upload files** et dépose tous les fichiers de ce dossier.
 3. Dans **Settings → Pages**, choisis Source : *Deploy from a branch*, Branch : `main`, dossier `/ (root)`.
-4. Après une minute, l'appli est disponible à `https://TON-PSEUDO.github.io/journee/`.
+4. Après une minute, l'appli est disponible à `https://TON-PSEUDO.github.io/diem/`.
 
 Ouvre-la, puis va dans **Réglages → Adresse de redirection** et copie l'adresse exacte. Elle te servira aux deux étapes suivantes.
 
@@ -47,7 +47,7 @@ Ouvre-la, puis va dans **Réglages → Adresse de redirection** et copie l'adres
    - **Accès aux données** : ajoute les champs d'application `.../auth/calendar.events` et `.../auth/drive.appdata`.
 4. Dans **Clients → Créer un client**, choisis le type **Application Web**, puis renseigne :
    - Origines JavaScript autorisées : `https://TON-PSEUDO.github.io`
-   - URI de redirection autorisés : l'adresse copiée dans Réglages (par ex. `https://TON-PSEUDO.github.io/journee/`)
+   - URI de redirection autorisés : l'adresse copiée dans Réglages (par ex. `https://TON-PSEUDO.github.io/diem/`)
 5. Copie l'**ID client** (`….apps.googleusercontent.com`) dans Diem → Réglages → Google Agenda, puis clique sur **Connecter Google**.
 
 Google affiche « Cette appli n'a pas été validée ». C'est normal pour une appli perso en mode test : clique sur *Continuer*.
