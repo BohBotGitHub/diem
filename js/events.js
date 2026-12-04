@@ -122,7 +122,7 @@ document.addEventListener('click',async e=>{
   case'unpin':{const t=T(modalTask);if(t){t.pinned=false;save();openTask(t.id)}break}
   case'notifon':{if(!('Notification' in window)){toast('Ce navigateur ne gère pas les notifications');break}const pm=await Notification.requestPermission();S.settings.notif=pm==='granted';save();render();toast(pm==='granted'?'Notifications activées':'Notifications refusées par le navigateur');break}
   case'notifoff':S.settings.notif=false;save();render();break;
-  case'notiftest':{let n;try{n=JSON.parse(lsGet('journee.notified')||'{}')}catch(err){n={}}notify('test'+Date.now(),'Diem','Les notifications fonctionnent.');break}
+  case'notiftest':{let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(err){n={}}notify('test'+Date.now(),'Diem','Les notifications fonctionnent.');break}
   case'dumptasks':dumpToTasks();break;
   case'dumpai':dumpSort();break;
   case'dictate':dictate();break;
@@ -133,7 +133,7 @@ document.addEventListener('click',async e=>{
   case'keys':showKeys();break;
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
-  case'span':calSpan=+b.dataset.n;lsSet('journee.span',String(calSpan));render();break;
+  case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
   case'focussub':{const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
   case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null;save();render();renderFocus();toast(nx?'Suivante : '+nx.t:'Toutes les sous-tâches sont faites')}break}
   case'nodue':{const t=T(modalTask);if(t){t.due=null;save();openTask(t.id)}break}
@@ -155,7 +155,7 @@ document.addEventListener('click',async e=>{
   case'adgo':closeModal();if(b.dataset.v==='today')cur=today();go(b.dataset.v);break;
   case'adgenie':{adKeep();const tx=(ad&&ad.title||'').trim();if(!tx){toast('Écris d’abord ce que tu veux (ex. « plan pour préparer le salon »)');break}closeModal();genieAsk('add',tx);break}
   case'addictate':adDictate();break;
-  case'synchide':lsSet('journee.sync.hide',today());renderSyncBar();break;
+  case'synchide':lsSet('diem.sync.hide',today());renderSyncBar();break;
   case'timerreset':{const t=T(id);if(!t)break;const run=!!(S.running&&S.running.taskId===id);if(run)stopTimer();const prev={a:t.actual||0,run};t.actual=0;save();renderFocus();render();timerUndo={id,...prev,at:Date.now()};toast('Minuteur remis à zéro et en pause',run||prev.a?'Annuler':null,()=>undoTimer());break}
   case'timeradj':{const t=T(id);if(!t)break;const nv=Math.max(0,Math.round(actualSec(t)+(+b.dataset.v)*60));if(S.running&&S.running.taskId===id)S.running.start=Date.now();t.actual=nv;save();renderFocus();break}
   case'timeredit':{focusEdit=focusEdit===id?null:id;renderFocus();const i=document.querySelector('[data-fedit]');if(i){i.focus();i.select()}break}
@@ -179,9 +179,9 @@ document.addEventListener('click',async e=>{
   case'uaadd':{const pre=undoSnap();S.unavail=S.unavail||[];S.unavail.push({id:uid(),label:'',days:['1','2','3','4','5'],s:'12:00',e:'13:00'});undoCommit(pre,'ua');save();render();setTimeout(()=>{const i=[...document.querySelectorAll('.uarow [data-ua="label"]')].pop();if(i)i.focus()},50);break}
   case'uaday':{const u=(S.unavail||[]).find(x=>x.id===id);if(u){const v=b.dataset.v;u.days=u.days.includes(v)?u.days.filter(x=>x!==v):[...u.days,v];save();render()}break}
   case'uadel':{const pre=undoSnap();S.unavail=(S.unavail||[]).filter(x=>x.id!==id);undoCommit(pre,'ua');save();render();toast('Créneau supprimé · ⌘/Ctrl Z pour annuler');break}
-  case'subopen':{if(subOpen.has(id))subOpen.delete(id);else subOpen.add(id);lsSet('journee.subopen',JSON.stringify([...subOpen].filter(x=>T(x))));render();break}
+  case'subopen':{if(subOpen.has(id))subOpen.delete(id);else subOpen.add(id);lsSet('diem.subopen',JSON.stringify([...subOpen].filter(x=>T(x))));render();break}
   case'tvclose':treeSel=null;render();break;
-  case'blsort':lsSet('journee.blsort',b.dataset.v);render();break;
+  case'blsort':lsSet('diem.blsort',b.dataset.v);render();break;
   case'mselact':mselAct(b.dataset.v);break;
   case'addopen':openAdd(b.dataset.d||cur);break;
   case'adok':adKeep();addSubmit();break;
@@ -233,7 +233,7 @@ document.addEventListener('click',async e=>{
   case'aikey':aiKeyOpen=true;render();setTimeout(()=>{const i=document.querySelector('[data-set="aiKey"]');if(i)i.focus()},30);break;
   case'aiclear':S.chat=[];save();renderSide();toast('Conversation effacée');break;
   case'askclaude':sideTab='ai';closeModal();document.body.classList.add('side-open');aiAsk('Aide-moi à planifier ma journée : ordre, durées, catégories, et ce qui doit être reporté.',true);break;
-  case'export':{const blob=new Blob([JSON.stringify(Object.assign({},S,{settings:Object.assign({},S.settings,{aiKey:''})}),null,1)],{type:'application/json'}),u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='journee-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);break}
+  case'export':{const blob=new Blob([JSON.stringify(Object.assign({},S,{settings:Object.assign({},S.settings,{aiKey:''})}),null,1)],{type:'application/json'}),u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='diem-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);break}
  }
  if(pre)undoCommit(pre,a);
 });
@@ -291,7 +291,7 @@ document.addEventListener('change',async e=>{
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
  if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode')render();return}
- if(el.hasAttribute('data-tips')){lsSet('journee.tips',el.checked?'on':'off');renderTip();return}
+ if(el.hasAttribute('data-tips')){lsSet('diem.tips',el.checked?'on':'off');renderTip();return}
  if(el.dataset.sheettime){const t=T(el.dataset.sheettime);if(t&&el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day);save();closeModal();render();toast('Heure fixée à '+el.value)}return}
  if(el.dataset.cal){S.settings.cals=S.settings.cals||{};S.settings.cals[el.dataset.cal]=el.checked;save();gEvents={};render();return}
  if(el.dataset.ncal!==undefined){const n=node(el.dataset.ncal);if(n){n.cal=el.value||null;save();relocateBlocks();toast('Agenda de « '+n.name+' » enregistré')}return}
@@ -443,11 +443,11 @@ async function dropGroup(grp,z,dz,e){
 }
 /* ---------- interactions fluides liste ↔ agenda ---------- */
 const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
-function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('journee.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
+function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
-function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('journee.tips')==='off'||innerWidth<720){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
+function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<720){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
 setInterval(renderTip,20000);setTimeout(renderTip,1500);
-function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('journee.layout',layout);scrolledBig=false;if(view!=='today'&&view!=='week')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
+function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today'&&view!=='week')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
 function closePop(){const p=$('#pop');if(p)p.remove()}
 function estMenu(t,el){
  closePop();const r=el.getBoundingClientRect(),p=document.createElement('div');p.id='pop';
@@ -649,7 +649,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('[
 let adT=null;document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-adtitle]'))return;adKeep();const p=e.target.parentElement.querySelector('.qprev');if(p)p.innerHTML=quickPreview(e.target.value);clearTimeout(adT);adT=setTimeout(()=>{if(ad&&document.activeElement&&document.activeElement.matches('[data-adtitle]'))renderAdd()},350)});
 // ---------- volets : un bouton en haut à gauche (menu) et un en haut à droite (agenda) ----------
 function paneTog(which){if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}
- const hidden=document.body.classList.contains(which==='nav'?'hidenav':'hideside');lsSet('journee.p'+which,hidden?'show':'hide');applyPanes();scrolledBig=false;render()}
+ const hidden=document.body.classList.contains(which==='nav'?'hidenav':'hideside');lsSet('diem.p'+which,hidden?'show':'hide');applyPanes();scrolledBig=false;render()}
 
 // fermer en cliquant à côté seulement si le clic a aussi COMMENCÉ à côté (une sélection de texte qui déborde ne ferme plus la fenêtre)
 let downOnBackdrop=false;document.addEventListener('mousedown',e=>{downOnBackdrop=e.target.id==='modal'},true);

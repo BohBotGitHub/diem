@@ -101,7 +101,7 @@ async function aiSplit(t){
  if(modalTask===t.id)openTask(t.id);
 }
 /* ---------- rituels ---------- */
-const RKEY='journee.rit';
+const RKEY='diem.rit';
 const saveRit=()=>{if(ritual)lsSet(RKEY,JSON.stringify(Object.assign({},ritual,{at:Date.now()})));else lsDel(RKEY)};
 const savedRit=()=>{try{const r=JSON.parse(lsGet(RKEY)||'null');if(r&&r.ai)for(const k in r.ai)if(r.ai[k]&&(r.ai[k].error||r.ai[k].loading))delete r.ai[k];return r&&Date.now()-r.at<12*3600e3?r:null}catch(e){return null}};
 const RIT_AI={

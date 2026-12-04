@@ -80,7 +80,7 @@ const CAT_RULES=[
  [/bricol|\breparer|\breparation|percer|perceuse|visser|monter (le|la|les|un|une)|ampoule|plomb|joint/,'c-bricolage'],[/plantes?\b|arros|rempot/,'c-deco'],[/\bdeco|meuble|amenag|ikea|etagere|cadre|rideau|peindre (le|la|les) mur/,'c-deco'],
  [/impot|\bcaf\b|pole emploi|france travail|note de frais|papiers|assurance|mutuelle|urssaf|\bsecu\b|\bameli\b|administratif|dossier|formulaire|courrier|declaration|\bmail(s)?\b/,'c-admin'],
  [/budget|bankin|\bcomptes?\b|epargne|abonnement|plum|economie|facture|banque|virement|remboursement/,'c-budget'],
- [/planifi|organis|revue|planning|\btodo|to-do|agenda|sunsama|mydaybot|journee|\bappli|wishlist|claude|github|\bcode\b|\bdev\b|developpement|inbox/,'c-organisation'],
+ [/planifi|organis|revue|planning|\btodo|to-do|agenda|sunsama|diem|mydaybot|journee|\bappli|wishlist|claude|github|\bcode\b|\bdev\b|developpement|inbox/,'c-organisation'],
  [/\bsport|footing|courir|course a pied|\brun\b|velo|marche rapide|salle/,'d-corps']];
 const ruleFor=title=>{const t=norm(title||'');for(const [re,id] of CAT_RULES)if(re.test(t))return mergedTo(id);return null};
 // catégories fusionnées : l'ancienne adresse renvoie vers celle qui reste
@@ -138,7 +138,7 @@ function planTree(){
 }
 function applyTree(plan){
  plan=plan||planTree();
- try{lsSet('journee.backup.pretree',JSON.stringify(S))}catch(e){}
+ try{lsSet('diem.backup.pretree',JSON.stringify(S))}catch(e){}
  const old=S.channels.filter(c=>c.lvl===undefined);
  const keep=S.channels.filter(c=>c.lvl!==undefined),fresh=keep.length?keep:buildTree();
  // garder l'agenda déjà choisi sur un ancien catégorie qui devient une catégorie

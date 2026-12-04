@@ -1,8 +1,8 @@
 // Diem — vues (Aujourd’hui, Semaine, Braindump, Backlog, Revue, Réglages, agendas)
 /* ---------- rendu : morceaux communs ---------- */
-let subOpen=new Set((()=>{try{return JSON.parse(localStorage.getItem('journee.subopen')||'[]')}catch(e){return[]}})());
+let subOpen=new Set((()=>{try{return JSON.parse(localStorage.getItem('diem.subopen')||'[]')}catch(e){return[]}})());
 // une sous-tâche ajoutée déplie sa tâche pour qu'on la voie
-function subShow(id){if(subOpen.has(id))return;subOpen.add(id);lsSet('journee.subopen',JSON.stringify([...subOpen].filter(x=>T(x))))}
+function subShow(id){if(subOpen.has(id))return;subOpen.add(id);lsSet('diem.subopen',JSON.stringify([...subOpen].filter(x=>T(x))))}
 function card(t){
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
  const so=t.subtasks&&t.subtasks.length&&subOpen.has(t.id),subs=t.subtasks&&t.subtasks.length?`<button class="subtog${so?' on':''}" data-act="subopen" data-id="${t.id}" aria-expanded="${!!so}" title="${so?'Replier':'Dérouler'} les sous-tâches"><i>▸</i>${t.subtasks.filter(s=>s.d).length}/${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''}</button>`:'';
@@ -231,7 +231,7 @@ function blApply(){const q=blFilter.trim().toLowerCase();document.querySelectorA
 function viewBacklog(){
  const ts=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order);
  const gkey=t=>{const p=pathOf(t.channel);return p.length?(p[1]||p[0]).id:null};
- const so=lsGet('journee.blsort')||'cat',PR={high:0,'':1,low:2},bk=t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`);
+ const so=lsGet('diem.blsort')||'cat',PR={high:0,'':1,low:2},bk=t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`);
  const SORTS=[['cat','Catégorie'],['proj','Projet'],['due','Échéance'],['prio','Priorité'],['est','Durée'],['new','Récentes'],['old','Anciennes']];
  const cmp=so==='proj'?projCmp:so==='due'?(a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:a.order-b.order:so==='prio'?(a,b)=>(PR[a.prio||'']-PR[b.prio||''])||a.order-b.order:so==='est'?(a,b)=>((a.est||999)-(b.est||999))||a.order-b.order:so==='new'?(a,b)=>(b.created||0)-(a.created||0)||b.order-a.order:so==='old'?(a,b)=>(a.created||0)-(b.created||0)||a.order-b.order:(a,b)=>a.order-b.order;
  // chaque tri range les tâches en groupes, comme le tri par catégorie : un groupe par priorité, par échéance, par durée…
@@ -376,13 +376,13 @@ function viewSettings(){
 /* ---------- panneau latéral : agenda ---------- */
 // zoom de l'agenda (boutons − + ou ⌘/Ctrl + molette, pincer sur trackpad)
 const ZOOMS=[36,50,64,76,96,120,150];
-let PX=ZOOMS.includes(+lsGet('journee.zoom'))?+lsGet('journee.zoom'):76;
+let PX=ZOOMS.includes(+lsGet('diem.zoom'))?+lsGet('diem.zoom'):76;
 const calScroller=()=>document.querySelector('.bigcal')||(typeof sideTab!=='undefined'&&sideTab==='cal'?document.getElementById('sidebody'):null);
 function calZoom(dir,clientY){
  const i=ZOOMS.indexOf(PX),j=Math.max(0,Math.min(ZOOMS.length-1,i+dir));if(j===i)return;
  const sc=calScroller(),tl=sc&&(sc.querySelector(`.tlin[data-day="${cur}"]`)||sc.querySelector('.tlin')),r=ZOOMS[j]/PX;
  const o=tl?tl.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop:0,vy=sc?(clientY!=null?clientY-sc.getBoundingClientRect().top:sc.clientHeight/2):0,top=sc?sc.scrollTop:0;
- PX=ZOOMS[j];lsSet('journee.zoom',String(PX));sideQuiet=Date.now();render();
+ PX=ZOOMS[j];lsSet('diem.zoom',String(PX));sideQuiet=Date.now();render();
  const s2=calScroller();if(s2){const t2=s2.querySelector(`.tlin[data-day="${cur}"]`)||s2.querySelector('.tlin'),o2=t2?t2.getBoundingClientRect().top-s2.getBoundingClientRect().top+s2.scrollTop:0;s2.scrollTop=Math.max(0,o2+(top+vy-o)*r-vy)}
 }
 const zoomBtns=()=>`<span class="zoom" role="group" aria-label="Zoom de l’agenda"><button class="sm ghost" data-act="zoom" data-z="-1" aria-label="Dézoomer" title="Dézoomer (⌘ molette)"${PX===ZOOMS[0]?' disabled':''}>−</button><button class="sm ghost" data-act="zoom" data-z="1" aria-label="Zoomer" title="Zoomer (⌘ molette)"${PX===ZOOMS[ZOOMS.length-1]?' disabled':''}>+</button></span>`;
@@ -428,7 +428,7 @@ function viewCal(){
  <div class="sinfo" style="padding-top:0"><span>${flowOn()?'Agenda vivant : les tâches suivent l’ordre de la liste. Glisse une tâche ici pour fixer son heure.':'Glisse une tâche sur l’agenda pour lui réserver un créneau.'}</span>${flowOn()?'':'<button class="sm" data-act="autobox">Placer les tâches</button>'}</div>`;
 }
 /* ---------- grand agenda (vue inversée) ---------- */
-let scrolledBig=false,layout=lsGet('journee.layout')||'tasks',calSpan=+(lsGet('journee.span')||3);
+let scrolledBig=false,layout=lsGet('diem.layout')||'tasks',calSpan=+(lsGet('diem.span')||3);
 const bigDays=()=>{const n=innerWidth<720?1:calSpan;const s0=n===7?monday(cur):cur;return [...Array(n)].map((_,i)=>addDays(s0,i))};
 function viewBigCal(){
  const days=bigDays(),{st,en,H}=calGeom();

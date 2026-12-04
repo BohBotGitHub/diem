@@ -4,14 +4,14 @@ let syncBusy=false,syncState='',remoteMod=null,syncAgain=false;
 async function dfetch(url,opts={}){
  const t=gTok();if(!t)throw new Error('Google non connecté');
  const r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+t,...(opts.headers||{})}});
- if(r.status===401){lsDel('journee.g');throw new Error('session expirée')}
+ if(r.status===401){lsDel('diem.g');throw new Error('session expirée')}
  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.error&&j.error.message)||('erreur '+r.status))}
  return r;
 }
 async function driveSync(light){
  if(!gTok()){if(!syncTried&&!gWas()){syncTried=true;queueFlow()}return}if(syncBusy){if(!light)syncAgain=true;return}syncBusy=true;
  try{
-  const q=encodeURIComponent("name='journee.json'");
+  const q=encodeURIComponent("name='journee.json'"); // nom gardé tel quel : tous les appareils partagent ce fichier
   const list=await (await dfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
   const f=list.files&&list.files[0];
   const local=()=>{const c=Object.assign({},S);c.settings=Object.assign({},S.settings);return JSON.stringify(c)};
@@ -29,7 +29,7 @@ async function driveSync(light){
    if(dataJson(S)!==dataJson(Object.assign(defaults(),remote))){const up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:local()})).json().catch(()=>({}));if(up.modifiedTime)remoteMod=up.modifiedTime}
    syncState='Synchronisé à '+hm(new Date());
   }else{
-   const b='journee'+Date.now(),meta=JSON.stringify({name:'journee.json',parents:['appDataFolder']});
+   const b='diem'+Date.now(),meta=JSON.stringify({name:'journee.json',parents:['appDataFolder']});
    await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${local()}\r\n--${b}--`});
    S.syncedAt=Date.now();lsSet(KEY,JSON.stringify(S));syncState='Synchronisé';
   }
@@ -47,7 +47,7 @@ window.addEventListener('pagehide',()=>{if((S.updatedAt||0)>(S.syncedAt||0))driv
 function renderSyncBar(){
  const el=document.getElementById('syncbar');if(!el)return;
  const off=!gTok(),was=gWas();
- if(!off||lsGet('journee.sync.hide')===today()||(navigator.webdriver&&!lsGet('journee.sync.test'))){el.innerHTML='';el.classList.add('hidden');return}
+ if(!off||lsGet('diem.sync.hide')===today()||(navigator.webdriver&&!lsGet('diem.sync.test'))){el.innerHTML='';el.classList.add('hidden');return}
  el.classList.remove('hidden');
  el.innerHTML=`<span>${was?'Session Google expirée : cet appareil ne se synchronise plus.':'Cet appareil n’est pas synchronisé avec tes autres appareils.'}</span><button class="sm pri" data-act="gin">${was?'Reconnecter':'Connecter Google'}</button><button class="x" data-act="synchide" aria-label="Masquer pour aujourd’hui">×</button>`;
 }

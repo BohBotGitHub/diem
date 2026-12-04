@@ -1,5 +1,5 @@
 // Service worker : l'appli s'ouvre même hors ligne. Les appels aux API Google/Microsoft ne passent jamais par le cache.
-const CACHE = 'mydaybot-v104';
+const CACHE = 'diem-v105';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./diem-icon.svg", "./diem-192.png", "./diem-512.png", "./css/app.css", "./js/ai.js", "./js/mail.js", "./js/inbox.js", "./js/auth.js", "./js/core.js", "./js/events.js", "./js/flow.js", "./js/google.js", "./js/import.js", "./js/main.js", "./js/microsoft.js", "./js/render.js", "./js/sync.js", "./js/tree.js", "./js/treeview.js", "./js/quotes.js", "./js/icons.js", "./js/views.js", "./js/habits.js"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    const c = cs.find(x => x.url.includes('/journee/'));
+    const c = cs.find(x => x.url.startsWith(self.registration.scope));
     return c ? c.focus() : self.clients.openWindow('./');
   }));
 });

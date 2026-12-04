@@ -19,19 +19,19 @@ if(treePending)setTimeout(()=>{if(ensureTree()&&$('#modal').classList.contains('
 // un rituel laissé en cours ne se rouvre plus tout seul au rechargement : le bouton « Reprendre » de l'en-tête suffit
 function ritAutoCheck(){const d0=today(),i0=S.days[d0]||{},h0=new Date().getHours()+new Date().getMinutes()/60;
  if(i0.planned){const r=savedRit();if(r&&r.type==='plan'&&r.day===d0)lsDel(RKEY);return}
- if(lsGet('journee.ritauto')===d0||h0<4||h0>=S.settings.workEnd||savedRit()||navigator.webdriver)return;
- lsSet('journee.ritauto',d0);if(!ritual&&$('#modal').classList.contains('hidden'))startRitual('plan',d0)}
+ if(lsGet('diem.ritauto')===d0||h0<4||h0>=S.settings.workEnd||savedRit()||navigator.webdriver)return;
+ lsSet('diem.ritauto',d0);if(!ritual&&$('#modal').classList.contains('hidden'))startRitual('plan',d0)}
 {let waited=0;const w=setInterval(()=>{waited+=500;if(syncTried||waited>=12000){clearInterval(w);setTimeout(ritAutoCheck,300)}},500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){setTimeout(gSilent,800);liveTick();driveSync();if(msOn())syncTodo();if(gTok()){gEvents={};render()}}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
 // volet de droite : largeur réglable à la souris, gardée sur cet appareil
-(function(){const r=document.documentElement,K='journee.sidew',set=w=>{w=Math.max(240,Math.min(Math.round(innerWidth*0.6),w));r.style.setProperty('--sidew',w+'px');r.style.setProperty('--sidewr',w+'px');return w};
+(function(){const r=document.documentElement,K='diem.sidew',set=w=>{w=Math.max(240,Math.min(Math.round(innerWidth*0.6),w));r.style.setProperty('--sidew',w+'px');r.style.setProperty('--sidewr',w+'px');return w};
  const v=+lsGet(K);if(v)set(v);
  document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.sidegrip');if(!g)return;e.preventDefault();g.setPointerCapture(e.pointerId);document.body.classList.add('sizing');
   const MINW=240,mv=ev=>{const w=innerWidth-ev.clientX;document.body.classList.toggle('sidecollapse',w<MINW);set(w)},w0=+lsGet(K)||0,up=ev=>{g.removeEventListener('pointermove',mv);g.removeEventListener('pointerup',up);document.body.classList.remove('sizing','sidecollapse');const w=innerWidth-ev.clientX;
    // glissé sous la taille minimale : le volet se replie (on garde la largeur d'avant pour sa réouverture)
-   if(w<MINW){if(w0)set(w0);else{r.style.removeProperty('--sidew');r.style.removeProperty('--sidewr')}lsSet('journee.pside','hide');applyPanes();if(typeof render==='function')render();return}
+   if(w<MINW){if(w0)set(w0);else{r.style.removeProperty('--sidew');r.style.removeProperty('--sidewr')}lsSet('diem.pside','hide');applyPanes();if(typeof render==='function')render();return}
    lsSet(K,String(set(w)))};
   g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up)});
  document.addEventListener('dblclick',e=>{if(e.target.closest&&e.target.closest('.sidegrip')){r.style.removeProperty('--sidew');lsDel(K)}});
@@ -39,12 +39,12 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator
 
 // volets : ton choix (bouton) l'emporte ; sinon ils se cachent tout seuls quand la fenêtre est trop étroite
 function applyPanes(){const b=document.body;if(innerWidth<=760){b.classList.remove('hidenav','hideside');return}
- const sw=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidew'))||300,MIN=520,ps=lsGet('journee.pside'),pn=lsGet('journee.pnav');
+ const sw=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidew'))||300,MIN=520,ps=lsGet('diem.pside'),pn=lsGet('diem.pnav');
  // quand la place manque, le menu de gauche se replie d'abord en rail d'icônes (64 px), l'agenda de droite ensuite
  const autoS=innerWidth-64-sw>=MIN,showS=ps==='show'||(ps!=='hide'&&autoS),showN=pn==='show'||(pn!=='hide'&&innerWidth-(showS?sw:0)-196>=MIN);
  b.classList.toggle('hideside',!showS);b.classList.toggle('hidenav',!showN)}
 applyPanes();
-let paneW=innerWidth;addEventListener('resize',()=>{if(Math.abs(innerWidth-paneW)>40){lsDel("journee.pside");lsDel("journee.pnav");paneW=innerWidth}applyPanes()});
+let paneW=innerWidth;addEventListener('resize',()=>{if(Math.abs(innerWidth-paneW)>40){lsDel("diem.pside");lsDel("diem.pnav");paneW=innerWidth}applyPanes()});
 // retour du téléphone : ferme la fenêtre ouverte
 window.addEventListener('popstate',()=>{if(popSkip){popSkip=false;return}if(!$('#modal').classList.contains('hidden'))closeModal(true)});
 // glisser la fenêtre vers le bas pour la fermer (téléphone)
