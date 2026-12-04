@@ -25,27 +25,56 @@ Réponds toujours en **français**.
 
 ## Commandes
 
-- Tests (Playwright, ~5 min) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (95 au 28/11).
+- Tests (Playwright, ~7 min) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (105 au 29/11). Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
-- À chaque version : monter `?v=NN` dans `index.html` et `CACHE = 'mydaybot-vNN'` dans `sw.js` (v100 au 28/11), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
+- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'mydaybot-vNN'` dans `sw.js` (v104 au 29/11), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
 - Mise en ligne (sur « mets en ligne ») :
   ```
   git fetch && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
-  git checkout main && git checkout dev -- . ':(exclude)dev' ':(exclude)CLAUDE.md' && git add -A && git commit -m "vX.Y : …" && git push origin main; git checkout dev
+  set -e  # sinon une commande ratée laisse la suite tourner sur dev
+  git checkout main && git checkout dev -- . ':(exclude)dev' ':(exclude)CLAUDE.md'
+  git rm -q --cached CLAUDE.md 2>/dev/null || true; rm -f CLAUDE.md
+  git add -A && git commit -m "vX.Y : …" && git push origin main; git checkout dev
   ```
+  `CLAUDE.md` et `dev/` restent sur `dev` uniquement.
   Puis vérifier `https://bohbotgithub.github.io/journee/sw.js?nc=<n>` (le cache doit avoir le nouveau numéro ; Pages met 1 à 3 min).
 
 ## Architecture (js/)
 
-core (état `S`, tâches, récurrence, `parseQuick`), sync (Drive appData, fusion par horodatage `u`/`uu`), flow (placement auto, report), google (agenda, OAuth), ai (le Génie : API Anthropic avec la clé de Jonathan), habits, inbox (lien Claude), mail, render, views, events, icons (dont `LAMP_SVG`, la lampe du Génie).
+core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le réglage « fin de journée » `dayCut`, 4 h par défaut), sync (Drive appData ; fusion dans `mergeState` : `uu` = changement fait par Jonathan, prioritaire sur `u` = changement automatique), flow (placement auto, pauses automatiques, report `rollOver` et retour `unrollOver` si la fin de journée recule), google (agenda, OAuth), ai (le Génie : API Anthropic avec la clé de Jonathan), habits, inbox (lien Claude), mail, render, views, events, icons (dont `LAMP_SVG`, la lampe du Génie).
 
 ## Lien avec Claude (v2.5)
 
 - Dans claude.ai, la compétence de compte **diem** dépose un fichier JSON par demande dans le dossier Drive « Diem · boîte de réception » (id `1Bvr297YET366-SwwZqmdPaqJveV93-ot`). `js/inbox.js` les lit (scope `drive.readonly`, ajouté dans la console Google Cloud du projet `journee-515708`) : `kind:add` ajouté directement, `kind:suggest` présenté par le Génie (onglet Génie + section « Le Génie propose » à l'étape Choisir du rituel du matin).
 - Suggestions tirées des conversations : à la demande dans une conversation (« Génie, regarde mes conversations ») ; la tâche programmée a été supprimée (pas d'accès aux conversations).
 
-## Où en est le plan (28/11)
+## Où en est le plan (4/12)
 
-- En ligne : v3.0.3 : zone d'ajout unique (A, ⌘K), Génie à chaque endroit (boutons ✦, touche G, aucun appel automatique, contexte limité, cache), raccourcis Sunsama (?), menu court, suggestions locales (tâches, routines, habitudes, projets), langage naturel.
-- Restent au plan : identité du Génie (au-delà de la lampe), citations de Camus (paraphrases publiées ou retrait), APK Android, Microsoft To Do (bloqué par l'authentification du compte de travail), colonnes de la Semaine étroites.
-- Le plan détaillé est un doc Claude (claude.ai), pas dans le dépôt ; `ROADMAP.md` et `dev/STATE.md` donnent un historique plus ancien.
+- En ligne : **v3.2.2** (main f8203dc, cache v104) : projets (ordre, catégorie, suppression, tâche→projet, suite proposée), routines-listes (« à la demande » remplace les modèles), focus harmonisé + fenêtre flottante (Document Picture-in-Picture, Chrome/Edge, pas dans un cadre), rituel express (⇧P), horloge et surprise de fin de journée, Plus tard groupé selon le tri, agenda du volet en défilement continu lié à la journée affichée, fin de journée rétroactive, synchro fiable entre appareils.
+- Démo (artifact claude.ai `d3133bc8-48ab-40f2-ba0c-f60e40a36b16`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
+- Le plan détaillé est un doc Claude (claude.ai), pas dans le dépôt. Copie des billets ouverts ci-dessous.
+
+### Billets ouverts (1–4/12), par priorité
+
+Bugs
+1. Les périodes d'indisponibilité ne bloquent pas vraiment le créneau.
+2. Le logo n'est pas actualisé dans l'appli installée par Chrome (icônes du manifeste en cache).
+3. Le logo disparaît parfois quand on replie le volet de droite (pas reproduit : demander une capture).
+
+Fonctionnel
+4. Une tâche ajoutée n'importe où prend automatiquement sa catégorie ; dans un projet, celle du projet par défaut.
+5. Clic sur une habitude suggérée (ligne Habitudes sous « Ajouter ») : l'ajouter en tâche plutôt que la cocher.
+6. Clic droit avec actions rapides partout où c'est pertinent ; les mêmes actions sur la sélection multiple.
+7. Sous-tâches transformables facilement en tâches.
+8. Routines = listes de tâches qui reviennent par paquets ; en dessous, des tâches récurrentes isolées (ex. « Actualiser France Travail ») avec plus d'options de récurrence.
+9. Supprimer toute mention d'« exploitation » : une période de travail est soit occupée, soit en veille.
+10. Téléphone : changer de jour en balayant à droite ou à gauche.
+11. Téléphone : un widget (une PWA n'en a pas : passer par l'APK Android / TWA, à étudier).
+
+Ergonomie
+12. Pouvoir replier les projets.
+13. Même glisser-déposer dans Aujourd'hui et dans les projets.
+14. Réagencement compliqué dans Habitudes.
+15. Design de l'Arbre à revoir (« trop soleil noir »).
+
+Plus tard : démo sur 3 écrans synchronisés, nettoyage (CSS consolidé, archive hors du fichier de synchro, tests plus rapides), rappels, statistiques par projet, identité du Génie, citations (domaine public seulement : pas de Camus), APK Android, Microsoft To Do (bloqué par l'authentification).
