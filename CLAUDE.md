@@ -21,7 +21,8 @@ Réponds toujours en **français**.
 ## Branches
 
 - `dev` : tout le travail. `main` : le site en ligne. Jamais de commit direct sur `main` hors mise en ligne.
-- `avant-audit` : point de retour avant l'audit du 26/11.
+- Les anciennes branches (`avant-audit`, `audit-structure`, `v3-structure`) ont été supprimées le 4/12 : leurs derniers commits sont notés dans `dev/archive/README.md`.
+- Le dépôt s'appelle encore `journee` exprès : le renommer changerait l'adresse du site (GitHub Pages suit le nom du dépôt).
 
 ## Commandes
 
