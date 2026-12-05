@@ -2027,3 +2027,10 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .tlin .blk{overflow:visible}
 .tlin .blk>b,.tlin .blk>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlin .blk .bchk{z-index:4}
+/* ===== Design · charte d'icônes : lecture / pause du focus, une icône qui bascule (même icône que la fenêtre flottante) ===== */
+.focus .fctl .ftog{width:56px;min-width:56px;height:56px;min-height:56px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.focus .fctl .ftog .ic{width:24px;height:24px}
+/* focus : Réduire et Quitter en icônes seules partout (le texte reste en info-bulle) */
+.focus .ftopacts .fl{display:none}
+.focus .ftopacts button{min-width:36px;min-height:36px;justify-content:center;padding:0}
+@media (pointer:coarse){.focus .ftopacts button{min-width:44px;min-height:44px}}
