@@ -1,6 +1,9 @@
 // Branche design : points à tester dans la démo design (le lot le plus récent en haut).
 // [titre, explication, vue à montrer]
 window.DESIGN_ITEMS=[
+ ['Arbre · piste A : Étoile éclatée','Quatre étoiles séparées, plus de centre noir ni de texte retourné. Pilier en rond plein, domaine en pastille estompée, catégorie en point qui grossit avec l’activité.','arbreA'],
+ ['Arbre · piste B : Jardin','Une carte par pilier, sans diagramme : domaines en bandeau, catégories en pastilles avec une barre d’activité. Le plus lisible au téléphone.','arbreB'],
+ ['Arbre · piste C : Arbre vivant','Un vrai arbre : tronc, branches, rameaux et feuilles qui grossissent avec l’activité. Prépare l’Arbre de compétences.','arbreC'],
  ['Icônes · Focus','Lance un focus (▶ sur une tâche) : un seul bouton ▶ / ⏸ qui bascule, comme dans la fenêtre flottante. Réduire et Quitter sont en icônes seules (le texte s’affiche au survol).','today'],
  ['Icônes · Aujourd’hui et Modifier','Dans Plus tard et Projets, « Aujourd’hui » devient le soleil du menu Aujourd’hui ; dans Habitudes, « Modifier » devient le crayon. Mêmes icônes partout, texte au survol.','backlog'],
  ['Coche des tuiles courtes','Grand agenda : une tâche de 5 ou 10 min se coche, même en visant à côté de sa petite coche.','bigcal'],
