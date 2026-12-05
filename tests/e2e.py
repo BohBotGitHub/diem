@@ -2327,6 +2327,26 @@ def _(c):
     assert pg.locator('#modal:not(.hidden) .recsheet').count() == 1
     assert not errs, errs; ctx.close()
 
+@test('v3.3 : affichage partiel — l’écran mis à jour est identique à un écran redessiné, le champ en saisie garde la main')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
+      d.innerHTML=layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
+    for v in ['today', 'week', 'backlog', 'habits', 'projects', 'settings', 'today']:
+        pg.evaluate(f"()=>go('{v}')"); tick(pg, 150)
+        ids = st(pg, "dayTasks(today()).map(t=>t.id)")
+        if ids: pg.evaluate(f"()=>{{const t=T('{ids[0]}');t.done=!t.done;save();render()}}"); tick(pg, 100)
+        assert pg.evaluate(same), v
+    # un champ en cours de saisie n’est ni remplacé ni vidé par un rafraîchissement
+    pg.evaluate("()=>go('projects')"); pg.evaluate("()=>{S.projects=S.projects||[];S.projects.push({id:'PZ',name:'Atelier',end:null,done:false});save();render()}"); tick(pg, 150)
+    inp = pg.locator('#main [data-keep="pj-PZ"]'); inp.click(); pg.keyboard.type('Peindre')
+    h0 = pg.evaluate("()=>{window.__in=document.activeElement;return 1}")
+    pg.evaluate("()=>render()"); tick(pg, 100)
+    assert pg.evaluate("()=>document.activeElement===window.__in&&window.__in.value==='Peindre'")
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

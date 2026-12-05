@@ -1,4 +1,33 @@
 // Diem — rendu, modale, rituels, mode focus
+/* ---------- affichage partiel (v3.3) ----------
+   Au lieu de tout redessiner, on compare le nouvel écran à l'ancien et on ne touche qu'à ce qui change :
+   le champ en cours de saisie garde la main, le défilement ne saute pas, les tuiles ne clignotent plus. */
+const pkey=n=>n.nodeType===1?(n.id||n.getAttribute('data-id')||n.getAttribute('data-sid')||n.getAttribute('data-hb')||n.getAttribute('data-drag')||n.getAttribute('data-cd')||null):null;
+function patch(el,html){const tp=document.createElement('template');tp.innerHTML=html;morphKids(el,tp.content)}
+function morphKids(a,b){
+ const olds=[...a.childNodes],keyed=new Map(),used=new Set();let ui=0,ref=a.firstChild;
+ for(const o of olds){const k=pkey(o);if(k){const kk=o.nodeName+'#'+k;if(!keyed.has(kk))keyed.set(kk,[]);keyed.get(kk).push(o)}}
+ for(const n of [...b.childNodes]){
+  const k=pkey(n);let o=null;
+  if(k){const l=keyed.get(n.nodeName+'#'+k);if(l&&l.length)o=l.shift()}
+  else while(ui<olds.length){const c=olds[ui++];if(!used.has(c)&&!pkey(c)&&c.nodeName===n.nodeName){o=c;break}}
+  if(ref&&ref.parentNode!==a)ref=null;
+  if(o){used.add(o);morphNode(o,n);if(o===ref)ref=o.nextSibling;else a.insertBefore(o,ref)}
+  else a.insertBefore(n,ref);
+ }
+ // retirer un champ qui a la main déclenche son « blur », qui peut lui-même redessiner : on ne retire que ce qui est encore là
+ for(const o of olds)if(!used.has(o)&&o.parentNode===a)try{a.removeChild(o)}catch(e){}
+}
+function morphNode(o,n){
+ if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+ for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);
+ for(const at of n.attributes)if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value);
+ const tag=o.nodeName,live=o===document.activeElement;
+ if(tag==='TEXTAREA'){if(!live&&o.value!==n.value)o.value=n.value;return}
+ if(tag==='INPUT'){if(o.type==='checkbox'||o.type==='radio')o.checked=n.hasAttribute('checked');else if(!live&&o.type!=='file'){const v=n.getAttribute('value')||'';if(o.value!==v)o.value=v}return}
+ morphKids(o,n);
+ if(tag==='SELECT'&&!live){const ops=[...o.options],i=ops.findIndex(x=>x.hasAttribute('selected'));o.selectedIndex=i<0?(ops.length?0:-1):i}
+}
 /* ---------- rendu principal ---------- */
 function render(){applyLook();
  const a=document.activeElement,keep=a&&a.dataset&&a.dataset.keep,val=keep?a.value:null;
@@ -6,7 +35,7 @@ function render(){applyLook();
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}
  document.body.classList.toggle('wideview',view==='tree');document.body.classList.toggle('treemap',view==='tree'&&hasTree()&&(treeMode||'map')==='map');
  const m=$('#main'),st=m.scrollTop,bc0=document.querySelector('.bigcal'),bst=bc0?bc0.scrollTop:null;
- m.innerHTML=layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+ patch(m,layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday());
  m.scrollTop=st;
  // semaine sur téléphone : s'ouvre sur aujourd'hui
  if(view==='week'&&innerWidth<=760){const w=document.querySelector('#main .week'),c=w&&w.querySelector('.wcol.today');if(w&&c&&window.__wk!==cur){window.__wk=cur;w.scrollLeft=c.offsetLeft-w.offsetLeft}else if(w&&window.__wkL!=null)w.scrollLeft=window.__wkL;if(w)w.onscroll=()=>{window.__wkL=w.scrollLeft}}
@@ -19,7 +48,7 @@ function render(){applyLook();
 function renderSide(){
  document.querySelectorAll('.stabs [data-side]').forEach(b=>b.classList.toggle('on',b.dataset.side===sideTab));
  const sb=$('#sidebody'),st=sb.scrollTop;
- const bigOn=layout==='cal'&&(view==='today'||view==='week');sb.innerHTML=sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal();
+ const bigOn=layout==='cal'&&(view==='today'||view==='week');patch(sb,sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
  const tb=document.querySelector('.stabs [data-side="cal"]');if(tb)tb.textContent=bigOn?'Tâches':'Agenda';
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
  if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&scrolledCal!==cur){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today())}else sb.scrollTop=st+(sideShift||0);sideShift=0;
