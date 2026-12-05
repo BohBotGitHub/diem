@@ -27,7 +27,7 @@ Réponds toujours en **français**.
 
 - Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (109/109 au 5/12, plus aucun rouge connu : l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
-- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v106 au 5/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
+- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v107 au 5/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
 - Mise en ligne (sur « mets en ligne ») :
   ```
   git fetch && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
