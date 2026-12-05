@@ -2751,6 +2751,21 @@ def _(c):
         assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
         assert not errs, errs; ctx.close()
 
+@test('Statistiques : les rendez-vous Google passés comptent (sans doublon, Boulot regroupé)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("""()=>{const S=window.diem.state,T=window.diem.fn.today(),at=h=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-1);x.setHours(h);return x.toISOString()},d=window.diem.fn.addDays(T,-1);
+      const ev=(id,s,a,b,cid,cal)=>({id,summary:s,start:{dateTime:at(a)},end:{dateTime:at(b)},_cid:cid,_cal:cal});
+      S.settings.jobCals={'wk':'busy'};
+      gEvents[d]=[ev('r1','Dentiste',9,10,'perso','Perso'),ev('r2','Déjà tâche',11,12,'perso','Perso'),ev('b1','Réunion A',8,10,'wk','Travail'),ev('b2','Réunion B',9,11,'wk','Travail'),ev('r3','Libre',14,15,'perso','Perso')];
+      gEvents[d][4].transparency='transparent';
+      S.tasks.push(Object.assign({},S.tasks[0],{id:'tv',title:'Déjà tâche',evId:'r2',day:d,done:true,actual:3600,est:60,block:null}));save()}""")
+    pg.evaluate("()=>{go('stats')}"); pg.wait_for_timeout(300)
+    r = pg.evaluate("(()=>{const x=evStatItems(addDays(today(),-1),addDays(today(),-1));return x.map(i=>i.t+':'+i.a)})()")
+    assert sorted(r) == ['Boulot:10800', 'Dentiste:3600'], r
+    assert 'Boulot' in pg.inner_text('#main [data-st="cat"]')
+    assert not errs, errs; ctx.close()
+
 @test('v3.5 : rappel avant une tâche à heure fixe (même délai que les rendez-vous)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))

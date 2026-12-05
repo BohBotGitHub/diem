@@ -92,3 +92,5 @@ Ergonomie
 15. Design de l'Arbre à revoir (« trop soleil noir »).
 
 Plus tard : démo sur 3 écrans synchronisés, nettoyage (CSS consolidé, archive hors du fichier de synchro, tests plus rapides), rappels, statistiques par projet, identité du Génie, citations (domaine public seulement : pas de Camus), APK Android, Microsoft To Do (bloqué par l'authentification).
+
+- **Statistiques : rendez-vous Google** : `evStatItems` (google.js) ajoute au `allTime` (views.js) chaque rendez-vous passé et occupé (hors « disponible », hors ceux déjà tâche via `evId`, doublons d’agendas écartés), classé par l’agenda du pilier/domaine (`c.cal`), sinon `ruleFor` ; les rendez-vous d’agenda de boulot (`classifyEv`=busy) sont fusionnés par jour en une ligne « Boulot ». Marqués `ev:1` (jamais comptés « terminés » ni dans Par projet). La vue charge ses jours via `ensureRange` (render.js), 12 mois max.

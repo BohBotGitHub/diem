@@ -138,3 +138,33 @@ function jobSegs(d,all){const base=+parseYmd(d),out=[],adFree=!!(S.days[d]&&S.da
   if(k==='allday'){if(adFree&&!all)continue;const o=(S.days[d]&&S.days[d].ad)||{};out.push({free:adFree,s:o.s??S.settings.allDayStart??8,e:o.e??S.settings.allDayEnd??18,mode:'busy',t:e.summary||'',allday:true,col:e._col,custom:o.s!=null});continue}
   const s=(new Date(e.start.dateTime)-base)/3600e3,en=Math.min(24,(new Date(e.end.dateTime)-base)/3600e3);if(en>s)out.push({s,e:en,mode:k,t:e.summary||''})}
  return out.sort((a,b)=>a.s-b.s)}
+
+// ---------- rendez-vous Google passés comptés dans les statistiques ----------
+// chaque rendez-vous passé et occupé compte son temps ; ceux déjà transformés en tâche ne sont pas recomptés ; ceux d'un agenda de boulot sont regroupés en périodes sur une ligne « Boulot »
+// catégorie : l'agenda rattaché à un pilier / domaine / catégorie, sinon les mots-clés de l'Arbre
+function evStatCat(e){
+ if(typeof hasTree==='function'&&hasTree()){
+  const hit=S.channels.filter(c=>c.cal&&c.cal===e._cid).sort((a,b)=>(b.lvl??2)-(a.lvl??2))[0];if(hit)return hit.id;
+  if(e.summary&&typeof ruleFor==='function')return ruleFor(e.summary)||null;
+ }
+ return null;
+}
+function evStatItems(from,to){
+ const out=[],now=Date.now(),mine=evTaskIds(),seen=new Set();
+ for(let d=from;d<=to;d=addDays(d,1)){
+  const jobs=[];
+  for(const e of (gEvents[d]||[])){
+   if(!e.start||!e.start.dateTime||!e.end||!e.end.dateTime||isMine(e)||mine.has(e.id)||evFree(e))continue;
+   const a=+new Date(e.start.dateTime),b=+new Date(e.end.dateTime);if(!(b>a)||b>now||b-a>20*3600e3)continue;
+   const k=(e.iCalUID||e.id)+'|'+a;if(seen.has(k))continue;seen.add(k);
+   const cl=classifyEv(e);if(cl==='ignore')continue;
+   if(cl==='busy'){jobs.push([a,b]);continue}
+   if(cl==='watch')continue;
+   out.push({t:e.summary||'Rendez-vous',c:evStatCat(e),d,e:0,a:Math.round((b-a)/1000),p:null,done:false,ev:1});
+  }
+  // périodes de boulot : on fusionne ce qui se chevauche, une seule ligne « Boulot »
+  jobs.sort((x,y)=>x[0]-y[0]);const m=[];for(const j of jobs){const l=m[m.length-1];if(l&&j[0]<=l[1])l[1]=Math.max(l[1],j[1]);else m.push([...j])}
+  const sec=m.reduce((x,j)=>x+(j[1]-j[0])/1000,0);if(sec)out.push({t:'Boulot',c:null,d,e:0,a:Math.round(sec),p:null,done:false,ev:1,job:1});
+ }
+ return out;
+}
