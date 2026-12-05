@@ -573,10 +573,10 @@ form.add:focus-within .addhint{display:block}
 .dayrow{display:flex;gap:8px;align-items:center}
 .dayrow input{flex:1;min-width:0}
 .dayrow button,.dayrow span{flex:none;white-space:nowrap}
-.menu .mvrow{display:flex;gap:8px}
-.menu .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
-.menu .mvico svg{width:22px;height:22px}
-.menu .mvico:disabled{opacity:.35;cursor:default}
+.menu .mvrow,.rit>.mvrow{display:flex;gap:8px}
+.menu .mvico,.rit>.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
+.menu .mvico svg,.rit>.mvrow .mvico svg{width:22px;height:22px}
+.menu .mvico:disabled,.rit>.mvrow .mvico:disabled{opacity:.35;cursor:default}
 /* priorité : drapeaux */
 .flag{width:16px;height:16px;flex:none;vertical-align:-2px}
 .flag.high{color:#c0392b}
@@ -2008,3 +2008,7 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 #main .head .sub{max-width:64ch;text-wrap:pretty}
 #main .head>.acts{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
 @media (max-width:760px){#main .head{flex-wrap:wrap}#main .head>.acts{width:100%;margin-left:0}}
+/* ===== Design c2 · menus et fiches : la fenêtre prend la hauteur de son contenu (seuls les rituels gardent une hauteur fixe) ===== */
+.sheet:has(>.rit):not(:has(.ritbody)){height:auto;max-height:calc(100vh - 8vh - 14px);overflow:auto}
+.rit>.mvrow{margin:4px 0 12px}
+@media (pointer:fine){.rit>.mvrow .mvico{min-height:38px}}
