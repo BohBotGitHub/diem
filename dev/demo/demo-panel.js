@@ -1,6 +1,10 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
+  ['v3.3 · Clic droit partout','Clic droit (ou appui long, souris ou doigt) sur une tâche, un projet, une routine ou une habitude : son menu, avec les mêmes flèches ⤒ ↑ ↓ ⤓ pour le ranger.','habits'],
+  ['v3.3 · Projets comme Aujourd’hui','Glisse une tâche de projet comme dans Aujourd’hui (la tuile entière, plus de double poignée). Dépose-la sur « Aujourd’hui » ou « Plus tard » dans le menu de gauche.','projects'],
+  ['v3.3 · Glisser à la souris','Habitudes, routines et projets se glissent aussi par la ligne entière, pas seulement par la poignée ⋮⋮ (au téléphone : la poignée).','habits'],
+  ['v3.3 · Plus fluide','L’écran n’est plus redessiné en entier à chaque action : tape dans « Ajouter une tâche à ce projet », coche une tâche ailleurs : le champ garde ce que tu tapes.','projects'],
   ['v3.2.1 · Focus flottant','Lance le focus sur une tâche, puis « Flottant » en haut : une petite fenêtre reste par-dessus tes autres applis (Chrome ou Edge sur ordinateur, hors de claude.ai).','today'],
   ['v3.2.1 · Rituel express','⇧P, ou ••• puis « Rituel express » : heures, charge, tâches du jour (Demain / Plus tard), une phrase, « C’est parti ».','today'],
   ['v3.2 · Horloge et surprise','Petite horloge à côté de la date. Coche la dernière tâche du jour… (ou clique l’horloge).','today'],
@@ -13,7 +17,7 @@
   ['v3.1 · Agenda','Zoom − / + (ou ⌘ molette), tâches côte à côte qui s’élargissent, pauses automatiques hachurées (Réglages › Journée type).','today'],
   ['v3.1 · Menu d’une tâche','Clic droit : Demain, Dans 3 jours, Semaine prochaine, Plus tard sur une ligne ; mêmes choix dans la sélection multiple.','today'],
   ['v3.1 · Cibles plus larges','Cases, ⋯ et bouton focus réagissent un peu autour d’eux ; gros bouton focus sur « Maintenant ».','today']];
- const K='diem.demo321.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const K='diem.demo33.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}

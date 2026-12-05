@@ -25,9 +25,9 @@ Réponds toujours en **français**.
 
 ## Commandes
 
-- Tests (Playwright, ~7 min) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (105 au 29/11). Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
+- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (109/109 au 5/12, plus aucun rouge connu : l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
-- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v105 au 4/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
+- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v106 au 5/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
 - Mise en ligne (sur « mets en ligne ») :
   ```
   git fetch && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
@@ -41,7 +41,13 @@ Réponds toujours en **français**.
 
 ## Architecture (js/)
 
-core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le réglage « fin de journée » `dayCut`, 4 h par défaut), sync (Drive appData ; fusion dans `mergeState` : `uu` = changement fait par Jonathan, prioritaire sur `u` = changement automatique), flow (placement auto, pauses automatiques, report `rollOver` et retour `unrollOver` si la fin de journée recule), google (agenda, OAuth), ai (le Génie : API Anthropic avec la clé de Jonathan), habits, inbox (lien Claude), mail, render, views, events, icons (dont `LAMP_SVG`, la lampe du Génie).
+core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le réglage « fin de journée » `dayCut`, 4 h par défaut), sync (Drive appData ; fusion dans `mergeState` : `uu` = changement fait par Jonathan, prioritaire sur `u` = changement automatique), flow (placement auto, pauses automatiques, report `rollOver` et retour `unrollOver` si la fin de journée recule), google (agenda, OAuth), ai (le Génie : API Anthropic avec la clé de Jonathan), habits, inbox (lien Claude), mail, render (dont `patch` : affichage partiel, l'écran est comparé puis mis à jour, jamais `innerHTML` sur #main / #sidebody), views, events, icons (dont `LAMP_SVG`, la lampe du Génie).
+
+**Gestes communs (v3.3, `js/gestures.js`)** : un seul code pour tous les éléments (tâches, sous-tâches, créneaux, tâches de projet, projets, routines, habitudes, listes), souris et doigt. Clic droit = appui long → `itemMenu` (menu de l'élément) ; glisser : un seul moteur (souris : l'élément entier ; doigt : la poignée `data-tgrip`) qui rejoue dragstart/dragover/drop/dragend, la logique de dépôt reste dans events.js (zones `day:`, `proj:`, `backlog`, `cal`) ; listes réordonnables `data-sort` + `sortApply`/`sortMove` ; flèches ⤒↑↓⤓ partagées (`mvRowHtml`). Règle : tout nouveau geste ou correctif de geste va dans ce fichier, jamais par page. Plus d'attribut `draggable`.
+
+**Historique** (`S.archive`) : à part, localement (`diem.archive`) et sur Drive (`diem-archive.json`, `archSync` dans sync.js) ; `persist()` remplace `lsSet(KEY,…)`.
+
+**CSS** : `python3 dev/tools/css_consolidate.py css/app.css sortie.css` retire les déclarations écrasées ; vérifier avec `dev/tools/css_dump_styles.py` (styles calculés avant/après).
 
 Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des anciennes `journee.*` dans `core.js`), objet global `window.diem`. Deux noms historiques gardés exprès pour ne rien casser entre appareils : le fichier de synchro Drive `journee.json` et la marque `journeeTask` des créneaux Google.
 
