@@ -2289,21 +2289,33 @@ def _(c):
     assert st(pg, "T('rr').day") != st(pg, "today()")
     assert not errs, errs; ctx.close()
 
+def run_chunk(idx):
+    """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
+    RESULTS.clear()
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        for i in idx: TESTS[i]({'b': b})
+        b.close()
+    return list(zip(idx, RESULTS))
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for t in TESTS:
-            if only and only.lower() not in t.__name__.lower(): continue
-            t({'b': b})
-        b.close()
+    sel = [i for i, t in enumerate(TESTS) if not only or only.lower() in t.__name__.lower()]
+    # tests répartis sur plusieurs processus (JOBS=1 pour l'ancien mode, un seul Chrome)
+    jobs = max(1, min(int(os.environ.get('JOBS') or os.cpu_count() or 1), 4, len(sel) or 1))
+    if jobs == 1: res = run_chunk(sel)
+    else:
+        import multiprocessing as mp
+        with mp.get_context('fork').Pool(jobs) as pool:
+            res = [r for part in pool.map(run_chunk, [sel[k::jobs] for k in range(jobs)]) for r in part]
     srv.shutdown()
-    ok = sum(1 for r in RESULTS if r[1])
-    for name, passed, msg in RESULTS:
+    res = [r for _, r in sorted(res)]
+    ok = sum(1 for r in res if r[1])
+    for name, passed, msg in res:
         print(('✅ ' if passed else '❌ ') + name + ('' if passed else '\n   ' + msg.replace('\n', '\n   ')))
-    print(f'\n{ok}/{len(RESULTS)} tests réussis')
-    sys.exit(0 if ok == len(RESULTS) else 1)
+    print(f'\n{ok}/{len(res)} tests réussis')
+    sys.exit(0 if ok == len(res) else 1)
 
 if __name__ == '__main__':
     main()
