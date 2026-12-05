@@ -2660,6 +2660,60 @@ def _(c):
     assert st(pg, "S.habits.every(h=>h.paused)")
     assert not errs, errs; ctx.close()
 
+@test('v3.5 : balayer à gauche / à droite change de jour au doigt, sans gêner le glisser ni le défilement')
+def _(c):
+    for w, h in ((390, 844), (820, 1180)):
+        ctx = c['b'].new_context(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=True, device_scale_factor=1)
+        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
+        pg.route('https://www.googleapis.com/**', lambda r: r.abort()); pg.route('https://accounts.google.com/**', lambda r: r.abort())
+        pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
+        pg.evaluate("()=>{S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=4;i++)S.tasks.push(mk({id:'s'+i,title:'S'+i,day:today(),est:10,order:i}));save();cur=today();go('today');render()}"); tick(pg, 200)
+        cdp = ctx.new_cdp_session(pg)
+        def touch(pts):
+            for i, (x, y) in enumerate(pts):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(20)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(60); tick(pg, 100)
+        cur = lambda: pg.evaluate('cur')
+        cb = pg.locator('#main .card[data-id="s2"] .ctitle').bounding_box()
+        y = cb['y'] + cb['height'] / 2; x0, x1 = w * 0.75, w * 0.25
+        # vers la gauche : jour suivant (balayé par-dessus une tâche) ; vers la droite : retour
+        touch([(x0, y)] + [(x0 + (x1 - x0) * k / 6, y + k) for k in range(1, 7)])
+        assert cur() == d(1), (w, cur())
+        assert pg.locator('#modal:not(.hidden)').count() == 0, 'une fenêtre s’est ouverte après le balayage'
+        touch([(x1, y)] + [(x1 + (x0 - x1) * k / 6, y) for k in range(1, 7)])
+        assert cur() == d(0), (w, cur())
+        touch([(x1, y)] + [(x1 + (x0 - x1) * k / 6, y) for k in range(1, 7)])
+        assert cur() == d(-1), (w, cur())
+        pg.evaluate("()=>{cur=today();render()}"); tick(pg, 100)
+        # défiler vers le bas avec un léger mouvement de côté : pas de changement de jour
+        touch([(w / 2, 600)] + [(w / 2 + k * 8, 600 - k * 40) for k in range(1, 7)])
+        assert cur() == d(0), ('défilement', w, cur())
+        # trop court : rien
+        touch([(w / 2, y), (w / 2 - 15, y), (w / 2 - 30, y)])
+        assert cur() == d(0), ('court', w, cur())
+        # glisser une tâche par sa poignée vers la droite : la tâche bouge, pas le jour
+        g = pg.locator('#main .card[data-id="s1"] .tgrip').bounding_box(); sx, sy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2
+        t3 = pg.locator('#main .card[data-id="s3"]').bounding_box(); ty = t3['y'] + t3['height'] * 0.8
+        touch([(sx, sy)] + [(sx + 100 * k / 8, sy + (ty - sy) * k / 8) for k in range(1, 9)])
+        assert cur() == d(0), ('poignée', w, cur())
+        assert pg.locator('.touchghost').count() == 0
+        # vue Semaine : une semaine par balayage, comme les flèches ; si les jours défilent déjà de côté (téléphone), ce défilement garde la main
+        pg.evaluate("()=>{go('week')}"); tick(pg, 200)
+        strip = pg.evaluate("(()=>{const x=document.querySelector('#main .week');return !!x&&x.scrollWidth>x.clientWidth+2})()")
+        touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
+        assert cur() == (d(0) if strip else d(7)), ('semaine', w, strip, cur())
+        # fenêtre ouverte : le balayage ne change pas le jour derrière
+        pg.evaluate("()=>{cur=today();go('today');openAdd(cur)}"); tick(pg, 200)
+        touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
+        assert cur() == d(0), ('fenêtre', w, cur())
+        assert not errs, errs; ctx.close()
+    # à la souris (ordinateur), un glisser de côté ne change pas de jour
+    ctx, pg, errs = new_page(c['b'], 1440, 900, clock=at(9, 0))
+    pg.mouse.move(900, 500); pg.mouse.down(); pg.mouse.move(700, 505, steps=6); pg.mouse.move(500, 505, steps=6); pg.mouse.up(); tick(pg, 100)
+    assert pg.evaluate('cur') == d(0), pg.evaluate('cur')
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

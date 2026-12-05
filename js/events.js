@@ -567,7 +567,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='b')go('backlog');else if(k==='r')go('review');
  else if(k==='p')startRitual(e.shiftKey?'express':'plan',cur);else if(k==='o')startRitual('shutdown',cur>today()?today():cur);
  else if(k==='f'){const t=(kbSel&&T(kbSel)&&!T(kbSel).done)?T(kbSel):dayTasks(cur).find(t=>!t.done);if(t)openFocus(t.id)}
- else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const s=e.key==='ArrowLeft'?-1:1;cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight')dayStep(e.key==='ArrowLeft'?-1:1);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('brand')){e.preventDefault();e.target.click()}});
 
@@ -733,6 +733,8 @@ function rippleAt(r){try{if(!r||!r.width||matchMedia('(prefers-reduced-motion: r
 function ripple(id){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.querySelector(`#main [data-id="${id}"] .chk`)||document.querySelector(`[data-id="${id}"] .chk`);if(!c)return;const r=c.getBoundingClientRect(),o=document.createElement('i');o.className='ripple';o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';document.body.appendChild(o);setTimeout(()=>o.remove(),1200)}catch(e){}}
 
 // surprise v1.9.3 : en changeant de jour, la journée glisse doucement dans le sens du temps ; les flèches, elles, ne bougent pas
+// un jour (ou une semaine dans la vue Semaine) avant / après : flèches du clavier et balayage au doigt (gestures.js)
+function dayStep(s){cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
 function daySlide(dir){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const els=document.querySelectorAll('#main .summary,#main .addopen,#main .nownext,#main .list,#main .dtxt,#main .head h1,#main .empty,#main .mlist');els.forEach(el=>{el.classList.remove('dslide-l','dslide-r');void el.offsetWidth;el.classList.add(dir<0?'dslide-l':'dslide-r')})}
 
 // Espace depuis la fenêtre d'une tâche : lance le focus sur cette tâche

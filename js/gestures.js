@@ -161,3 +161,25 @@ let SRT=null;
   swallowClick(e&&e.pointerType==='mouse')}
  document.addEventListener('pointerup',srtEnd);document.addEventListener('pointercancel',srtEnd);
 })();
+
+/* ---------- balayer à gauche / à droite : jour suivant / précédent (au doigt) ----------
+   Vues Aujourd'hui et Semaine (une semaine par balayage, comme les flèches du clavier).
+   Ne gêne pas le glisser (poignée ⋮⋮), le réordonnancement, l'appui long, les champs,
+   les zones qui défilent de côté, ni le geste « retour » du téléphone sur les bords de l'écran. */
+(function(){let W=null;
+ const SWIPE_SKIP='input,textarea,select,[contenteditable],[data-tgrip],[data-sgrip],[data-rz],[data-adrz],.sidegrip';
+ const sideScroll=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
+ document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='week'||view==='objectives'))return;
+  const t=e.touches[0],el=e.target;
+  if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn)return;
+  if(t.clientX<24||t.clientX>innerWidth-24||sideScroll(el))return;
+  W={x:t.clientX,y:t.clientY,dx:0,dy:0}},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!W)return;if(e.touches.length!==1){W=null;return}const t=e.touches[0];W.dx=t.clientX-W.x;W.dy=t.clientY-W.y;
+  if(Math.abs(W.dy)>40&&Math.abs(W.dy)>Math.abs(W.dx))W=null},{passive:true}); // on fait défiler la page : ce n'est pas un balayage
+ document.addEventListener('touchend',()=>{const w=W;W=null;if(!w)return;
+  // pendant un glisser, un réordonnancement ou juste après un appui long : rien
+  if(document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow')||SRT||Date.now()-lpSheetAt<900)return;
+  if(Math.abs(w.dx)<60||Math.abs(w.dx)<Math.abs(w.dy)*1.6)return;
+  dayStep(w.dx<0?1:-1)},{passive:true});
+ document.addEventListener('touchcancel',()=>{W=null});
+})();
