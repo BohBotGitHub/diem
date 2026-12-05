@@ -624,7 +624,7 @@ function kbList(e){if(!['today','week','backlog','projects'].includes(view))retu
  if(e.key==='Enter'){e.preventDefault();openTask(kbSel);return true}
  if(e.key==='Escape'){kbSel=null;kbShow();return true}
  return false}
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-donegrp]'))uiDoneOpen=e.target.open},true);
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-donegrp]'))uiDoneOpen=e.target.open;if(e.target.matches&&e.target.matches('[data-sugfold]'))uiSugOpen=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-blf]')){blFilter=e.target.value;blApply()}});
 // aperçu de ce que la saisie rapide a compris, sous le champ d'ajout
 document.addEventListener('input',e=>{const i=e.target;if(!i.matches||!i.matches('form[data-form="add"] input'))return;const f=i.form;let p=f.querySelector('.qprev');if(!p){p=document.createElement('div');p.className='qprev';f.appendChild(p)}p.innerHTML=quickPreview(i.value)});

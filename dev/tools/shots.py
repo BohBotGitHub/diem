@@ -9,7 +9,7 @@ threading.Thread(target=srv.serve_forever,daemon=True).start()
 views=sys.argv[1].split(',');themes=sys.argv[2].split(',') if len(sys.argv)>2 else ['light','dark']
 errs=[]
 with sync_playwright() as p:
-    b=p.chromium.launch()
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     for th in themes:
         for w,h in ((1440,900),(1000,760),(390,844)):
             pg=b.new_page(viewport={'width':w,'height':h},color_scheme=th);pg.on('pageerror',lambda e:errs.append(str(e)))

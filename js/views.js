@@ -26,6 +26,10 @@ const addForm=(day,ph,keep)=>`<form class="add" data-form="add" data-day="${day|
 const objChips=w=>{const os=weekObjs(w);return os.length?`<div class="objs">${os.map(o=>`<span class="obj${o.done?' done':''}">${esc(o.title)}</span>`).join('')}</div>`:''};
 
 /* ---------- vue Aujourd'hui ---------- */
+// design (lot 1) : un repère « Ce soir » avant la première tâche prévue à partir de 19 h (comme Things)
+const EVE_H=19;
+function eveningList(d,xs){let put=false;const b=+parseYmd(d)+EVE_H*3600e3;
+ return xs.map(t=>{let pre='';if(!put&&t.block&&+new Date(t.block.start)>=b){put=true;pre=`<div class="tonight" aria-label="Ce soir"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/></svg><span>Ce soir</span></div>`}return pre+card(t)}).join('')}
 function eventsHtml(d){
  const evs=timedEvents(d);if(!evs.length)return '';
  return `<div class="evlist"><h4>Rendez-vous Google Agenda — indique si tu peux avancer sur tes tâches pendant</h4>${evs.map(e=>{const f=evFree(e);return `<div class="evrow${f?' free':''}"><span class="evt">${hm(new Date(e.start.dateTime))}–${hm(new Date(e.end.dateTime))}</span><span class="evn">${esc(e.summary||'(sans titre)')}${e.recurringEventId?' ↻':''}${e._cal&&gCals&&gCals.filter(calOn).length>1?` <small>· ${esc(e._cal)}</small>`:''}</span><button class="sm ${f?'':'ghost'}" data-act="evtoggle" data-k="${esc(evKey(e))}">${f?'Je peux travailler':'Occupé'}</button>${e._ua||!e.id?'':`<button class="sm ghost ev2t" data-act="ev2task" data-eid="${esc(e.id)}" title="Ajouter ce rendez-vous comme tâche" aria-label="Ajouter comme tâche">${ico('plus')}</button>`}</div>`}).join('')}</div>`;
@@ -37,7 +41,8 @@ function mobileTimeline(d){
  const sch=ts.filter(t=>!t.done&&t.block).map(t=>({k:'t',s:+new Date(t.block.start),e:+new Date(t.block.end),t}));
  const bd=+parseYmd(d),ads=(typeof jobSegs==='function'?jobSegs(d,true):[]).filter(x=>x.allday).map(x=>({k:'ad',s:bd+x.s*3600e3,e:bd+x.e*3600e3,x}));
  const items=[...ads,...evs,...sch].sort((a,b)=>a.s-b.s),now=Date.now();let nowDone=false;
- const rows=items.map(it=>{let pre='';if(!nowDone&&d===today()&&it.s>now){nowDone=true;pre='<div class="mnow"><span>'+hm(new Date())+'</span></div>'}
+ let eve=false;const eveAt=bd+EVE_H*3600e3;
+ const rows=items.map(it=>{let pre='';if(!nowDone&&d===today()&&it.s>now){nowDone=true;pre='<div class="mnow"><span>'+hm(new Date())+'</span></div>'}if(!eve&&it.s>=eveAt){eve=true;pre+='<div class="tonight" aria-label="Ce soir"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/></svg><span>Ce soir</span></div>'}
   if(it.k==='ad'){const x=it.x;return pre+`<div class="mrow"><div class="mtime">${hShort(x.s)}</div><div class="mev allday${x.free?' free':''}" style="${x.col?'--adc:'+esc(x.col):''}"><b>${esc(x.t)}</b><small>journée entière · ${hShort(x.s)}–${hShort(x.e)}${x.free?' · disponible':''}</small><button class="adfree sm" data-act="adfree" data-day="${d}">${x.free?'Occupé':'Libérer'}</button></div></div>`}
   if(it.k==='ev'){const e=it.e0,f=evFree(e);return pre+`<div class="mrow"><div class="mtime">${hm(new Date(it.s))}</div><div class="mev${f?' free':''}${e._ua?' ua':''}" data-act="evtoggle" data-k="${esc(evKey(e))}">${e._ua||!e.id?'':`<button class="ev2t" data-act="ev2task" data-eid="${esc(e.id)}" title="Ajouter ce rendez-vous comme tâche" aria-label="Ajouter comme tâche">${ico('plus')}</button>`}<b>${esc(e.summary||'(sans titre)')}</b><small>${hm(new Date(it.s))}–${hm(new Date(it.e))}${f?' · tu peux travailler':' · occupé'}</small></div></div>`}
   return pre+`<div class="mrow"><div class="mtime">${hm(new Date(it.s))}</div>${card(it.t)}</div>`}).join('');
@@ -109,7 +114,7 @@ function viewToday(){
  <button class="addopen" data-act="addopen" data-d="${d}" aria-label="Ajouter une tâche (touche A)">${ico('plus')}<span>Ajouter une tâche</span><kbd>A</kbd></button>
  ${d>=today()?`<div class="daysugs">${typeof hbPills==='function'?hbPills(d):''}${sugHtml(d)}</div>`:''}
  ${isT?nowNext(d):''}
- ${isMobile()&&isT?mobileTimeline(d):`<div class="list" data-drop="day:${d}">${ts.length?ts.filter(t=>!t.done).map(card).join('')||(isT?doneSky(done.length,fmtMin(ts.reduce((a,t)=>a+actualSec(t),0)/60)):'<div class="empty">Tout est fait.</div>'):'<div class="empty">Rien de prévu. Ajoute une tâche, ou lance la planification.</div>'}</div>${done.length?`<details class="donegrp" data-donegrp ${uiDoneOpen?'open':''}><summary>${ico('check')}Faites (${done.length})</summary><div class="list donelist">${done.map(card).join('')}</div></details>`:''}`}
+ ${isMobile()&&isT?mobileTimeline(d):`<div class="list" data-drop="day:${d}">${ts.length?eveningList(d,ts.filter(t=>!t.done))||(isT?doneSky(done.length,fmtMin(ts.reduce((a,t)=>a+actualSec(t),0)/60)):'<div class="empty">Tout est fait.</div>'):'<div class="empty">Rien de prévu. Ajoute une tâche, ou lance la planification.</div>'}</div>${done.length?`<details class="donegrp" data-donegrp ${uiDoneOpen?'open':''}><summary>${ico('check')}Faites (${done.length})</summary><div class="list donelist">${done.map(card).join('')}</div></details>`:''}`}
  ${(()=>{const sl=S.tasks.filter(t=>!t.done&&t.slid===d&&t.day===addDays(d,1));return sl.length?`<button class="slidnote" data-act="next">${sl.length} tâche${sl.length>1?'s':''} à demain →</button>`:''})()}
  ${ts.length?`<div class="foot">${done.length}/${ts.length} terminée${done.length>1?'s':''} · ${fmtMin(ts.reduce((a,t)=>a+actualSec(t),0)/60)} suivies</div>`:''}
  ${info.note?`<div class="note"><b>Fin de journée</b>\n${esc(info.note)}</div>`:''}`;
@@ -573,8 +578,10 @@ function daySugs(d){
  S.tasks.filter(t=>!t.day&&!t.done&&!t.proj).sort((a,b)=>(a.created||0)-(b.created||0)).slice(0,1).forEach(t=>push('o-'+t.id,t.title,'en attente dans Plus tard',t.est,t.channel,t.id));
  return out.slice(0,4)}
 // sous « Ajouter une tâche » : seulement ce qui deviendra une tâche du jour (les idées de routines, habitudes et projets restent dans leurs pages)
+// design (lot 1) : les idées sont repliées derrière une seule ligne discrète, pour une journée moins chargée
+let uiSugOpen=false;
 function sugHtml(d){const xs=daySugs(d),st='';if(!xs.length)return '';
- return `<div class="sugrow" aria-label="Suggestions"><span class="mute dslbl">Suggestions</span>${st}${xs.map(x=>`<span class="sugchip"><button data-act="sugadd" data-k="${esc(x.k)}" data-d="${d}" title="Ajouter à ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}">+ ${esc(x.title)}<small>${esc(x.why)}${x.est?' · '+fmtMin(x.est):''}</small></button><button class="sugno" data-act="sugno" data-k="${esc(x.k)}" data-d="${d}" aria-label="Ne plus proposer « ${esc(x.title)} » ce jour-là" title="Pas aujourd’hui">×</button></span>`).join('')}</div>`}
+ return `<details class="sugfold" data-sugfold ${uiSugOpen?'open':''}><summary><span class="sfspark" aria-hidden="true">✦</span>${xs.length} idée${xs.length>1?'s':''} pour ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}</summary><div class="sugrow" aria-label="Suggestions"><span class="mute dslbl">Suggestions</span>${st}${xs.map(x=>`<span class="sugchip"><button data-act="sugadd" data-k="${esc(x.k)}" data-d="${d}" title="Ajouter à ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}">+ ${esc(x.title)}<small>${esc(x.why)}${x.est?' · '+fmtMin(x.est):''}</small></button><button class="sugno" data-act="sugno" data-k="${esc(x.k)}" data-d="${d}" aria-label="Ne plus proposer « ${esc(x.title)} » ce jour-là" title="Pas aujourd’hui">×</button></span>`).join('')}</div></details>`}
 
 /* ---------- suggestions de routines, habitudes et projets (v3.0.2) : d'après ton historique, sur l'appareil ---------- */
 const STOPW=new Set(['avec','pour','dans','faire','acheter','appeler','envoyer','prendre','preparer','ranger','chez','apres','avant','entre','toutes','tous','cette','votre','notre','leurs','quelque']);

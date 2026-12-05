@@ -2067,6 +2067,11 @@ def _(c):
       S.tasks.push(mk({id:'due1',title:'Payer la facture',day:null,due:addDays(d,1),est:10}));
       S.habits=[{id:'hs',name:'Étirements',kind:'build',freq:'daily',icon:'lotus',est:5,log:{},skip:[],created:Date.now()}];save();render()}""")
     tick(pg, 200)
+    # design : les idées sont repliées par défaut, une ligne les déplie et le reste après un nouvel affichage
+    assert not pg.is_visible('#main .sugrow [data-act="sugadd"] >> nth=0')
+    pg.click('#main .sugfold > summary'); tick(pg, 100)
+    pg.evaluate("()=>render()"); tick(pg, 100)
+    assert pg.is_visible('#main .sugrow [data-act="sugadd"] >> nth=0')
     txt = pg.inner_text('#main .daysugs')
     assert 'Payer la facture' in txt and 'Lessive' in txt and 'Étirements' in txt and 'souvent le' in txt, txt
     pg.click('#main .sugrow [data-act="sugadd"][data-k="b-due1"]'); tick(pg, 150)
@@ -2082,6 +2087,17 @@ def _(c):
     txt = st(pg, "daySugs(today()).map(x=>x.k).join(',')")
     assert 'p-pn' in txt and 'r-rx' in txt, txt
     assert st(pg, "S.chat.length") == 0
+    assert not errs, errs; ctx.close()
+
+@test('design : repère « Ce soir » et fond selon l’heure')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(14, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    html = pg.evaluate("""()=>{const d=today(),b=+parseYmd(d),blk=(h,m)=>({start:new Date(b+h*3600e3).toISOString(),end:new Date(b+(h*60+m)*60e3).toISOString()});
+      const a=mk({id:'e1',title:'Après-midi',day:d,est:30}),z=mk({id:'e2',title:'Le soir',day:d,est:30}),y=mk({id:'e3',title:'Plus tard le soir',day:d,est:30});
+      a.block=blk(15,30);z.block=blk(20,30);y.block=blk(21,30);return eveningList(d,[a,z,y])}""")
+    assert html.count('class="tonight"') == 1 and html.index('data-id="e1"') < html.index('tonight') < html.index('data-id="e2"'), html[:300]
+    assert pg.evaluate("()=>document.documentElement.dataset.amb") == 'day'
     assert not errs, errs; ctx.close()
 
 @test('v3.0.2 : suggestions de routines, habitudes et projets d’après l’historique')

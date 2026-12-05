@@ -29,7 +29,9 @@ function morphNode(o,n){
  if(tag==='SELECT'&&!live){const ops=[...o.options],i=ops.findIndex(x=>x.hasAttribute('selected'));o.selectedIndex=i<0?(ops.length?0:-1):i}
 }
 /* ---------- rendu principal ---------- */
-function render(){applyLook();
+// design (lot 1, surprise) : le fond se teinte à peine selon l'heure (aube, jour, crépuscule, nuit)
+function ambient(){const h=new Date().getHours(),r=document.documentElement;if((S.settings||{}).ambient===false){delete r.dataset.amb;return}r.dataset.amb=h<5||h>=21?'night':h<9?'dawn':h<17?'day':'dusk'}
+function render(){applyLook();ambient();
  const a=document.activeElement,keep=a&&a.dataset&&a.dataset.keep,val=keep?a.value:null;
  document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view||(b.dataset.view==='review'&&(view==='objectives'||view==='stats'))));
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}

@@ -1920,3 +1920,25 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .proj.folded .projmeta{margin-bottom:0}
 .proj.folded.over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
 .proj.folded .projhead>.projend,.proj.folded .projhead>.projdone,.proj.folded .projhead>.genie,.proj.folded .projhead>.projdel{display:none}
+
+/* ===== Branche design · lot 1 (5/12) ===== */
+/* idées du jour repliées : une seule ligne calme */
+.sugfold{margin:0}
+.sugfold>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);padding:4px 10px 4px 8px;border-radius:999px;min-height:30px;width:max-content;transition:background .2s,color .2s}
+.sugfold>summary::-webkit-details-marker{display:none}
+.sugfold>summary::after{content:'▸';font-size:10px;opacity:.6;transition:transform .2s}
+.sugfold[open]>summary::after{transform:rotate(90deg)}
+.sugfold>summary:hover{background:color-mix(in srgb,var(--acc) 9%,transparent);color:var(--ink)}
+.sugfold .sfspark{color:var(--acc);font-size:12px}
+.sugfold[open]>.sugrow{margin-top:6px;animation:sfIn .25s ease-out}
+.daysugs .sugfold>.sugrow{display:flex}
+@keyframes sfIn{from{opacity:0;transform:translateY(-3px)}}
+/* repère « Ce soir » */
+.tonight{display:flex;align-items:center;gap:8px;margin:14px 2px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:light-dark(#5B5F94,#A4A8DE)}
+.tonight::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,currentColor 35%,transparent),transparent)}
+.mtl .tonight{margin:10px 0 4px}
+/* surprise : le fond suit l'heure, à peine */
+:root[data-amb=dawn]{--bg:light-dark(#EFEBE6,#181716)}
+:root[data-amb=dusk]{--bg:light-dark(#EEEAE7,#191716)}
+:root[data-amb=night]{--bg:light-dark(#E9EAEE,#151619)}
+@media (prefers-reduced-motion:reduce){.sugfold[open]>.sugrow{animation:none}}
