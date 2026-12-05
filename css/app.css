@@ -1960,13 +1960,42 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .tlin .blk .bchk{right:5px;top:4px}
 .tlin .blk.short .bchk{top:50%;margin-top:-8px}
 /* ===== Design · tuiles de tâches dans une colonne étroite (volet de droite, grand agenda) : le titre garde toute la largeur ===== */
-.list{container-type:inline-size}
+.list,.mtl{container-type:inline-size}
 @container (max-width:380px){
  .card{padding:10px 12px;gap:8px}
  .card .cbody{min-width:0}
  .card .ctitle{overflow-wrap:anywhere}
  .card .ctime{gap:2px}
  .card .ctime .cmore{display:none}
- .card .ctime .play{display:none;width:28px;height:28px;min-height:28px}
- .card:hover .ctime .play,.card.isnow .ctime .play,.card.running .ctime .play{display:inline-flex}
+ .card .ctime .play{width:28px;height:28px;min-height:28px}
+ @media (hover:hover){.card .ctime .play{display:none}.card:hover .ctime .play,.card.isnow .ctime .play,.card.running .ctime .play{display:inline-flex}}
+}
+/* ===== Design b · une seule tuile : dans la Semaine, la tâche prend l'allure d'une tuile d'agenda (liseré de catégorie, titre pleine largeur) ===== */
+.wcol .card{background:color-mix(in srgb,var(--cc,var(--mute)) 10%,var(--panel));border:0;box-shadow:inset 3px 0 0 var(--cc,color-mix(in srgb,var(--mute) 60%,transparent));border-radius:6px;padding:6px 8px 6px 11px!important;position:relative}
+.wcol .card:hover{box-shadow:inset 3px 0 0 var(--cc,var(--mute)),var(--e1,0 1px 3px rgba(0,0,0,.08))}
+.wcol .card .chk{position:absolute;top:5px;right:5px;opacity:0;transition:opacity .15s;z-index:1;background:var(--panel)}
+.wcol .card:hover .chk,.wcol .card:focus-within .chk,.wcol .card.done .chk{opacity:1}
+@media (pointer:coarse){.wcol .card .chk{opacity:1}}
+.wcol .card .cbody{min-width:0;flex:1}
+.wcol .card:hover .ctitle{padding-right:16px}
+.wcol .card .nowlbl{display:none}
+.wcol .card.isnow{box-shadow:inset 3px 0 0 var(--cc,var(--acc)),0 0 0 1.5px var(--acc)}
+.wcol .card .ctitle{font-size:12.5px;font-weight:500;line-height:1.3;overflow-wrap:break-word}
+.wcol .card .ctitle svg,.wcol .card .ctitle .ic{width:11px;height:11px}
+.wcol .card.done{opacity:.55}
+.wcol .evrow.mini{border-radius:6px}
+/* durées alignées d'une tuile à l'autre (les boutons à droite tombent au même endroit) */
+.card .ctime .est{min-width:54px;text-align:right}
+.wcol .evrow.mini{background:var(--ev);color:var(--evi);border:0;box-shadow:inset 3px 0 0 color-mix(in srgb,var(--evi) 55%,transparent);padding:3px 8px 3px 11px;font-size:12px}
+.wcol .evrow.mini .evt{font-variant-numeric:tabular-nums;color:color-mix(in srgb,currentColor 62%,transparent);font-weight:400}
+/* Semaine : une colonne ne descend jamais sous 112 px ; s'il manque de place, on fait défiler les jours (comme au téléphone) */
+@media (min-width:761px){.week{grid-template-columns:repeat(7,minmax(112px,1fr))!important;scroll-snap-type:x proximity}.wcol{scroll-snap-align:start}}
+/* tuile au téléphone (liste de moins de 520 px) : durée et ▶ empilés à droite, le titre garde la place */
+.card .ctime .play{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
+@container (max-width:520px){
+ .card .ctime{flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:4px}
+ .card .ctime .cmore{display:none}
+ .card .ctime .est{min-width:0;font-size:12.5px}
+ .card .ctime .play{width:32px;height:32px;min-height:32px}
+ .card.isnow .ctime .play{width:36px;height:36px;min-height:36px}
 }

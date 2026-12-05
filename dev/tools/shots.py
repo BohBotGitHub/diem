@@ -11,7 +11,7 @@ errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     for th in themes:
-        for w,h in ((1440,900),(1000,760),(390,844)):
+        for w,h in ((1440,900),(820,1180),(390,844)):
             pg=b.new_page(viewport={'width':w,'height':h},color_scheme=th);pg.on('pageerror',lambda e:errs.append(str(e)))
             pg.goto(f'http://127.0.0.1:{port}/');pg.wait_for_timeout(1300)
             pg.evaluate(f"()=>{{document.getElementById('demopanel')?.remove();closeModal();document.documentElement.dataset.theme='{th}';const t=document.getElementById('toast');t&&t.classList.remove('show')}}")
