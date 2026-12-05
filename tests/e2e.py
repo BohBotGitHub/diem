@@ -2904,6 +2904,20 @@ def _(c):
         pg.screenshot(path=f'/tmp/v35-{w}.png')
         assert not errs, errs; ctx.close()
 
+@test('v3.5.1 : téléphone — version, actualiser, Agenda et Génie en boutons toujours visibles')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=390, h=760)
+    assert not errs, errs
+    assert pg.locator('#phonebar .pbver').inner_text().startswith('v3')
+    assert pg.locator('#phonebar [data-act=hardrefresh] svg').count() == 1
+    pg.click('#phonebar [data-t=cal]')
+    assert 'side-open' in pg.evaluate('document.body.className')
+    pg.click('.closeside')
+    assert 'side-open' not in pg.evaluate('document.body.className')
+    pg.click('#phonebar [data-t=ai]')
+    assert pg.evaluate('sideTab') == 'ai'
+    ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

@@ -69,6 +69,7 @@ const IC={
  fold:'<path d="M7 9l5 5 5-5"/>',
  select:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M15 6h6M3 18h6"/>',
  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+ refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
  today:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 const ico=n=>IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
@@ -106,3 +107,9 @@ const genieTag=(t='Génie')=>`<b class="gtag">${LAMP_SVG}${t}</b>`;
 
 // poignée pour réordonner projets, habitudes, modèles
 const SGRIP='<span class="sgrip2" data-sgrip title="Glisse pour changer l’ordre" aria-hidden="true"><svg viewBox="0 0 12 20" width="10" height="18"><g fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></g></svg></span>';
+
+// téléphone : barre fixe en haut à droite (version, actualiser, Agenda, Génie), toujours au même endroit
+(()=>{const pb=document.getElementById('phonebar');if(!pb)return;
+ const v=document.querySelector('.navver b');if(v)pb.querySelector('.pbver').textContent=v.textContent.split(' ')[0];
+ const ic={hardrefresh:'refresh',cal:'cal',ai:'genie'};
+ pb.querySelectorAll('button').forEach(b=>b.innerHTML=ico(ic[b.dataset.t||b.dataset.act]))})();

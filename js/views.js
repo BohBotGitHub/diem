@@ -578,7 +578,7 @@ function doneSky(n,tm){const late=new Date().getHours()>=18;return `<div class="
 function moreMenu(){
  const it=(act,attr,icon,label)=>`<button class="hasic" ${act} ${attr||''}>${ico(icon)}<span>${label}</span></button>`;
  showModal(`<div class="rit"><h2>Plus</h2><div class="menu">
-  ${it('data-act="moreside"','','cal','Agenda, To Do et Génie')}
+  ${it('data-act="moreside"','','cal','To Do et Agenda')}
   ${it('data-act="morego"','data-v="rit-plan"','sunrise','Planifier ma journée')}
   ${it('data-act="morego"','data-v="rit-shutdown"','moon','Clôturer la journée')}
   ${it('data-act="morego"','data-v="rit-week"','cal','Ma semaine (planifier ou revoir)')}
