@@ -135,7 +135,7 @@ const MOIS=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','se
 function findTaskByWords(words){const W=norm(words).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>2);if(!W.length)return null;let best=null,bs=0;
  for(const t of S.tasks){if(t.done)continue;const tw=norm(t.title);let sc=0;for(const w of W)if(tw.includes(w))sc+=w.length;sc=sc/Math.max(8,tw.length)+(t.day===cur?.05:0);if(sc>bs){bs=sc;best=t}}return bs>=.15?best:null}
 function nlPre(txt){
- const x={subtasks:[],notes:'',repeat:null,dow:null,parent:null};let s=(' '+txt+' ').replace(/([,;.])(?=\s)/g,' $1');
+ const x={subtasks:[],notes:'',repeat:null,rn:0,rdom:0,dow:null,parent:null};let s=(' '+txt+' ').replace(/([,;.])(?=\s)/g,' $1');
  // sous-tâches et notes : jusqu'à la fin de la phrase (ou jusqu'au marqueur suivant)
  s=s.replace(/\s(?:notes?|nb)\s?:\s?(.+?)(?=\s(?:sous[-\s]?t[aâ]ches?|st)\s?:|$)/i,(m,n)=>{x.notes=n.trim().replace(/[,;.\s]+$/,'');return ' '});
  s=s.replace(/\s(?:sous[-\s]?t[aâ]ches?|st)\s?:\s?(.+?)(?=\s(?:notes?|nb)\s?:|$)/i,(m,l)=>{x.subtasks=l.split(/\s*(?:[,;]|\s>\s|\set\s)\s*/).map(v=>v.trim().replace(/[.\s]+$/,'')).filter(Boolean);return ' '});
@@ -149,6 +149,10 @@ function nlPre(txt){
   .replace(/\s(?:chaque|tous les)\s(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?=[\s,.])/i,(m,w)=>{x.repeat='weekly';x.dow=WD.indexOf(w.toLowerCase());return ' '+w+' '})
   .replace(/\s(?:chaque semaine|toutes les semaines|hebdo(?:madaire)?)(?=[\s,.])/i,()=>{x.repeat='weekly';return ' '})
   .replace(/\s(?:chaque mois|tous les mois|mensuel(?:le)?)(?=[\s,.])/i,()=>{x.repeat='monthly';return ' '});
+ s=s.replace(/\s(\d{1,3})\s?jours?\s(?:après|apres)\s(?:l['’]avoir\s)?coch[ée]e?(?=[\s,.])/i,(m,n)=>{x.repeat='after';x.rn=+n;return ' '})
+  .replace(/\s(?:tous les|toutes les)\s(\d{1,3})\s?jours(?=[\s,.])/i,(m,n)=>{x.repeat='everyN';x.rn=+n;return ' '})
+  .replace(/\s(\d)\s?(?:fois|x)\s(?:par|\/)\s?semaine(?=[\s,.])/i,(m,n)=>{x.repeat='nweek';x.rn=+n;return ' '})
+  .replace(/\sle\s(\d{1,2})(?:er)?\s(?:de chaque mois|du mois|chaque mois|tous les mois)(?=[\s,.])/i,(m,n)=>{if(+n>=1&&+n<=31){x.repeat='monthly';x.rdom=+n}return ' '});
  // durée, heure
  s=s.replace(/\s(?:pendant|durée|duree)\s?:?\s?(\d{1,3})\s?(?:minutes?|min|mn|m)(?=[\s,.])/i,(m,n)=>' '+n+'m ')
   .replace(/\s(?:pendant\s)?(\d{1,3})\sminutes?(?=[\s,.])/i,(m,n)=>' '+n+'m ')
@@ -193,7 +197,7 @@ function parseQuick(txt){
   .replace(/\s(\d{1,2})\/(\d{1,2})(?=\s)/,(m,dd,mm)=>{const y=new Date().getFullYear();let d=ymd(new Date(y,+mm-1,+dd));if(d<t0)d=ymd(new Date(y+1,+mm-1,+dd));day=d;return ' '});
  if(NL.x.day&&day===undefined)day=NL.x.day;
  // routine hebdo « chaque lundi » : le premier jour est ce jour-là
- return {title:txt.trim().replace(/\s+/g,' ').replace(/^[,;:\-–\s]+|[,;:\-–\s]+$/g,''),est,channel,day,due,proj:pj,prio,where,at,badCat,badProj,subtasks:NL.x.subtasks,notes:NL.x.notes,repeat:NL.x.repeat,parent:NL.x.parent};
+ return {title:txt.trim().replace(/\s+/g,' ').replace(/^[,;:\-–\s]+|[,;:\-–\s]+$/g,''),est,channel,day,due,proj:pj,prio,where,at,badCat,badProj,subtasks:NL.x.subtasks,notes:NL.x.notes,repeat:NL.x.repeat,rn:NL.x.rn,rdom:NL.x.rdom,parent:NL.x.parent};
 }
 // catégorie déjà donnée à une tâche du même nom (routines, modèles, récurrences)
 function catGuess(title){const n=(title||'').trim().toLowerCase();if(!n)return null;const x=S.tasks.find(t=>t.channel&&(t.title||'').trim().toLowerCase()===n);if(x)return x.channel;const a=(S.archive||[]).find(a=>a.c&&(a.t||'').trim().toLowerCase()===n);if(a)return a.c;return typeof hasTree==='function'&&hasTree()?ruleFor(title)||null:null}
@@ -211,7 +215,7 @@ function addTask(text,day,opt){
   (q.subtasks||[]).forEach(x=>{const r=parseQuick(x);if(r.title)S.tasks.push(autoCat(mk({title:r.title,est:r.est||0,channel:r.channel,day:r.day||null,order:nextOrder(r.day||null),proj:pj.id,prio:r.prio||''})))});
   save();render();toast('Projet « '+pj.name+' » créé'+((q.subtasks||[]).length?' avec '+q.subtasks.length+' tâche'+(q.subtasks.length>1?'s':''):''));return pj}}
  // « nouvelle habitude Lire 10 pages chaque jour » / « habitude : piano en semaine 10m »
- {const m=q.title.match(/^(?:nouvelle\s+habitude|habitude)\s*:?\s+(.+)$/i);if(m&&typeof genHabitTasks==='function'){S.habits=S.habits||[];const h={id:uid(),name:m[1].trim(),kind:/^(?:arr[eê]ter|ne plus|stop)\b/i.test(m[1])?'quit':'build',freq:q.repeat==='weekdays'?'days':'daily',days:q.repeat==='weekdays'?[1,2,3,4,5]:[1,2,3,4,5,6,0],n:3,channel:q.channel,icon:'spark',est:q.est||0,toDay:!!q.est,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1};
+ {const m=q.title.match(/^(?:nouvelle\s+habitude|habitude)\s*:?\s+(.+)$/i);if(m&&typeof genHabitTasks==='function'){S.habits=S.habits||[];const h={id:uid(),name:m[1].trim(),kind:/^(?:arr[eê]ter|ne plus|stop)\b/i.test(m[1])?'quit':'build',freq:q.repeat==='weekdays'?'days':q.repeat==='nweek'?'week':'daily',days:q.repeat==='weekdays'?[1,2,3,4,5]:[1,2,3,4,5,6,0],n:q.repeat==='nweek'?Math.min(7,q.rn||3):3,channel:q.channel,icon:'spark',est:q.est||0,toDay:!!q.est,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1};
   S.habits.push(h);genRecurring();save();render();toast('Habitude « '+h.name+' » créée');return h}}
  const le=q.est?0:learnedEst(q.title);
  const t=mk({title:q.title,est:q.est||le,channel:q.channel,day,order:nextOrder(day),due:q.due||null,proj:q.proj||(opt&&opt.proj)||null,prio:q.prio||'',where:q.where||''});if(le)t.estLearn=1;
@@ -219,7 +223,7 @@ function addTask(text,day,opt){
  autoCat(t);
  if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;S.tasks.push(t);placeNew(t);
  if(q.at!=null&&t.day&&typeof setBlock==='function'){const dt=parseYmd(t.day);dt.setMinutes(q.at);t.pinned=true;setBlock(t,dt,true);if(typeof syncOrder==='function')syncOrder(t.day)}
- if(q.repeat){if(!t.day)t.day=today();setRecur(t,q.repeat)}
+ if(q.repeat){if(!t.day)t.day=today();setRecur(t,q.repeat,{n:q.rn,dom:q.rdom})}
  save();render();aiWatch(t);emit('task:add',{task:t});return t;
 }
 async function toggleDone(id){
@@ -227,6 +231,8 @@ async function toggleDone(id){
  if(S.running&&S.running.taskId===id)stopTimer();
  t.done=!t.done;t.doneAt=t.done?Date.now():null;if(t.done&&!t.day)t.day=today();
  if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&t.day){h.log=Object.assign({},h.log||{});if(t.done)h.log[t.day]=1;else delete h.log[t.day]}}
+ {const r=recOf(t);if(r&&r.rule==='after'){if(t.done){r.lastPrev=r.last||null;r.last=today()}else{r.last=r.lastPrev||null;S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done))}}
+  if(r&&recFloat(r))setTimeout(()=>{genRecurring();render()},0)}
  // faite maintenant alors qu'elle était prévue plus tard (ou un autre jour) : on la range dans l'agenda juste avant l'heure actuelle
  if(t.done){const now=Date.now(),later=t.day!==today()||(t.block&&+new Date(t.block.start)>now);
   if(later&&typeof setRange==='function'){const mins=t.actual>=60?Math.round(t.actual/60):(t.est||15);t.pinned=true;setRange(t,new Date(now-mins*60000),new Date(now),true)}else finishBlock(t)}
@@ -255,7 +261,7 @@ function moveTask(id,to,noRender){
  // une tâche en focus qui quitte aujourd'hui : le focus s'arrête (le temps passé est gardé)
  if(day!==today()&&S.running&&S.running.taskId===id){stopTimer();if(typeof focusOn!=="undefined"&&focusOn===id){focusOn=null;focusSub=null}if(typeof focusMin!=="undefined"&&focusMin===id)focusMin=null;if(typeof renderFocus==="function")renderFocus()}
  // une tâche de routine ou d'habitude déplacée : son jour d'origine est marqué « fait ailleurs », pour qu'aucun appareil ne la recrée
- if(t.day&&day!==t.day){if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&!(r.skip||[]).includes(t.day))r.skip=(r.skip||[]).concat(t.day)}
+ if(t.day&&day!==t.day){if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&r.rule!=='after'&&!(r.skip||[]).includes(t.day))r.skip=(r.skip||[]).concat(t.day)}
   if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&!(h.skip||[]).includes(t.day))h.skip=(h.skip||[]).concat(t.day)}}
  if(t.block&&ymd(new Date(t.block.start))!==day)clearBlock(t,true);
  t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);save();if(!noRender)render();
@@ -263,13 +269,14 @@ function moveTask(id,to,noRender){
 function deleteTask(id){
  const t=T(id);if(!t)return;
  if(S.running&&S.running.taskId===id)S.running=null;
- if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&t.day){r.skip=r.skip||[];r.skip.push(t.day)}}
+ if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&r.rule==='after'&&!t.done)r.last=t.day||today(); // « pas cette fois » : le compte repart de ce jour
+  else if(r&&t.day){r.skip=r.skip||[];r.skip.push(t.day)}}
  if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&t.day){h.skip=(h.skip||[]).concat(t.day)}}
  if(t.block)clearBlock(t,true);
  S.tasks=S.tasks.filter(x=>x!==t);save();
 }
 function rolloverAll(to){
- for(const t of pastUndone()){if(t.recurId)deleteTask(t.id);else moveTask(t.id,to,true)}
+ for(const t of pastUndone()){if(t.recurId&&!recKeep(t))deleteTask(t.id);else moveTask(t.id,to,true)}
  save();render();
 }
 // une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
@@ -278,19 +285,47 @@ function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x
  S.tasks.push(t);if(!loose){if(t.day)renorm(t.day);if(t.proj&&p.po!=null){projTasks(t.proj,false).filter(x=>x!==t).forEach(x=>{if(x.po>p.po)x.po++});t.po=p.po+1}}
  else if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;
  return t}
+// une tâche « N jours après l'avoir cochée » pas faite reste due : elle est reportée comme une tâche normale
+const recKeep=t=>{const r=recOf(t);return !!(r&&r.rule==='after')};
 function renorm(day){dayTasks(day).forEach((t,i)=>t.order=i+1)}
 // une tâche reportée à un autre jour passe devant ce qui y était déjà prévu (l'ordre entre elles est gardé)
 function putFront(ids,day){if(!day||day==='backlog')return;const set=new Set(ids),mv=ids.map(T).filter(t=>t&&t.day===day&&!t.done).sort((a,b)=>(a.order||0)-(b.order||0));if(!mv.length)return;
  const rest=dayTasks(day).filter(t=>!set.has(t.id)),lo=rest.length?Math.min(...rest.map(t=>t.order||0)):1;mv.forEach((t,i)=>t.order=lo-mv.length+i);renorm(day)}
 
 /* ---------- récurrence ---------- */
-const RULES={daily:'Tous les jours',weekdays:'Jours ouvrés (lun–ven)',weekly:'Chaque semaine',monthly:'Chaque mois',manual:'À la demande'};
+const RULES={daily:'Tous les jours',weekdays:'Jours ouvrés (lun–ven)',weekly:'Chaque semaine',everyN:'Tous les N jours',monthly:'Tel jour du mois',nweek:'N fois par semaine',after:'N jours après l’avoir cochée',manual:'À la demande'};
+// v3.5 : 4 rythmes de plus (Jonathan, 5/12) ; r.n = le nombre de jours ou de fois, r.dom = le jour du mois
+const RECN={everyN:[2,1,365],nweek:[3,1,7],after:[7,1,365]}; // valeur par défaut, minimum, maximum
+const recN=r=>{const d=RECN[r.rule];if(!d)return 0;const n=Math.round(+r.n||d[0]);return Math.max(d[1],Math.min(d[2],n))};
+function recLabel(r){if(!r)return '';const n=recN(r);switch(r.rule){
+ case'weekly':return 'chaque '+['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][r.dow||0];
+ case'everyN':return n===1?'tous les jours':'tous les '+n+' jours';
+ case'monthly':return 'le '+(r.dom===1?'1er':(r.dom||1))+' du mois';
+ case'nweek':return n+' fois par semaine';
+ case'after':return n===1?'le lendemain du jour où je la coche':n+' jours après l’avoir cochée'}
+ return (RULES[r.rule]||'').toLowerCase()}
+// routine = un paquet de tâches (liste) ; sinon c'est une tâche récurrente isolée
+const recIsPack=r=>r.kind?r.kind==='pack':!!((r.subs||[]).length||r.pos||r.rule==='manual');
 // une routine peut aussi être une simple liste, ajoutée quand on veut (« à la demande ») : elle remplace les anciens modèles
 function tplToRoutines(){const tps=S.templates||[];if(!tps.length)return 0;S.recurring=S.recurring||[];
  tps.forEach(tp=>{const its=tp.items||[];S.recurring.push({id:uid(),title:tp.name||'Liste',rule:'manual',from:today(),skip:[],est:its.reduce((a,i)=>a+(i.est||0),0),channel:(its.find(i=>i.channel)||{}).channel||null,subs:its.map(i=>i.title),pos:'bottom',notes:''})});
  const n=tps.length;S.templates=[];return n}
 function routineToday(r,day){const d=day||today(),t=mk({title:r.title,est:r.est||0,channel:r.channel||null,day:d,order:nextOrder(d),subtasks:(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);placeNew(t);return t}
-function matches(r,day){const d=parseYmd(day),w=d.getDay();switch(r.rule){case'daily':return true;case'weekdays':return w>0&&w<6;case'weekly':return w===r.dow;case'monthly':return d.getDate()===r.dom}return false}
+function matches(r,day){const d=parseYmd(day),w=d.getDay();switch(r.rule){case'daily':return true;case'weekdays':return w>0&&w<6;case'weekly':return w===r.dow;
+ case'monthly':{const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()===Math.min(r.dom||1,last)} // le 31 tombe le dernier jour des mois courts
+ case'everyN':return day>=r.from&&Math.round((parseYmd(day)-parseYmd(r.from))/864e5)%recN(r)===0}
+ return false} // nweek et after : pas de jour fixe, voir recDue
+// « N fois par semaine » : proposée aujourd'hui tant que l'objectif de la semaine n'est pas atteint
+// « N jours après l'avoir cochée » : une seule à la fois ; la suivante arrive N jours après le jour où tu as coché la précédente
+function recDue(r,t0){
+ if(r.rule==='nweek'){if(t0<(r.from||t0))return null;const w=monday(t0),we=addDays(w,6);
+  const n=S.tasks.filter(t=>t.recurId===r.id&&t.done&&t.day>=w&&t.day<=we).length;
+  return n<recN(r)?t0:null}
+ if(r.rule==='after'){if(S.tasks.some(t=>t.recurId===r.id&&!t.done))return null;
+  let d=r.last?addDays(r.last,recN(r)):(r.from||t0);if(d<t0)d=t0;return d<=addDays(t0,6)?d:null}
+ return null}
+const recFloat=r=>r&&(r.rule==='nweek'||r.rule==='after');
+const recOf=t=>t&&t.recurId&&(S.recurring||[]).find(x=>x.id===t.recurId);
 // place d'une routine dans la journée : en haut, en bas, ou « Génie » (là où tu as l'habitude de la mettre)
 const RECPOS={bottom:'En bas de la journée',top:'En haut de la journée',genie:'Génie : là où je la mets d’habitude'};
 function recOrder(r,day){
@@ -307,7 +342,8 @@ function genRecurring(){
  const t0=today();let changed=false;
  for(let i=0;i<7;i++){const day=addDays(t0,i);
   for(const r of S.recurring){
-   if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
+   if(recFloat(r)){if(recDue(r,t0)!==day||(r.skip||[]).includes(day))continue}
+   else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;
    if(!r.channel)r.channel=catGuess(r.title);
    S.tasks.push(mk({title:r.title,channel:r.channel,est:r.est,notes:r.notes||'',day,recurId:r.id,order:recOrder(r,day),subtasks:(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))}));changed=true;
@@ -315,15 +351,16 @@ function genRecurring(){
  if(typeof genHabitTasks==='function'&&genHabitTasks())changed=true;
  if(changed)save();
 }
-function setRecur(t,rule){
+function setRecur(t,rule,o){
  let r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
  if(!rule){
   if(r){S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day&&x.day>(t.day||today())))}
   t.recurId=null;return;
  }
  if(!t.day)t.day=today();
- if(!r){r={id:uid(),title:t.title,channel:t.channel,est:t.est,notes:t.notes,subs:t.subtasks.map(s=>s.t),from:t.day,skip:[]};S.recurring.push(r);t.recurId=r.id}
- const b=parseYmd(t.day);r.rule=rule;r.dow=b.getDay();r.dom=b.getDate();
+ if(!r){r={id:uid(),title:t.title,channel:t.channel,est:t.est,notes:t.notes,subs:t.subtasks.map(s=>s.t),from:t.day,skip:[],kind:'task'};S.recurring.push(r);t.recurId=r.id}
+ const b=parseYmd(t.day);if(r.rule!==rule&&(rule==='everyN'||rule==='nweek'))r.from=t.day;r.rule=rule;r.dow=b.getDay();r.dom=b.getDate();
+ if(RECN[rule])r.n=recN({rule,n:(o&&o.n)||r.n});if(o&&o.dom)r.dom=o.dom;
  S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day>t.day&&!matches(r,x.day)));
  genRecurring();
 }
@@ -379,7 +416,7 @@ function quickPreview(txt){const q=parseQuick(txt||'');if(!q.title)return '';con
  if(q.day)out.push(q.day===today()?'aujourd’hui':fmtDay(q.day,{weekday:'long',day:'numeric'}));if(q.at!=null)out.push('à '+hhmm(q.at/60));if(q.badCat)out.push('⚠ catégorie « '+q.badCat+' » inconnue (Arbre pour la créer)');if(q.due)out.push('échéance '+fmtDay(q.due,{day:'numeric',month:'short'}));
  const le=q.est?0:learnedEst(q.title);if(q.est)out.push(fmtMin(q.est));else if(le)out.push('≈ '+fmtMin(le)+' (d’habitude)');
  if(q.prio)out.push(q.prio==='high'?'priorité haute':'priorité basse');if(q.where)out.push({home:'chez moi',out:'dehors',any:'n’importe où'}[q.where]);
- if(q.channel)out.push(nodeLabel(q.channel));if(q.proj){const p=proj(q.proj);if(p)out.push('+'+p.name)}if(q.parent){const p=findTaskByWords(q.parent);out.push(p?'sous-tâche de « '+p.title+' »':'⚠ tâche « '+q.parent+' » introuvable')}if(q.badProj)out.push('⚠ projet « '+q.badProj+' » inconnu');if(q.repeat)out.push('↻ '+(RULES[q.repeat]||q.repeat).toLowerCase());if(q.subtasks&&q.subtasks.length)out.push(q.subtasks.length+' sous-tâche'+(q.subtasks.length>1?'s':''));if(q.notes)out.push('note');
+ if(q.channel)out.push(nodeLabel(q.channel));if(q.proj){const p=proj(q.proj);if(p)out.push('+'+p.name)}if(q.parent){const p=findTaskByWords(q.parent);out.push(p?'sous-tâche de « '+p.title+' »':'⚠ tâche « '+q.parent+' » introuvable')}if(q.badProj)out.push('⚠ projet « '+q.badProj+' » inconnu');if(q.repeat)out.push('↻ '+recLabel({rule:q.repeat,n:q.rn,dom:q.rdom||parseYmd(q.day&&q.day!=='backlog'?q.day:today()).getDate(),dow:parseYmd(q.day&&q.day!=='backlog'?q.day:today()).getDay()}));if(q.subtasks&&q.subtasks.length)out.push(q.subtasks.length+' sous-tâche'+(q.subtasks.length>1?'s':''));if(q.notes)out.push('note');
  return out.length?out.map(x=>`<span>${esc(x)}</span>`).join(''):''}
 
 // durées proposées : de 5 en 5 min jusqu'à 1 h, de 15 en 15 min jusqu'à 2 h 30, puis de 30 en 30 min jusqu'à 8 h

@@ -1749,7 +1749,8 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .pchip{cursor:pointer;border-radius:6px;padding:0 2px}
 .pchip:hover{color:var(--ink)}
 .proj{border-left:4px solid var(--pc,var(--acc))}
-.proj.flash{animation:projflash 1.2s ease}
+.proj.flash,.card.flash{animation:projflash 1.2s ease}
+.card.flash{--pc:var(--cc,var(--acc))}
 @keyframes projflash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--pc,var(--acc)) 45%,transparent)}100%{box-shadow:none}}
 .projdel{margin-left:2px;color:var(--mute)}
 .projdel:hover{color:var(--danger,#c0392b)}

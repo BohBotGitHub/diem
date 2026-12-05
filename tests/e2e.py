@@ -2784,6 +2784,111 @@ def _(c):
     assert any(t.get('title') == 'Écrit sans réseau' for t in (g.drive or {}).get('tasks', [])), 'modification non envoyée'
     assert not errs, errs; ctx.close()
 
+
+
+@test('v3.5 : tâches récurrentes isolées — tous les N jours, tel jour du mois, N fois par semaine, N jours après l’avoir cochée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    # saisie en langage naturel
+    r = pg.evaluate("""()=>{addTask('Actualiser France Travail le 28 du mois',today());addTask('Arroser les plantes tous les 3 jours',today());
+      addTask('Piscine 2 fois par semaine',today());addTask('Changer les draps 10 jours après l’avoir cochée',today());
+      const f=t=>S.recurring.find(r=>r.title===t);return [f('Actualiser France Travail'),f('Arroser les plantes'),f('Piscine'),f('Changer les draps')]}""")
+    assert r[0] and r[0]['rule'] == 'monthly' and r[0]['dom'] == 28 and r[0]['kind'] == 'task', r[0]
+    assert r[1] and r[1]['rule'] == 'everyN' and r[1]['n'] == 3, r[1]
+    assert r[2] and r[2]['rule'] == 'nweek' and r[2]['n'] == 2, r[2]
+    assert r[3] and r[3]['rule'] == 'after' and r[3]['n'] == 10, r[3]
+    # règles : le 31 tombe le dernier jour des mois courts ; tous les 3 jours depuis le départ
+    m = pg.evaluate("""()=>[matches({rule:'monthly',dom:31},'2027-02-28'),matches({rule:'monthly',dom:31},'2027-02-27'),matches({rule:'monthly',dom:15},'2027-03-15'),
+      matches({rule:'everyN',n:3,from:'2027-01-01'},'2027-01-04'),matches({rule:'everyN',n:3,from:'2027-01-01'},'2027-01-05'),matches({rule:'everyN',n:3,from:'2027-01-01'},'2026-12-29')]""")
+    assert m == [True, False, True, True, False, False], m
+    # tous les 3 jours : aujourd’hui puis dans 3 et 6 jours
+    days = st(pg, "S.tasks.filter(t=>t.title==='Arroser les plantes').map(t=>t.day).sort()")
+    assert days == [d(0), d(3), d(6)], days
+    # N fois par semaine : seulement aujourd’hui, plus rien une fois l’objectif de la semaine atteint
+    n = pg.evaluate("""()=>{const r=S.recurring.find(r=>r.title==='Piscine'),a=S.tasks.filter(t=>t.recurId===r.id).map(t=>t.day);
+      const mon=monday(today());S.tasks.push(mk({title:'Piscine',recurId:r.id,day:mon,done:true}),mk({title:'Piscine',recurId:r.id,day:addDays(mon,1),done:true}));
+      S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done));genRecurring();return [a,S.tasks.filter(t=>t.recurId===r.id&&!t.done).length]}""")
+    assert n[0] == [d(0)] and n[1] == 0, n
+    # N jours après l’avoir cochée : une seule à la fois ; cochée aujourd’hui → la suivante dans N jours ; décochée → retirée
+    a = pg.evaluate("""async()=>{const r=S.recurring.find(r=>r.title==='Changer les draps');r.n=4;const t=S.tasks.find(t=>t.recurId===r.id);
+      const one=S.tasks.filter(t=>t.recurId===r.id).length;await toggleDone(t.id);await new Promise(z=>setTimeout(z,10));
+      const nx=S.tasks.filter(t=>t.recurId===r.id&&!t.done).map(t=>t.day);await toggleDone(t.id);await new Promise(z=>setTimeout(z,10));
+      return [one,r.last,nx,S.tasks.filter(t=>t.recurId===r.id&&!t.done).length]}""")
+    assert a[0] == 1 and a[2] == [d(4)] and a[3] == 1, a
+    tick(pg, 50)
+    # pas faite : elle reste due (reportée), elle n’est pas supprimée comme une routine
+    k = pg.evaluate("""()=>{const r=S.recurring.find(r=>r.title==='Changer les draps');const t=S.tasks.find(t=>t.recurId===r.id&&!t.done);t.day=addDays(today(),-2);rolloverAll(today());return S.tasks.filter(x=>x.recurId===r.id&&!x.done).map(x=>x.day)}""")
+    assert k == [d(0)], k
+    # page Habitudes : routines (paquets) puis tâches récurrentes isolées
+    pg.evaluate("()=>{S.recurring.push({id:'PK',title:'Routine du soir',rule:'daily',from:today(),skip:[],subs:['Dents','Lecture'],kind:'pack'});genRecurring();save();go('habits')}"); tick(pg, 200)
+    assert pg.locator('#main .reclist:not([data-reckind]) .recrow[data-sid="PK"]').count() == 1
+    fid = st(pg, "S.recurring.find(r=>r.title==='Actualiser France Travail').id")
+    row = pg.locator(f'#main .reclist[data-reckind="task"] .recrow[data-sid="{fid}"]')
+    assert row.count() == 1 and 'le 28 du mois' in row.inner_text(), row.inner_text()
+    # sa fiche : Répéter avec le jour du mois ; passer à « tous les N jours » montre le nombre
+    pg.click(f'#main .recrow[data-sid="{fid}"] b'); tick(pg, 150)
+    assert 'Tâche récurrente' in pg.inner_text('#modal') and pg.locator('#modal [data-rf="dom"]').input_value() == '28'
+    pg.select_option('#modal [data-rf="rule"]', 'everyN'); tick(pg, 150)
+    pg.fill('#modal [data-rf="n"]', '5'); pg.locator('#modal [data-rf="n"]').blur(); tick(pg, 150)
+    assert st(pg, f"S.recurring.find(r=>r.id==='{fid}').n") == 5
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    # la fiche d’une tâche montre les mêmes champs
+    tid = st(pg, f"S.tasks.find(t=>t.recurId==='{fid}'&&!t.done).id")
+    pg.evaluate(f"()=>openTask('{tid}')"); tick(pg, 150)
+    assert pg.locator('#modal [data-f="recn"]').input_value() == '5'
+    pg.select_option('#modal [data-f="recur"]', 'after'); tick(pg, 150)
+    assert pg.locator('#modal [data-f="recn"]').count() == 1 and st(pg, f"S.recurring.find(r=>r.id==='{fid}').rule") == 'after'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    # nouvelle tâche récurrente depuis la page
+    pg.evaluate("()=>go('habits')"); tick(pg, 150)
+    pg.click('#main [data-act="recnew"][data-kind="task"]'); tick(pg, 150)
+    assert st(pg, "S.recurring.some(r=>r.title==='Nouvelle tâche récurrente'&&r.kind==='task')")
+    assert not errs, errs; ctx.close()
+
+@test('v3.5 : clic sur une habitude sous « Ajouter » = l’ajouter en tâche ; réagencer les habitudes par la ligne entière')
+def _(c):
+    for w in (1440, 820, 390):
+        ctx, pg, errs = new_page(c['b'], w=w, h=900 if w > 400 else 844, clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        pg.evaluate("""()=>{S.habits=[{id:'ha',name:'Piano',kind:'build',freq:'daily',icon:'piano',est:20,log:{},skip:[],created:Date.now(),order:1},
+          {id:'hb',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:2},
+          {id:'hq',name:'Sans écran',kind:'quit',freq:'daily',icon:'nophone',log:{},skip:[],created:Date.now(),order:3}];save();view='today';render()}""")
+        tick(pg, 200)
+        pill = pg.locator('#main .hbpill[data-h="ha"]'); pill.scroll_into_view_if_needed(); pill.click(); tick(pg, 200)
+        t = st(pg, "S.tasks.find(t=>t.habitId==='ha'&&t.day===today())")
+        assert t and t['title'] == 'Piano' and t['est'] == 20 and not t['done'], t
+        assert st(pg, "!S.habits.find(h=>h.id==='ha').log[today()]"), 'le clic ne coche plus'
+        assert pg.locator(f'#main .card[data-id="{t["id"]}"]').count() == 1
+        # elle reste, même si l’habitude n’est pas « placée dans ma journée »
+        pg.evaluate("()=>{genRecurring();render()}"); tick(pg, 100)
+        assert st(pg, "S.tasks.filter(t=>t.habitId==='ha'&&t.day===today()).length") == 1
+        # deuxième clic : pas de doublon
+        pill.click(); tick(pg, 200)
+        assert st(pg, "S.tasks.filter(t=>t.habitId==='ha'&&t.day===today()).length") == 1
+        # cocher la tâche coche l’habitude ; un clic sur la pastille faite la décoche
+        pg.evaluate("async()=>{await toggleDone(S.tasks.find(t=>t.habitId==='ha').id)}"); tick(pg, 150)
+        assert st(pg, "!!S.habits.find(h=>h.id==='ha').log[today()]")
+        pill.click(); tick(pg, 150)
+        assert st(pg, "!S.habits.find(h=>h.id==='ha').log[today()]")
+        # annuler l’ajout
+        pg.locator('#main .hbpill[data-h="hb"]').click(); tick(pg, 150)
+        assert st(pg, "S.tasks.some(t=>t.habitId==='hb')")
+        pg.keyboard.press('Control+z'); tick(pg, 150)
+        assert st(pg, "!S.tasks.some(t=>t.habitId==='hb')")
+        # une habitude à arrêter se coche toujours (« tenu »)
+        pg.locator('#main .hbpill[data-h="hq"]').click(); tick(pg, 150)
+        assert st(pg, "!!S.habits.find(h=>h.id==='hq').log[today()]") and not st(pg, "S.tasks.some(t=>t.habitId==='hq')")
+        if w > 400:
+            # réagencer : on attrape la carte par son nom (pas besoin de la poignée)
+            pg.evaluate("()=>go('habits')"); tick(pg, 200)
+            a = pg.locator('#main .hbcard[data-hb="hb"] .hbname b').bounding_box(); b = pg.locator('#main .hbcard[data-hb="ha"]').bounding_box()
+            pg.mouse.move(a['x'] + 5, a['y'] + 5); pg.mouse.down(); pg.mouse.move(a['x'] + 5, b['y'] + 4, steps=10); pg.mouse.up(); tick(pg, 300)
+            assert st(pg, "S.habits.slice().sort((a,b)=>a.order-b.order).map(h=>h.id)")[:2] == ['hb', 'ha']
+            assert pg.locator('#modal:not(.hidden)').count() == 0
+        pg.screenshot(path=f'/tmp/v35-{w}.png')
+        assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
