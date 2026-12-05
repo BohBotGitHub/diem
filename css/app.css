@@ -1909,3 +1909,13 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .daysugs .dslbl{position:absolute;left:0;top:9px;width:86px}
 }
 .calday .calhead small{font-weight:500;white-space:nowrap}
+/* v3.4 — projets repliables : le chevron des sous-tâches, en plus grand ; replié, il reste l'en-tête, la barre et les chiffres */
+.projfold{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--mute);flex:none}
+.projfold i{font-style:normal;display:inline-block;transition:transform .15s;font-size:13px}
+.projfold.on i{transform:rotate(90deg)}
+.projfold:hover{color:var(--ink);border-color:var(--line)}
+.proj.folded{padding-top:10px;padding-bottom:8px}
+.proj.folded .projbar{margin:8px 0 6px}
+.proj.folded .projmeta{margin-bottom:0}
+.proj.folded.over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
+.proj.folded .projhead>.projend,.proj.folded .projhead>.projdone,.proj.folded .projhead>.genie,.proj.folded .projhead>.projdel{display:none}

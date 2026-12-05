@@ -55,6 +55,7 @@ function sortRow(k,id){const ids=sortIds(k,id);return mvRowHtml(ids.indexOf(id),
 function projSheet(id){const p=proj(id);if(!p)return;
  showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(p.name)}</h2><div class="menu">
   ${p.done?'':sortRow('proj',p.id)}
+  <button data-act="projfold" data-id="${esc(p.id)}">${p.fold?'Déplier le projet':'Replier le projet'}</button>
   <button data-act="projcat" data-id="${esc(p.id)}">Catégorie…</button>
   <button data-act="projdone" data-id="${esc(p.id)}">${p.done?'Reprendre le projet':'Marquer terminé'}</button>
   <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button></div></div>`)}

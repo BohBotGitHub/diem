@@ -193,7 +193,7 @@ document.addEventListener('click',async e=>{
   case'phare':{const dd=ritual?ritual.day:cur,info=S.days[dd]=S.days[dd]||{},t=T(id);if(!t)break;if(info.phare===id){info.phare=null}else{info.phare=id;t.prio='high';t.order=0;renorm(dd)}save();render();if(ritual)renderRitual();break}
   case'home':document.body.classList.remove('side-open');closeModal();cur=today();go('today');break;
   case'go':document.body.classList.remove('side-open');go(b.dataset.v);break;
-  case'goproj':{closeModal();go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
+  case'goproj':{closeModal();{const p=proj(b.dataset.id);if(p&&p.fold){delete p.fold;save()}}go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}
   case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel)t.channel=to});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
@@ -208,6 +208,8 @@ document.addEventListener('click',async e=>{
   case'mvtop':case'mvbottom':{closeModal();const t=T(id);if(t&&view==='projects'&&t.proj){projMove(t,a==='mvtop'?'top':'bottom');save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}if(!t||!t.day)break;const ts=dayTasks(t.day).filter(x=>!x.done&&x!==t);if(!ts.length)break;t.order=a==='mvtop'?ts[0].order-1:ts[ts.length-1].order+1;renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day);save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}
   case'tsheet':taskSheet(id);break;
   case'srtmv':closeModal();if(sortMove(b.dataset.k,id,b.dataset.d))toast(MVLAB[b.dataset.d]);break;
+  case'projfold':{closeModal();const p=proj(id);if(p){if(p.fold)delete p.fold;else p.fold=true;save();render()}break}
+  case'projfoldall':{const on=!!b.dataset.v;(S.projects||[]).filter(p=>!p.done).forEach(p=>{if(on)p.fold=true;else delete p.fold});save();render();break}
   case'projdone':{closeModal();const p=proj(id);if(p){p.done=!p.done;save();render();toast(p.done?'Projet terminé':'Projet repris')}break}
   case'sheetsel':closeModal();lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres tâches pour les ajouter à la sélection');break;
   case'mvdown':closeModal();if(view==='projects'&&T(id)&&T(id).proj){projMove(T(id),'down');save();render();break}swapTask(id,1);break;

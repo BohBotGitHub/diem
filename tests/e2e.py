@@ -2397,6 +2397,114 @@ def _(c):
     assert sorted(a['id'] for a in g.arch) == ['a1', 'a2', 'a3'], g.arch
     assert not errs and not errs2, (errs, errs2); ctx2.close()
 
+@test('v3.4 : projets repliables — chevron, Tout replier, menu, dépôt sur un projet replié, Ouvrir le projet le déplie')
+def _(c):
+    for w, h in ((1440, 900), (820, 1180), (390, 844)):
+        ctx, pg, errs = new_page(c['b'], w, h, clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        pg.evaluate("""()=>{S.projects=[{id:'PA',name:'Atelier',end:null,done:false,order:0},{id:'PB',name:'Voyage',end:null,done:false,order:1}];
+          S.tasks.push(mk({id:'a1',title:'Peindre',proj:'PA',day:null}),mk({id:'a2',title:'Vernir',proj:'PA',day:null}),mk({id:'b1',title:'Billets',proj:'PB',day:null}));save();go('projects')}""")
+        tick(pg, 200)
+        assert pg.locator('#proj-PA .plist .card').count() == 2
+        pg.click('#proj-PA [data-act="projfold"]'); tick(pg, 150)
+        assert st(pg, "S.projects.find(p=>p.id==='PA').fold") is True
+        assert pg.locator('#proj-PA.folded').count() == 1 and pg.locator('#proj-PA .plist').count() == 0 and pg.locator('#proj-PA form.add').count() == 0
+        assert pg.locator('#proj-PA .projmeta').is_visible(), 'replié : les chiffres restent'
+        # glisser une tâche de Voyage sur l’en-tête d’Atelier replié : elle rejoint Atelier, en dernier
+        a = pg.locator('#main .card[data-id="b1"] .ctitle, #main .card[data-id="b1"] .tt').first.bounding_box() or pg.locator('#main .card[data-id="b1"]').bounding_box()
+        b = pg.locator('#proj-PA .projmeta').bounding_box()
+        pg.mouse.move(a['x'] + 10, a['y'] + 5); pg.mouse.down(); pg.mouse.move(b['x'] + 40, b['y'] + 3, steps=10); pg.mouse.move(b['x'] + 42, b['y'] + 3); pg.mouse.up(); tick(pg, 200)
+        assert st(pg, "T('b1').proj") == 'PA', (w, st(pg, "T('b1').proj"))
+        assert st(pg, "window.diem.fn.projTasks?window.diem.fn.projTasks('PA').map(t=>t.id):null") in (None, ['a1', 'a2', 'b1'])
+        # Tout replier / Tout déplier
+        pg.click('#main [data-act="projfoldall"]'); tick(pg, 150)
+        assert st(pg, "S.projects.every(p=>p.fold)")
+        assert pg.locator('#main [data-act="projfoldall"]').inner_text().strip() == 'Tout déplier'
+        pg.click('#main [data-act="projfoldall"]'); tick(pg, 150)
+        assert st(pg, "S.projects.every(p=>!p.fold)")
+        # menu du projet (clic droit) : Replier
+        pg.click('#proj-PB .projmeta', button='right'); tick(pg, 150)
+        pg.click('#modal:not(.hidden) [data-act="projfold"]'); tick(pg, 150)
+        assert st(pg, "S.projects.find(p=>p.id==='PB').fold") is True and pg.locator('#modal.hidden').count() == 1
+        # Ouvrir le projet depuis une tâche ailleurs : il se déplie
+        pg.evaluate("()=>{T('a1').day=today();save();go('today')}"); tick(pg, 150)
+        pg.evaluate("()=>{S.projects.find(p=>p.id==='PA').fold=true;save();render()}"); tick(pg, 100)
+        pg.click('#main .card[data-id="a1"] [data-act="goproj"]'); tick(pg, 300)
+        assert st(pg, "view") == 'projects' and not st(pg, "S.projects.find(p=>p.id==='PA').fold")
+        assert not errs, errs; ctx.close()
+
+@test('v3.4 : même glisser-déposer dans Aujourd’hui et dans un projet (réordonner, première place, sous-tâche, annuler)')
+def _(c):
+    for where in ('today', 'proj'):
+        ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        if where == 'proj':
+            pg.evaluate("""()=>{S.projects=[{id:'PP',name:'Atelier',end:null,done:false,order:0}];
+              ['Un','Deux','Trois','Quatre'].forEach((x,i)=>S.tasks.push(mk({id:'q'+i,title:x,proj:'PP',day:null,po:i})));save();go('projects')}""")
+            sel = '#main .plist .card[data-id]'
+        else: sel = '#main .list .card[data-id]'
+        tick(pg, 200)
+        ids = lambda: (pg.wait_for_timeout(300), st(pg, f"[...document.querySelectorAll('{sel}')].map(c=>c.dataset.id)"))[1]  # la tuile finit de glisser (FLIP)
+        cards = pg.locator(sel)
+        # 1. la troisième tout en haut (sur la moitié haute de la première)
+        o = ids(); mv = o[2]; w0 = cards.nth(0).bounding_box()['width']
+        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w0 * .3, 'y': 6}); tick(pg)
+        assert ids()[0] == mv, (where, 'haut', o, ids())
+        # 2. au-dessus de la première, dans l’espace libre
+        o = ids(); mv = o[1]; b0 = cards.nth(0).bounding_box()
+        cards.nth(1).hover(); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); pg.mouse.up(); tick(pg)
+        assert ids()[0] == mv, (where, 'au-dessus', o, ids())
+        # 3. tout en bas (moitié basse de la dernière)
+        o = ids(); mv = o[0]; bl = cards.nth(len(o) - 1).bounding_box()
+        cards.nth(0).hover(); pg.mouse.down(); pg.mouse.move(bl['x'] + 40, bl['y'] + bl['height'] * .85, steps=8); pg.mouse.move(bl['x'] + 41, bl['y'] + bl['height'] * .9); pg.mouse.up(); tick(pg)
+        assert ids()[-1] == mv, (where, 'bas', o, ids())
+        # 4. moitié droite d’une tuile : sous-tâche, puis ⌘Z
+        o = ids(); pid, cid = o[0], o[2]
+        st(pg, f"(T('{cid}').subtasks=[],0)")
+        bp = pg.locator(f'#main .card[data-id="{pid}"]').bounding_box(); bc = pg.locator(f'#main .card[data-id="{cid}"]').bounding_box()
+        pg.mouse.move(bc['x'] + 30, bc['y'] + bc['height'] / 2); pg.mouse.down()
+        pg.mouse.move(bp['x'] + bp['width'] * .8, bp['y'] + bp['height'] * .5, steps=8); pg.mouse.up(); tick(pg, 200)
+        assert st(pg, f"!T('{cid}')") and st(pg, f"T('{pid}').subtasks.length") > 0, (where, 'sous-tâche')
+        pg.keyboard.press('Control+z'); tick(pg, 200)
+        assert st(pg, f"!!T('{cid}')"), (where, 'annuler')
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (where, 'le relâcher ne doit rien ouvrir')
+        assert not errs, errs; ctx.close()
+
+@test('v3.4 : au doigt, la poignée glisse pareil dans Aujourd’hui et dans un projet (réordonner, sur un projet replié)')
+def _(c):
+    for where in ('today', 'proj'):
+        ctx = c['b'].new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
+        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
+        pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        if where == 'today':
+            pg.evaluate("()=>{S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=4;i++)S.tasks.push(mk({id:'h'+i,title:'H'+i,day:today(),est:10,order:i}));save();go('today');render()}")
+        else:
+            pg.evaluate("()=>{S.projects=[{id:'PP',name:'Atelier',end:null,done:false,order:0},{id:'PQ',name:'Voyage',end:null,done:false,order:1,fold:true}];for(let i=1;i<=4;i++)S.tasks.push(mk({id:'h'+i,title:'H'+i,proj:'PP',day:null,po:i}));save();go('projects');render()}")
+        tick(pg, 200)
+        cdp = ctx.new_cdp_session(pg)
+        def touch(pts):
+            for i, (x, y) in enumerate(pts):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(30)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
+        order = lambda: (pg.wait_for_timeout(300), pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)"))[1]
+        pg.evaluate("()=>document.querySelector('#main .card[data-id=\"h1\"]').scrollIntoView({block:'start'})"); pg.wait_for_timeout(100)  # au téléphone les tuiles sont hautes : H3 doit rester à l’écran
+        g = pg.locator('#main .card[data-id="h1"] .tgrip').bounding_box(); assert g and g['width'] > 10, (where, 'poignée invisible')
+        t3 = pg.locator('#main .card[data-id="h3"]').bounding_box()
+        sx, sy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2; ty = t3['y'] + t3['height'] * 0.8
+        touch([(sx, sy)] + [(sx + 2, sy + (ty - sy) * k / 8) for k in range(1, 9)])
+        o = order(); assert o.index('h1') == o.index('h3') + 1, (where, o)
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (where, 'la tâche s’est ouverte après le glisser')
+        assert pg.locator('.touchghost').count() == 0 and pg.locator('.dragging').count() == 0
+        if where == 'proj':
+            pg.evaluate("()=>document.querySelector('#main .card[data-id=\"h4\"]').scrollIntoView({block:'start'})"); pg.wait_for_timeout(100)
+            g = pg.locator('#main .card[data-id="h4"] .tgrip').bounding_box(); b = pg.locator('#proj-PQ .projmeta').bounding_box()
+            sx, sy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2; bx, by = b['x'] + 30, b['y'] + b['height'] / 2
+            touch([(sx, sy)] + [(sx + (bx - sx) * k / 8, sy + (by - sy) * k / 8) for k in range(1, 9)])
+            tick(pg, 200); assert st(pg, "T('h4').proj") == 'PQ', st(pg, "T('h4').proj")
+        assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
