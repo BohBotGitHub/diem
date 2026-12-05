@@ -2027,3 +2027,28 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .tlin .blk{overflow:visible}
 .tlin .blk>b,.tlin .blk>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlin .blk .bchk{z-index:4}
+/* ===== Design · charte d'icônes : lecture / pause du focus, une icône qui bascule (même icône que la fenêtre flottante) ===== */
+.focus .fctl .ftog{width:56px;min-width:56px;height:56px;min-height:56px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.focus .fctl .ftog .ic{width:24px;height:24px}
+/* focus : Réduire et Quitter en icônes seules partout (le texte reste en info-bulle) */
+.focus .ftopacts .fl{display:none}
+.focus .ftopacts button{min-width:36px;min-height:36px;justify-content:center;padding:0}
+@media (pointer:coarse){.focus .ftopacts button{min-width:44px;min-height:44px}}
+/* bouton en icône seule (charte) : carré, même taille partout */
+button.ionly{display:inline-flex;align-items:center;justify-content:center;padding:0;width:30px;min-width:30px;height:30px;min-height:30px}
+button.ionly .ic{width:16px;height:16px}
+@media (pointer:coarse){button.ionly{width:40px;min-width:40px;height:40px;min-height:40px}}
+.mfoot .pri{margin-left:auto}
+.mfoot button.ionly{width:36px;min-width:36px;height:36px;min-height:36px}
+.mfoot button.ionly.danger{color:var(--warn);border:1px solid var(--line);background:var(--panel)}
+
+/* téléphone : barre fixe version · actualiser · Agenda · Génie */
+#phonebar{display:none}
+@media (max-width:720px){
+#phonebar{display:flex;position:fixed;top:6px;right:8px;z-index:30;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px}
+#phonebar button{width:40px;height:40px;min-height:40px;padding:0;border:0;background:transparent;color:var(--mute);display:flex;align-items:center;justify-content:center}
+#phonebar button svg{width:20px;height:20px}
+#phonebar .pbver{font-size:11px;color:var(--mute);padding:0 6px}
+#main{padding-top:56px}
+}
+@media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}

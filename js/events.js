@@ -58,6 +58,7 @@ document.addEventListener('click',async e=>{
   case'hbkeep':toast('On garde « '+((H(b.dataset.h)||{}).name||'')+' » telle quelle');b.closest('.hbrrow')&&b.closest('.hbrrow').classList.add('kept');break;
   case'hblight':hbLighten(b.dataset.h);break;
   case'hbpz':{const h=H(b.dataset.h);if(h){h.paused=!h.paused;genHabitTasks();save();if(ritual)renderRitual();else render();toast(h.paused?'« '+h.name+' » en pause (son historique est gardé)':'« '+h.name+' » reprend')}break}
+  case'sideopen':sideTab=b.dataset.t;document.body.classList.add('side-open');renderSide();break;
   case'moreside':closeModal();document.body.classList.add('side-open');break;
   case'morego':closeModal();go(b.dataset.v);break;
   case'closeside':document.body.classList.remove('side-open');break;
