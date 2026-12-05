@@ -84,7 +84,7 @@ function icoFor(b){
   projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',tpledit:'edit',recsheet:'edit'})[a]||'';
 }
 // charte : actions dont l'icône suffit ; le libellé passe en info-bulle (et reste lu par les lecteurs d'écran)
-const ICON_ONLY={hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
+const ICON_ONLY={recnew:'plus',hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
 function iconOnly(root){
  (root||document).querySelectorAll('button[data-act]:not(.ionly)').forEach(b=>{const n=ICON_ONLY[b.dataset.act];if(!n||b.querySelector('svg'))return;if(b.dataset.act==='inbox'&&b.dataset.to!==today())return;
   const t=b.textContent.trim();b.title=b.title||t;b.setAttribute('aria-label',t);b.innerHTML=ico(n);b.classList.add('ionly')});

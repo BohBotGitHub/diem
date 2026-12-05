@@ -3017,7 +3017,7 @@ def _(c):
     assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
     # boutons de l'écran : même style
     pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
-    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm|sm'
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly|sm ionly'
     assert not errs, errs; ctx.close()
 
 

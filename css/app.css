@@ -2102,3 +2102,7 @@ button.ionly .ic{width:16px;height:16px}
 .tvl.d2{font-size:18px;font-weight:700;fill:color-mix(in srgb,var(--c,var(--ink)) 55%,var(--ink));stroke-width:6px}
 .tvc{fill:var(--ink);font-weight:600}
 .tvstar .tvorb{stroke-opacity:.6}
+/* Design · boutons du Génie en icône seule (libellé en info-bulle), même taille que les autres */
+.genie.gonly span{display:none}
+.genie.gonly{display:inline-flex;align-items:center;justify-content:center;padding:0;width:34px;min-width:34px;height:34px;min-height:34px}
+@media (pointer:coarse){.genie.gonly{width:40px;min-width:40px;height:40px;min-height:40px}}
