@@ -9,7 +9,7 @@ p=p.replace("Version de test avec des tâches fictives. Teste chaque point, puis
 p=p.replace("${ITEMS.map(([t,p,k],i)=>`<div class=\"it\"><b>${i+1}. ${t}","${ITEMS.map(([t,p,k,sx],i)=>`<div class=\"it\"><b>${i+1}. ${sx?'<span class=\"tag\" style=\"background:#c2410c;color:#fff;border:0\">✦ Surprise</span> ':''}${t}")
 p=p.replace(">Ça me va</button>",">${sx?'Je garde':'Ça me va'}</button>").replace(">Pas bon</button>",">${sx?'Je refuse':'Pas bon'}</button>")
 p=p.replace(" function show(k){",""" function show(k){
-  if(k==='week'||k==='backlog'){layout='tasks';view=k;render();return}
+  if(k==='week'||k==='backlog'||k==='projects'){layout='tasks';view=k;render();return}
   if(k==='bigcal'){layout='cal';view='today';render();return}
   if(k==='side'){layout='tasks';view='today';sideTab='cal';render();return}""",1)
 p=p.replace("'diem.demo321.checks'","'diem.design.checks'")
