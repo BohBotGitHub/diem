@@ -2067,3 +2067,23 @@ button.ionly .ic{width:16px;height:16px}
 #main .recsec{margin:var(--gap-sec) 0 10px}
 #main .recsec .prsec{margin:0}
 #main .kpis,#main .stsec{margin-bottom:var(--gap-sec)}
+/* ===== Design · Réglages : une ligne par réglage (libellé court à gauche, petits champs à droite), même gabarit que les indisponibilités ===== */
+.slist2{display:flex;flex-direction:column}
+.srow2{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.srow2:last-child{border-bottom:0}
+.slbl2{flex:1;min-width:0;font-weight:500}
+.sval2{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;color:var(--mute);font-size:14px}
+.sval2 input[type=number]{width:64px;min-height:36px;text-align:center;padding:4px 6px}
+.vocab{margin:0;display:flex;flex-direction:column}
+.vocab>div{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vocab>div:last-child{border-bottom:0}
+.vocab dt{font-weight:600}
+.vocab dd{margin:0;color:var(--mute)}
+@media (max-width:520px){.vocab>div{grid-template-columns:minmax(0,1fr)}}
+/* Réglages : chaque choix par liste ou nombre suit la même ligne (libellé à gauche, contrôle à droite) */
+.set .grid2:has(>label>select),.set .grid2:has(>label>input[type=number]){display:flex;flex-direction:column;gap:0}
+.set .grid2>label:has(>select),.set .grid2>label:has(>input[type=number]){display:flex;flex-direction:row!important;text-align:left;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line);font-weight:500;color:var(--ink);font-size:15px}
+.set .grid2>label:has(>select):last-child,.set .grid2>label:has(>input[type=number]):last-child{border-bottom:0}
+.set .grid2>label>select{width:auto;max-width:60%;min-height:36px;margin:0 0 0 auto;flex:none}
+.set .grid2>label>input[type=number]{width:64px;min-height:36px;text-align:center;margin:0}
+.set .slist2+.grid2{margin-top:0;border-top:1px solid var(--line)}

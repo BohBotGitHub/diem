@@ -49,7 +49,7 @@ function mobileTimeline(d){
 }
 let sheetTid=null;
 // même jeu de destinations partout (menu d'une tâche, tâche reportée, sélection, rituel) : une seule ligne
-const DAYMOVES=(d=today())=>[[today(),'Aujourd’hui'],[addDays(d,1),'Demain'],[addDays(d,3),'Dans 3 jours'],[addDays(monday(d),7),'Semaine prochaine'],['backlog','Backlog']];
+const DAYMOVES=(d=today())=>[[today(),'Aujourd’hui'],[addDays(d,1),'Demain'],[addDays(d,3),'Dans 3 jours'],[addDays(monday(d),7),'Semaine prochaine'],['backlog','Plus tard']];
 const dayMovesRow=(t,roll)=>`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().filter(([to])=>to!==(t.day||'backlog')).map(([to,l])=>`<button data-act="${roll&&to===addDays(today(),1)?'rolltomorrow':'sheetmv'}" data-id="${t.id}" data-to="${to}" title="${to==='backlog'?'Sans date':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}</div>`;
 // menu rapide d'une tâche (clic droit, appui long, ⋯) ; avec plusieurs tâches (la sélection) : le même menu, mêmes lignes et mêmes libellés, appliqué à toutes
 let sheetIds=null;
@@ -154,17 +154,33 @@ function dayMenu(){
  const d=cur,info=S.days[d]||{};
  showModal(`<div class="rit"><h2>${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</h2><div class="menu">
   <button data-act="plan">${info.planned?'Replanifier la journée':'Planifier la journée'}<kbd>P</kbd></button>
-  <button data-act="express">Rituel express <small class="mute">tout sur un écran, pour les jours chargés</small><kbd>⇧P</kbd></button>
+  <button data-act="express" title="Tout sur un écran, pour les jours chargés">Rituel express<kbd>⇧P</kbd></button>
   <button data-act="focusnext">Focus<kbd>F</kbd></button>
   <button data-act="shutdown">${info.shutdown?'Revoir le bilan du jour':'Clôturer la journée'}<kbd>S</kbd></button>
-  ${flowOn()&&d===today()?`<button data-act="freeze">${info.frozen?'Libérer la journée (les créneaux suivent l’heure)':'Figer la journée (les créneaux ne glissent plus)'}</button>`:''}
-  ${d===today()&&flowOn()?`<button data-act="plan">Mes heures et mon plan du jour (${hhmm(dayHours(d).s)} → ${hhmm(dayHours(d).end)})</button>`:''}
+  ${flowOn()&&d===today()?`<button data-act="freeze" title="${info.frozen?'Les créneaux suivront de nouveau l’heure':'Les créneaux ne glisseront plus avec l’heure'}">${info.frozen?'Libérer la journée':'Figer la journée'}</button>`:''}
+  ${d===today()&&flowOn()?`<button data-act="plan" data-ic="clock" title="Changer mes heures et mon plan du jour">Mes heures<small class="mute">${hhmm(dayHours(d).s)} → ${hhmm(dayHours(d).end)}</small></button>`:''}
   <button class="hasic" data-act="sum" data-k="job">${ico('case')}<span>${esc(jobLabel(d))}</span></button>
-  ${timedEvents(d).length?`<button class="hasic" data-act="sum" data-k="ev">${ico('cal')}<span>${timedEvents(d).length} rendez-vous ce jour-là</span></button>`:''}
+  ${timedEvents(d).length?`<button class="hasic" data-act="sum" data-k="ev">${ico('cal')}<span>${timedEvents(d).length} rendez-vous</span></button>`:''}
   <button data-act="tplfromday">Enregistrer comme modèle</button>
-  <button data-act="palopen">Rechercher ou lancer une commande<kbd>⌘K</kbd></button>
+  <button data-act="palopen" title="Rechercher ou lancer une commande">Rechercher<kbd>⌘K</kbd></button>
  </div></div>`);
 }
+
+// vocabulaire : un mot par chose (page Réglages › Les mots de Diem)
+const VOCAB=[
+ ['Arbre','Le rangement de toutes tes tâches : des piliers, leurs domaines, leurs catégories.'],
+ ['Pilier · domaine · catégorie','Les trois étages de l’Arbre, du plus large au plus précis (ex. Bâtir › Gestion › Administratif).'],
+ ['Plus tard','Les tâches qui n’ont pas encore de jour.'],
+ ['Projet','Des tâches qui vont ensemble, avec une date de fin.'],
+ ['Routine','Une liste de tâches qui reviennent ensemble.'],
+ ['Tâche récurrente','Une seule tâche qui revient à son rythme.'],
+ ['Habitude','Une petite étape à tenir dans la durée : série et force.'],
+ ['Agenda vivant','Les créneaux suivent l’ordre de ta liste et l’heure. « Figer la journée » les arrête.'],
+ ['Rituel','Planifier la journée le matin, la clôturer le soir.'],
+ ['Focus','Le minuteur d’une tâche, ▶ pour lancer, ⏸ pour mettre en pause.'],
+ ['Génie','L’assistant de Diem (Claude, avec ta clé).'],
+ ['Boulot','Occupé : aucune tâche. En veille : ce qui se fait n’importe où.'],
+ ['Indisponibilité','Un créneau qui revient chaque semaine, où Diem ne place rien.']];
 
 /* ---------- vue Semaine ---------- */
 function viewWeek(){
@@ -192,7 +208,7 @@ function viewDump(){
  <p class="mute" style="font-size:13px;margin:4px 0 0">Astuce : « demain », « lundi », « 12/12 », « 30m », « 1h », « #catégorie » sont compris. Touche <kbd>D</kbd> pour revenir ici de n’importe où.</p>
  ${dumpAI?`<div class="aibox">${dumpAI.loading?`<span class="gthink">${LAMP_SVG}Le Génie trie ton braindump…</span>`:dumpAI.error?`<span class="mute">Génie : ${esc(dumpAI.error)}</span>`:`${genieTag()}${dumpAI.text?`<p>${esc(dumpAI.text)}</p>`:''}${propItems(dumpAI.prop).map(it=>`<div class="pitem${(dumpAI.applied||{})[it.k]?' ok':''}"><div>${esc(it.label)}${it.reason?`<small class="mute">${esc(it.reason)}</small>`:''}</div>${(dumpAI.applied||{})[it.k]?'<small>Fait</small>':`<button class="sm pri" data-act="dumpapply" data-k="${it.k}">Ajouter</button>`}</div>`).join('')}<div class="row">${propItems(dumpAI.prop).some(it=>!(dumpAI.applied||{})[it.k])?'<button class="sm pri" data-act="dumpapplyall">Tout ajouter</button>':''}<span class="sp"></span><button class="sm ghost" data-act="dumpaiclose">Fermer</button></div>`}</div>`:''}
  <h2 style="font-size:18px;margin:26px 0 8px">À trier (${inbox.length})</h2>
- <div class="list">${inbox.length?inbox.map(t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm" data-act="inbox" data-id="${t.id}" data-to="${today()}">Aujourd’hui</button><button class="sm ghost" data-act="inbox" data-id="${t.id}" data-to="${addDays(today(),1)}">Demain</button><button class="sm ghost" data-act="inbox" data-id="${t.id}" data-to="backlog">Backlog</button>`)).join(''):'<div class="empty">Rien à trier. Les idées sans date atterrissent ici.</div>'}</div>`;
+ <div class="list">${inbox.length?inbox.map(t=>card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm" data-act="inbox" data-id="${t.id}" data-to="${today()}">Aujourd’hui</button><button class="sm ghost" data-act="inbox" data-id="${t.id}" data-to="${addDays(today(),1)}">Demain</button><button class="sm ghost" data-act="inbox" data-id="${t.id}" data-to="backlog">Plus tard</button>`)).join(''):'<div class="empty">Rien à trier. Les idées sans date atterrissent ici.</div>'}</div>`;
 }
 function dumpToTasks(){
  const lines=(S.dump||'').split('\n').map(l=>l.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean);if(!lines.length){toast('Ton braindump est vide pour l’instant');return}
@@ -226,7 +242,7 @@ function dictate(){
 /* ---------- routines et modèles ---------- */
 const tplText=tp=>tp.items.map(i=>`${i.title}${i.est?' '+i.est+'m':''}${ch(i.channel)?' #'+ch(i.channel).name.replace(/\s+/g,''):''}${(i.subs||[]).map(x=>'\n- '+x).join('')}`).join('\n');
 function tplFromText(txt){const items=[];for(const raw of txt.split('\n')){const l=raw.trim();if(!l)continue;if(/^[-•]\s*/.test(l)&&items.length){items[items.length-1].subs.push(l.replace(/^[-•]\s*/,''));continue}const q=parseQuick(l);if(q.title)items.push({title:q.title,est:q.est,channel:q.channel,subs:[]})}return items}
-function applyTpl(id,day){const tp=(S.templates||[]).find(x=>x.id===id);if(!tp)return;const nw=[];for(const i of tp.items){if(!i.channel)i.channel=catGuess(i.title);const t=newTask({title:i.title,est:i.est,channel:i.channel,day,order:nextOrder(day),subtasks:(i.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);nw.push(t)}nw.forEach(t=>{if(typeof aiWatch==='function')aiWatch(t)});save();render();toast(`« ${tp.name} » : ${tp.items.length} tâche${tp.items.length>1?'s':''} ajoutée${tp.items.length>1?'s':''} ${day?'au '+fmtDay(day,{weekday:'long',day:'numeric'}):'au backlog'}`);emit('template:apply',{tpl:tp,day})}
+function applyTpl(id,day){const tp=(S.templates||[]).find(x=>x.id===id);if(!tp)return;const nw=[];for(const i of tp.items){if(!i.channel)i.channel=catGuess(i.title);const t=newTask({title:i.title,est:i.est,channel:i.channel,day,order:nextOrder(day),subtasks:(i.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);nw.push(t)}nw.forEach(t=>{if(typeof aiWatch==='function')aiWatch(t)});save();render();toast(`« ${tp.name} » : ${tp.items.length} tâche${tp.items.length>1?'s':''} ajoutée${tp.items.length>1?'s':''} ${day?'au '+fmtDay(day,{weekday:'long',day:'numeric'}):'dans Plus tard'}`);emit('template:apply',{tpl:tp,day})}
 function tplSuggestions(){
  if(!(S.archive||[]).length)return [];const by={};
  for(const a of S.archive){if(!a.c)continue;const k=a.c;by[k]=by[k]||{};const t=a.t.trim();by[k][t]=by[k][t]||{n:0,s:0};by[k][t].n++;by[k][t].s+=a.a||0}
@@ -269,11 +285,11 @@ function viewBacklog(){
  DEF.old=()=>DEF.new().reverse();
  const used=new Set(),groups=DEF[so]().map(g=>{const items=ts.filter(t=>!used.has(t.id)&&g.f(t)).sort(cmp);items.forEach(t=>used.add(t.id));return {...g,items}}).filter(g=>g.items.length);
  const gh=g=>g.c?`<span class="chip" style="--c:${esc(g.c.color)}">${esc(g.c.lvl===1?pillarOf(g.c.id).name+' › '+g.c.name:g.c.name)}</span>`:g.p?`<button class="projtag" data-act="goproj" data-id="${esc(g.p.id)}" style="--pc:${esc(projColor(g.p))}" title="Ouvrir le projet">${PROJ_MARK}${esc(g.p.name)}</button>`:esc(g.label);
- const sortbar=`<div class="blsort" role="radiogroup" aria-label="Trier le backlog"><span>Trier</span>${SORTS.map(([v,l])=>`<button role="radio" aria-checked="${so===v}" class="${so===v?'on':''}" data-act="blsort" data-v="${v}">${l}</button>`).join('')}</div>`;
+ const sortbar=`<div class="blsort" role="radiogroup" aria-label="Trier Plus tard"><span>Trier</span>${SORTS.map(([v,l])=>`<button role="radio" aria-checked="${so===v}" class="${so===v?'on':''}" data-act="blsort" data-v="${v}">${l}</button>`).join('')}</div>`;
  return `<div class="head"><div><h1>Plus tard</h1><div class="sub kicker">${ts.length} tâche${ts.length>1?'s':''} sans jour : idées et choses à caser</div></div><div class="acts">${ts.length?genieBtn('backlog',null,'Trier'):''}</div></div>
  ${addForm(null,'Ajouter pour plus tard… (une par ligne, ex. « Réserver le garage 1h #admin »)')}
  ${(S.dump||'').trim()?`<details class="olddump"><summary>Ton ancien braindump (${(S.dump||'').split('\n').filter(x=>x.trim()).length} lignes)</summary><textarea data-dump rows="6">${esc(S.dump)}</textarea><div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button class="sm" data-act="dumptotasks">Une tâche par ligne</button></div></details>`:''}
- ${ts.length>1?`<div class="bltools">${ts.length>6?`<label class="blfilter">${ico('search')}<input data-blf placeholder="Filtrer le backlog…" aria-label="Filtrer le backlog" value="${esc(blFilter)}"></label>`:''}${sortbar}</div>`:''}
+ ${ts.length>1?`<div class="bltools">${ts.length>6?`<label class="blfilter">${ico('search')}<input data-blf placeholder="Filtrer Plus tard…" aria-label="Filtrer Plus tard" value="${esc(blFilter)}"></label>`:''}${sortbar}</div>`:''}
  <div class="list" data-drop="backlog" style="gap:0">${groups.length?groups.map(g=>`<div class="group" data-g="${esc(g.k)}"><h3>${gh(g)}<small class="gcount">${g.items.length}</small></h3><div class="list" data-drop="backlog">${g.items.map(bk).join('')}</div></div>`).join(''):'<div class="empty">Backlog vide. Les tâches sans date atterrissent ici.</div>'}</div>`;
 }
 
@@ -355,22 +371,32 @@ function viewReview(){
 let advOpen=false,aiKeyOpen=false;
 function viewSettings(){
  const s=S.settings,num=(k,l,min,max)=>`<label>${l}<input type="number" min="${min}" max="${max}" data-set="${k}" value="${esc(s[k]??({breakEvery:90,breakLen:10,dayCut:4})[k])}"></label>`;
+ // une ligne par réglage : libellé court à gauche, petits champs à droite (le détail en info-bulle)
+ const nin=(k,min,max,al)=>`<input type="number" min="${min}" max="${max}" data-set="${k}" aria-label="${esc(al)}" value="${esc(s[k]??({breakEvery:90,breakLen:10,dayCut:4})[k])}">`;
+ const srow=(l,tip,body)=>`<div class="srow2"${tip?` title="${esc(tip)}"`:''}><span class="slbl2">${l}</span><span class="sval2">${body}</span></div>`;
  return `<div class="head"><div><h1>Réglages</h1><div class="sub">L’essentiel ici ; le reste dans « Réglages avancés » en bas.</div></div></div>
  <div class="set">
  <section><h2>Apparence</h2><div class="grid2"><label>Mode<select data-set="mode"><option value="auto" ${(s.mode||'auto')==='auto'?'selected':''}>Comme l’appareil</option><option value="light" ${s.mode==='light'?'selected':''}>Clair</option><option value="dark" ${s.mode==='dark'?'selected':''}>Sombre</option></select></label><label>Mantra du jour<select data-set="mantra"><option value="" ${!s.mantra?'selected':''}>À l’essai (avec Garder / Refuser)</option><option value="keep" ${s.mantra==='keep'?'selected':''}>Gardé</option><option value="off" ${s.mantra==='off'?'selected':''}>Désactivé</option></select></label><label>Sons<select data-set="sounds"><option value="1" ${s.sounds!==false?'selected':''}>Cristal (tâche cochée, focus)</option><option value="" ${s.sounds===false?'selected':''}>Silence</option></select></label></div>
   <p class="mute" style="margin:10px 0 6px">Couleur d’accent</p><div class="swatches">${ACCENTS.map(a=>`<button class="swatch${(s.accent||'or')===a.k?' on':''}" data-act="accent" data-v="${a.k}" style="--sl:${a.l};--sd:${a.d}" aria-pressed="${(s.accent||'or')===a.k}"><i></i>${a.n}</button>`).join('')}</div></section>
- <section><h2>Journée type</h2><div class="grid2">${num('workStart','Ma journée : début (h)',0,23)}${num('workEnd','Ma journée : fin (h)',1,24)}${num('dayCut','Fin de journée (h) : les tâches se reportent et Diem passe au lendemain à cette heure',0,8)}${num('jobStart','Boulot : début habituel (h)',0,23)}${num('jobEnd','Boulot : fin habituelle (h)',1,24)}${num('travel','Trajet boulot (min)',0,180)}${num('breakEvery','Pause après (min de travail, 0 = jamais)',0,240)}${num('breakLen','Durée de la pause (min)',0,60)}<label>Agenda vivant<select data-set="liveShift"><option value="1" ${s.liveShift!==false?'selected':''}>Vivant : suit la liste et l’heure</option><option value="" ${s.liveShift===false?'selected':''}>Manuel : je place mes créneaux</option></select></label></div></section>
+ <section><h2>Journée type</h2><div class="slist2">
+  ${srow('Ma journée','Heures où Diem place tes tâches',`${nin('workStart',0,23,'Ma journée : début (h)')}<span class="mute">→</span>${nin('workEnd',1,24,'Ma journée : fin (h)')}<span class="mute">h</span>`)}
+  ${srow('Boulot','Horaires habituels du boulot',`${nin('jobStart',0,23,'Boulot : début (h)')}<span class="mute">→</span>${nin('jobEnd',1,24,'Boulot : fin (h)')}<span class="mute">h</span>`)}
+  ${srow('Trajet','Temps de trajet jusqu’au boulot',`${nin('travel',0,180,'Trajet boulot (min)')}<span class="mute">min</span>`)}
+  ${srow('Pause','Une pause après ce temps de travail (0 = jamais), et sa durée',`toutes les ${nin('breakEvery',0,240,'Pause après (min de travail, 0 = jamais)')}<span class="mute">min</span>, ${nin('breakLen',0,60,'Durée de la pause (min)')}<span class="mute">min</span>`)}
+  ${srow('Lendemain','À cette heure, les tâches pas faites se reportent et Diem passe au jour suivant',`à ${nin('dayCut',0,8,'Fin de journée (h)')}<span class="mute">h</span>`)}
+  </div><div class="grid2"><label>Agenda vivant<select data-set="liveShift"><option value="1" ${s.liveShift!==false?'selected':''}>Vivant : suit la liste et l’heure</option><option value="" ${s.liveShift===false?'selected':''}>Manuel : je place mes créneaux</option></select></label></div></section>
  <section><h2>Indisponibilités récurrentes</h2><p>Des créneaux qui reviennent chaque semaine (cours, sport, enfants…) : Diem ne place rien dessus et les montre dans l’agenda, sans rien écrire dans Google.</p>
   <div class="ualist">${(S.unavail||[]).map(u=>`<div class="uarow" data-uaid="${esc(u.id)}"><input data-ua="label" value="${esc(u.label||'')}" placeholder="ex. Cours de piano" aria-label="Nom"><div class="uadays" role="group" aria-label="Jours">${UA_DAYS.map(([v,l])=>`<button class="${(u.days||[]).includes(v)?'on':''}" data-act="uaday" data-id="${esc(u.id)}" data-v="${v}" aria-pressed="${(u.days||[]).includes(v)}" title="${['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][+v]}">${l}</button>`).join('')}</div><input type="time" data-ua="s" value="${esc(u.s||'')}" aria-label="Début"><span class="mute">→</span><input type="time" data-ua="e" value="${esc(u.e||'')}" aria-label="Fin"><button class="ghost sm" data-act="uadel" data-id="${esc(u.id)}" aria-label="Supprimer ce créneau" title="Supprimer">${ico('trash')}</button></div>`).join('')||'<p class="mute" style="font-size:13px">Aucun pour l’instant.</p>'}</div>
   <button class="sm" data-act="uaadd">${ico('plus')} Ajouter un créneau</button></section>
  <section><h2>Agendas de boulot</h2><p>Diem lit ces agendas pour savoir quand tu es au boulot, et comment. Un jour réglé à la main garde ton choix.</p>
   ${gCals?`<div class="jobcals">${gCals.map(c=>{const m=jobCalMode(c.id,c.name);return `<label class="jobcal"><span>${esc(/^webcal|^https?:/i.test(c.name||'')?(c.name.match(/\/\/([^./]+)/)||[,c.name])[1]+' (importé)':c.name)}</span><select data-jobcal="${esc(c.id)}"><option value="off" ${m==='off'?'selected':''}>Pas du boulot</option><option value="busy" ${m==='busy'?'selected':''}>Occupé : aucune tâche</option><option value="watch" ${m==='watch'?'selected':''}>En veille : ce qui se fait n’importe où</option></select></label>`}).join('')}</div>
   <p class="mute" style="font-size:13px">Ignorés : « Autre… », « Vacances », et tout ce qui dure plus de 20 h. Journée entière = boulot sans pause de ${S.settings.allDayStart??8} h à ${S.settings.allDayEnd??18} h.</p>`:'<p class="mute">Connecte Google pour choisir tes agendas de boulot.</p>'}
-  <div class="grid2">${num('allDayStart','Journée entière : début (h)',0,23)}${num('allDayEnd','Journée entière : fin (h)',1,24)}</div></section>
+  <div class="slist2">${srow('Journée entière','Un événement « journée entière » de ces agendas compte comme boulot sur ces heures',`${nin('allDayStart',0,23,'Journée entière : début (h)')}<span class="mute">→</span>${nin('allDayEnd',1,24,'Journée entière : fin (h)')}<span class="mute">h</span>`)}</div></section>
  <section><h2>Arbre des catégories</h2>${dupBanner()}<p>4 piliers, leurs domaines et leurs catégories. Tape <code>#raccourci</code> en créant une tâche pour la ranger (sinon Diem devine), <code>+projet</code> pour l’associer à un projet. L’agenda Google choisi pour un pilier vaut pour tout ce qu’il contient, sauf si un domaine ou une catégorie en a un autre.</p>
   ${hasTree()?`<div class="row" style="gap:8px;flex-wrap:wrap">${pillars().map(p=>`<span class="chip" style="--c:${esc(p.color)}">${esc(p.name)} · ${kids(p.id).length} domaines</span>`).join('')}<span class="sp"></span><button class="pri" data-act="go" data-v="tree">Ouvrir l’arbre</button></div>`:treeEditorHtml()}
   ${hasTree()&&refineCands().length?`<div class="row" style="margin-top:12px"><span class="mute">${refineCands().length} tâches à classer ou rangées seulement dans un domaine.</span><span class="sp"></span><button class="sm" data-act="refine" ${aiOn()?'':'disabled title="Ajoute ta clé Claude plus bas"'}>Affiner avec le Génie</button></div>`:''}
   </section>
+ <section id="vocab"><h2>Les mots de Diem</h2><p>Un seul mot par chose, le même partout dans l’appli.</p><dl class="vocab">${VOCAB.map(([m,d])=>`<div><dt>${m}</dt><dd>${d}</dd></div>`).join('')}</dl></section>
  <section><h2>Connexions</h2>
   <div class="connrow"><b>Google</b><span class="mute">Agenda et synchro téléphone ↔ Mac</span><span class="sp"></span><span class="status${gTok()?' on':''}">${gTok()?'Connecté':gWas()?'Session expirée':'Non connecté'}</span>${gTok()?'':`<button class="sm pri" data-act="gin">${gWas()?'Reconnecter':'Connecter'}</button>`}</div>
   <p class="mute" style="margin:2px 0 10px;font-size:13px" data-live="sync">${esc(syncLabel())}</p>
@@ -402,7 +428,7 @@ function viewSettings(){
  <section><h2>Tâches sans catégorie</h2>${(()=>{const m=rcMissing(),n=m.t.length+m.a.length;return `<p>${n?`${n} tâche${n>1?'s':''} (historique compris) n’ont pas de catégorie et faussent les statistiques.`:'Toutes tes tâches ont une catégorie.'}</p><div class="row">${n?'<button data-act="recatlist">Les classer</button>':''}${recatHasCopy()?'<button class="ghost" data-act="recatundo">Annuler le classement automatique</button>':''}</div>`})()}</section>
  <section><h2>Importer depuis Sunsama</h2><p>Dans Sunsama : Settings → Account Management → export. Les tâches terminées de plus de 30 jours vont dans l’historique (utilisé par le Génie pour estimer tes durées) ; les rituels Sunsama ne sont pas importés. Tu peux réimporter sans créer de doublons.</p><input type="file" accept=".csv,text/csv" data-sunsama aria-label="Fichier d’export Sunsama">${S.archive&&S.archive.length?`<p style="margin-top:8px">Historique : ${S.archive.length} tâches archivées.</p>`:''}</section>
  <section><h2>Sauvegarde</h2><p>Export et import au format JSON.</p><div class="row"><button data-act="export">Exporter</button><label class="sm" style="flex-direction:row"><input type="file" accept="application/json" data-import style="max-width:260px"></label></div></section>
- <section><h2>Raccourcis clavier</h2><div class="keys"><kbd>N</kbd><span>Nouvelle tâche</span><kbd>P</kbd><span>Planifier la journée</span><kbd>S</kbd><span>Clôturer la journée</span><kbd>F</kbd><span>Focus</span><kbd>T</kbd> <span>Aujourd’hui</span><kbd>C</kbd><span>Inverser liste et grand agenda</span><kbd>D</kbd><span>Braindump</span><kbd>W</kbd><span>Semaine</span><kbd>B</kbd><span>Backlog</span><kbd>O</kbd><span>Semaine et projets</span><kbd>Espace</kbd><span>Focus : pause / reprise</span><kbd>← →</kbd><span>Jour / semaine précédent·e, suivant·e</span><kbd>Échap</kbd><span>Fermer</span></div></section>
+ <section><h2>Raccourcis clavier</h2><div class="keys"><kbd>N</kbd><span>Nouvelle tâche</span><kbd>P</kbd><span>Planifier la journée</span><kbd>S</kbd><span>Clôturer la journée</span><kbd>F</kbd><span>Focus</span><kbd>T</kbd> <span>Aujourd’hui</span><kbd>C</kbd><span>Inverser liste et grand agenda</span><kbd>D</kbd><span>Braindump</span><kbd>W</kbd><span>Semaine</span><kbd>B</kbd><span>Plus tard</span><kbd>O</kbd><span>Semaine et projets</span><kbd>Espace</kbd><span>Focus : pause / reprise</span><kbd>← →</kbd><span>Jour / semaine précédent·e, suivant·e</span><kbd>Échap</kbd><span>Fermer</span></div></section>
  </div></details>
  <p class="mute about" style="font-size:13px;margin:14px 2px 0"><a href="about.html" target="_blank" rel="noopener">À propos de Diem et de tes données</a> · projet personnel, sans serveur ni publicité.</p>
  </div>`;
@@ -481,7 +507,7 @@ function viewSideTasks(){
  return `<div class="calhead"><span>Tâches · ${cap1(fmtDay(d,{weekday:'long',day:'numeric'}))}</span><span class="sp"></span><button class="sm ghost" data-act="plan">Planifier</button></div>
  <div style="padding:10px 12px">${loadBar(d)}${addForm(d,'Ajouter une tâche…','add-side')}
  <div class="list" data-drop="day:${d}">${ts.length?ts.map(card).join(''):'<div class="empty">Rien de prévu ce jour-là.</div>'}</div>
- <div class="rsec">Backlog</div><div class="list" data-drop="backlog">${S.tasks.filter(t=>!t.day&&!t.done).slice(0,30).map(card).join('')||'<p class="mute">Vide</p>'}</div></div>`;
+ <div class="rsec">Plus tard</div><div class="list" data-drop="backlog">${S.tasks.filter(t=>!t.day&&!t.done).slice(0,30).map(card).join('')||'<p class="mute">Vide</p>'}</div></div>`;
 }
 
 /* ---------- panneau latéral : To Do ---------- */
@@ -535,7 +561,7 @@ let ad=null;
 function openAdd(day){ad={day:day===undefined?cur:day,est:0,channel:null,prio:'',where:'',title:''};renderAdd(true)}
 function addSheetHtml(){
  const pos=S.settings.addPos||'bottom',P=ADDPOS.find(x=>x[0]===pos),q=parseQuick(ad.title||''),dd=q.day!==undefined?q.day:ad.day;
- const days=[[today(),'Aujourd’hui'],[addDays(today(),1),'Demain'],...[2,3,4,5,6].map(k=>[addDays(today(),k),cap1(fmtDay(addDays(today(),k),{weekday:'long',day:'numeric'}))]),['','Backlog']];
+ const days=[[today(),'Aujourd’hui'],[addDays(today(),1),'Demain'],...[2,3,4,5,6].map(k=>[addDays(today(),k),cap1(fmtDay(addDays(today(),k),{weekday:'long',day:'numeric'}))]),['','Plus tard']];
  if(dd&&!days.some(x=>x[0]===dd))days.splice(2,0,[dd,cap1(fmtDay(dd,{weekday:'long',day:'numeric',month:'short'}))]);
  const est=ad.est||q.est||0,cat=ad.channel||q.channel;
  const lines=(ad.title||'').split('\n').map(x=>x.trim()).filter(Boolean),multi=lines.length>1;
