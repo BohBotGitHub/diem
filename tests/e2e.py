@@ -906,17 +906,17 @@ def _(c):
     assert st(pg, "T('mA').where") == 'out'
     assert not errs, errs; ctx.close()
 
-@test('Moteur 2 : horaires de boulot lus dans l’agenda (phases, ignorés, journée entière), réglage manuel prioritaire')
+@test('Moteur 2 : horaires de boulot lus dans l’agenda (occupé ou en veille, ignorés, journée entière), réglage manuel prioritaire')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("""()=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;
       const at=h=>{const x=new Date(f.parseYmd?f.parseYmd(d):new Date(d+'T00:00'));x.setMinutes(h*60);return x.toISOString()};
       const ev=(id,t,a,b)=>({id,summary:t,start:{dateTime:at(a)},end:{dateTime:at(b)},_cid:'travail-id',_cal:'Travail'});
-      gEvents[d]=[ev('e1','AXA France / Montage',8,10),ev('e2','AXA France / Exploitation',10,15),ev('e3','Autre / Indisponible sur la phase',16,18)];
-      window.__def=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'phases'};
+      gEvents[d]=[ev('e1','AXA France / Montage',8,10),ev('e2','AXA France / Accueil',10,15),ev('e3','Autre / Indisponible sur la phase',16,18)];
+      window.__def=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'phases'};window.__old=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'watch'};
       [['A','any'],['B','home'],['C','any']].forEach(([n,w],i)=>S.tasks.push({id:'g'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w}));window.diem.save()}""")
     plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
-    assert st(pg, "window.__def") == 'busy', 'Exploitation occupée par défaut'
+    assert st(pg, "window.__def") == 'busy' and st(pg, "window.__old") == 'busy', 'occupé par défaut, ancien réglage par phases = occupé'
     j = st(pg, "jobOf(today())"); assert j['auto'] and j['s'] == 8 and j['e'] == 15 and len(j['segs']) == 2, j
     p = plan(); assert p['gA'] == '10:00' and p['gC'] == '10:30' and p['gB'] == '16:00', p
     assert 'agenda' in st(pg, "jobLabel(today())")
@@ -1260,6 +1260,44 @@ def _(c):
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
     pg.click('[data-act="uadel"]'); tick(pg, 150); assert st(pg, "S.unavail.length") == 0
     pg.click('#toast .tact'); tick(pg, 150); assert st(pg, "S.unavail.length") == 1
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : une indisponibilité bloque aussi les heures fixées à la main, agenda vivant coupé compris')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    hhmm = lambda i: st(pg, f"(t=>t&&t.block?new Date(t.block.start).toTimeString().slice(0,5):null)(T('{i}'))")
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'10:00',e:'12:00'}];S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);S.tasks.push(mk({id:'p1',title:'Posée',day:today(),est:30,order:1}));save();render()}"); tick(pg, 300)
+    # heure fixée à la main dans l'indisponibilité : la tâche passe juste après, avec un message
+    pg.evaluate("()=>{const t=T('p1'),dt=parseYmd(today());dt.setHours(10,30,0,0);t.pinned=true;setBlock(t,dt);save()}"); tick(pg, 300)
+    assert hhmm('p1') == '12:00', hhmm('p1')
+    assert 'Piano' in pg.inner_text('#toast'), pg.inner_text('#toast')
+    # saisie rapide « à 11h »
+    add(pg, 'Appel à 11h 30m'); tick(pg, 300)
+    assert st(pg, "(t=>new Date(t.block.start).getHours())(S.tasks.at(-1))") >= 12, st(pg, "S.tasks.at(-1).block")
+    # indisponibilité ajoutée après coup : le créneau fixé est repoussé
+    pg.evaluate("()=>{S.unavail.push({id:'ua2',label:'Sport',days:['0','1','2','3','4','5','6'],s:'12:00',e:'13:00'});save()}"); tick(pg, 400)
+    assert hhmm('p1') == '13:00', hhmm('p1')
+    # agenda vivant coupé : un décalage pour chevauchement ne pose rien sur l'indisponibilité
+    pg.evaluate("()=>{S.settings.liveShift=false;S.unavail=S.unavail.slice(0,1);S.tasks.push(mk({id:'o1',title:'Un',day:today(),est:60,order:5}),mk({id:'o2',title:'Deux',day:today(),est:60,order:6}));const dt=parseYmd(today());dt.setHours(9,0,0,0);setBlock(T('o1'),dt,true);dt.setHours(9,30);setBlock(T('o2'),dt,true);pushOverlaps(today(),T('o1'));save()}"); tick(pg, 300)
+    assert hhmm('o1') == '09:00' and hhmm('o2') == '12:00', (hhmm('o1'), hhmm('o2'))
+    # passée en « disponible » ce jour-là, l'indisponibilité ne bloque plus
+    pg.evaluate("()=>{S.evMode={'ua-ua1':'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
+    assert hhmm('o1') == '10:30', hhmm('o1')
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : logo du menu replié toujours visible après les boutons de volet, icônes à jour')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=1440)
+    op = lambda: st(pg, "getComputedStyle(document.querySelector('#nav .brand svg')).opacity")
+    pg.click('#navtog'); pg.mouse.move(700, 500); tick(pg, 400)
+    assert st(pg, "document.body.classList.contains('hidenav')") and op() == '1'
+    pg.keyboard.press('>'); tick(pg, 400)
+    assert st(pg, "document.body.classList.contains('hideside')") and op() == '1', 'le bouton du volet garde le focus et cache le logo'
+    man = pg.evaluate("fetch('manifest.json').then(r=>r.json())")
+    assert all(i['src'].startswith('lampe') for i in man['icons']), man['icons']
+    for src in [i['src'] for i in man['icons']] + ['lampe-badge.png']:
+        assert pg.evaluate(f"fetch('{src}').then(r=>r.ok)"), src
+    assert 'lampe-badge.png' in pg.evaluate("fetch('js/flow.js').then(r=>r.text())")
     assert not errs, errs; ctx.close()
 
 @test('v1.7 : sous-tâches dépliables, thème clair forcé sur appareil sombre, pas de section Projets dans les réglages')
@@ -1654,9 +1692,9 @@ def _(c):
     assert st(pg, "T('due1').day") is None
     # même chose avec un créneau de boulot (agenda Travail)
     pg.evaluate("""()=>{const d=today();const at=h=>{const x=parseYmd(d);x.setMinutes(h*60);return x.toISOString()};
-      gEvents[d]=[{id:'w1',summary:'Salon / Exploitation',start:{dateTime:at(9)},end:{dateTime:at(13)},_cid:'travail-id',_cal:'Travail'}];S.evMode={};save();runFlow();render()}"""); tick(pg, 300)
+      gEvents[d]=[{id:'w1',summary:'Salon / Accueil',start:{dateTime:at(9)},end:{dateTime:at(13)},_cid:'travail-id',_cal:'Travail'}];S.evMode={};save();runFlow();render()}"""); tick(pg, 300)
     assert st(pg, "new Date(T('f1').block.start).getHours()") >= 13, st(pg, "T('f1').block")
-    pg.click('#side .ev:has-text("Exploitation") b'); tick(pg, 400)
+    pg.click('#side .ev:has-text("Accueil") b'); tick(pg, 400)
     assert st(pg, "new Date(T('f1').block.start).getHours()") == 9, st(pg, "T('f1').block")
     pg.evaluate("()=>{S.tasks.push(mk({id:'due2',title:'Urgent',day:null,est:20,due:today()}));save();runFlow()}"); tick(pg, 200)
     assert st(pg, "T('due2').day") == st(pg, "today()")
