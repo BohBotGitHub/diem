@@ -70,7 +70,8 @@ document.addEventListener('click',async e=>{
   case'del':deleteTask(id);closeModal();toast('Tâche supprimée');break;
   case'unblock':{const t=T(modalTask);if(t){clearBlock(t);openTask(t.id)}break}
   case'pushtodo':{const t=T(id);if(t)pushTodo(t);break}
-  case'subt':case'subd':{const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
+  case'subtotask':{closeModal();const t=subToTask(b.dataset.tid,b.dataset.s);if(t){save();render();toast('« '+t.title+' » est devenue une tâche · ⌘/Ctrl Z pour annuler')}break}
+  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
   case'objtoggle':{const o=S.objectives.find(o=>o.id===id);if(o){o.done=!o.done;save();render();if(ritual)renderRitual()}break}
   case'objdel':S.objectives=S.objectives.filter(o=>o.id!==id);S.tasks.forEach(t=>{if(t.objId===id)t.objId=null});save();render();if(ritual)renderRitual();break;
   case'objcarry':{const o=S.objectives.find(o=>o.id===id);if(o){S.objectives.push({id:uid(),week:monday(ritual.day),title:o.title,done:false});save();renderRitual()}break}
@@ -133,7 +134,7 @@ document.addEventListener('click',async e=>{
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
-  case'focussub':{const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
+  case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
   case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null;save();render();renderFocus();toast(nx?'Suivante : '+nx.t:'Toutes les sous-tâches sont faites')}break}
   case'nodue':{const t=T(modalTask);if(t){t.due=null;save();openTask(t.id)}break}
   case'tplnew':editTpl('');break;
@@ -147,7 +148,7 @@ document.addEventListener('click',async e=>{
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
-  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=mk({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)});S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
+  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(mk({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
   case'ssugadd':{const m=structSugApply(b.dataset.k);if(m){save();render();toast(m+' · ⌘/Ctrl Z pour annuler')}break}
   case'ssugno':{S.settings.structNo=[...(S.settings.structNo||[]),b.dataset.k];save();render();break}
   case'sugno':{const d=b.dataset.d;S.days[d]=Object.assign(S.days[d]||{},{sugNo:[...((S.days[d]||{}).sugNo||[]),b.dataset.k]});save();render();break}
@@ -195,7 +196,7 @@ document.addEventListener('click',async e=>{
   case'go':document.body.classList.remove('side-open');go(b.dataset.v);break;
   case'goproj':{closeModal();{const p=proj(b.dataset.id);if(p&&p.fold){delete p.fold;save()}}go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}
-  case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel)t.channel=to});save();render()}});break}
+  case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel||t.catAuto){if(to){t.channel=to;t.catAuto=1}else autoCat(t)}});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
   case'recnew':{S.recurring=S.recurring||[];const r={id:uid(),title:'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'rectoday':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);closeModal();if(!r)break;routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui · ⌘/Ctrl Z pour annuler');break}
@@ -231,7 +232,7 @@ document.addEventListener('click',async e=>{
   case'aiq':sideTab='ai';document.body.classList.add('side-open');aiAsk(b.dataset.q,true);break;
   case'aiapply':{const m=S.chat[+b.dataset.m];if(m)applyItem(m,b.dataset.k);break}
   case'aiapplyall':{const m=S.chat[+b.dataset.m];if(m)propItems(m.prop).forEach(it=>applyItem(m,it.k));toast('Propositions appliquées');break}
-  case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)t.channel=t.aiSug.channel;if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
+  case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)catManual(t,t.aiSug.channel);if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
   case'aino':{const t=T(id);if(t){t.aiSug=null;save();render()}break}
   case'aikey':aiKeyOpen=true;render();setTimeout(()=>{const i=document.querySelector('[data-set="aiKey"]');if(i)i.focus()},30);break;
   case'aiclear':S.chat=[];save();renderSide();toast('Conversation effacée');break;
@@ -246,7 +247,7 @@ document.addEventListener('submit',e=>{
  if(f.dataset.form==='hours'){const h=x=>{const [a,b]=String(x||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60};const hs=h(f.s.value),he=h(f.e.value);if(hs===null||he===null||he<=hs){toast('L’heure de fin doit être après le début');return}const d=today();S.days[d]=Object.assign(S.days[d]||{},{hs,he});save();render();return}
  const inp=f.querySelector('input,textarea'),v=inp.value.trim();if(!v)return;
  const k=f.dataset.form;
- if(k==='add'){const nt=addTask(v,f.dataset.day||null);if(nt&&f.dataset.proj&&!nt.proj){nt.proj=f.dataset.proj;save();render()}const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n)n.value='';if(ritual)renderRitual()}
+ if(k==='add'){addTask(v,f.dataset.day||null,{proj:f.dataset.proj||null});const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n)n.value='';if(ritual)renderRitual()}
  else if(k==='obj'){S.objectives.push({id:uid(),week:monday(ritual?ritual.day:cur),title:v,done:false});save();render();if(ritual)renderRitual()}
  else if(k==='ai'){inp.value='';aiAsk(v,false);return}
  else if(k==='sub'){const t=T(f.dataset.tid);if(t){t.subtasks.push({id:uid(),t:v,d:false});subShow(t.id);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}}
@@ -276,8 +277,8 @@ document.addEventListener('change',async e=>{
  if(el.hasAttribute('data-fedit')){const t=T(el.dataset.fedit);const m=String(el.value).trim().match(/^(?:(\d+)\s*[h:]\s*)?(\d+)?\s*(?:min)?$/i);if(t&&m&&(m[1]||m[2])){const sec=((+m[1]||0)*60+(+m[2]||0))*60;if(S.running&&S.running.taskId===t.id)S.running.start=Date.now();t.actual=sec;save()}focusEdit=null;renderFocus();render();return}
  if(f&&modalTask){const t=T(modalTask);if(!t)return;const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
   switch(f){
-   case'channel':t.channel=el.value||null;t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
-   case'proj':if(el.value&&t.habitId){toast('Une habitude ne va pas dans un projet');break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;break;
+   case'channel':catManual(t,el.value);t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
+   case'proj':if(el.value&&t.habitId){toast('Une habitude ne va pas dans un projet');break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;autoCat(t);break;
    case'est':setEst(t,+el.value);break;
    case'day':{const nd=allowedDay(t,el.value||null);if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;if(nd)t.order=nextOrder(nd);break}
    case'time':if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day)}else{t.pinned=false;if(!flowOn())clearBlock(t,true)}break;
@@ -387,7 +388,7 @@ document.addEventListener('drop',async e=>{
   // sur une autre tâche (moitié droite) : elle y devient sous-tâche
   const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs){const q=T(hs.dataset.id);hs.classList.remove('dropsub');if(q&&q!==p){p.subtasks=p.subtasks.filter(x=>x!==s);q.subtasks=q.subtasks||[];q.subtasks.push(s);subShow(q.id);save();render();toast('Sous-tâche déplacée dans « '+q.title+' »');return}}
   // ailleurs : elle devient une tâche à part entière, à l'endroit du dépôt
-  p.subtasks=p.subtasks.filter(x=>x!==s);t=mk({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,proj:p.proj||null,day:null});S.tasks.push(t);src[0]='task';src[1]=t.id;toast('« '+s.t+' » est devenue une tâche')}
+  t=subToTask(p.id,s.id,true);src[0]='task';src[1]=t.id;toast('« '+s.t+' » est devenue une tâche')}
  else t=T(src[1]);
  if(!t)return;
  {const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs&&src[0]==='task'&&hs.dataset.id!==t.id){const p=T(hs.dataset.id);hs.classList.remove('dropsub');if(p){if(t.subtasks&&t.subtasks.length){toast('Cette tâche a déjà des sous-tâches : impossible d’en faire une sous-tâche');render();return}p.subtasks=p.subtasks||[];p.subtasks.push({id:uid(),t:t.title,d:!!t.done});subShow(p.id);deleteTask(t.id);save();render();toast('Devenue sous-tâche de « '+p.title+' » · ⌘/Ctrl Z pour annuler');return}}}
@@ -412,7 +413,7 @@ function nearCard(z,y){const cs=[...z.querySelectorAll('.card[data-id]')].filter
 // dépôt dans la liste d'un projet : même geste que dans une journée (la tâche rejoint le projet à l'endroit du trait)
 function projDrop(ts,z,pid,e){if(!proj(pid))return;const nc=nearCard(z,e.clientY),hit=z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));
  document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
- const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>t.proj=pid);
+ const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>{t.proj=pid;autoCat(t)});
  const xs=projTasks(pid).filter(x=>!ts.includes(x)),b=hit&&T(hit.dataset.id);let i=b&&!ts.includes(b)?xs.indexOf(b)+(after?1:0):xs.length;if(i<0)i=xs.length;
  xs.splice(i,0,...ts);xs.forEach((x,k)=>x.po=k);save();render();if(n0)toast((ts.length>1?ts.length+' tâches ajoutées':'Ajoutée')+' au projet « '+proj(pid).name+' »')}
 // glisser plusieurs tâches sélectionnées d'un coup
@@ -589,11 +590,11 @@ function keepUnder(b){
 }
 
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
-const UNDO_ACTS=new Set(['rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
+const UNDO_ACTS=new Set(['subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
 const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
-const UNDO_LBL={ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
+const UNDO_LBL={subtotask:'sous-tâche devenue tâche',ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
 function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
 // ---------- clavier sur la liste : ↑↓ pour choisir, X ou Espace pour cocher, Entrée pour ouvrir, F pour le focus ----------
 let kbSel=null;

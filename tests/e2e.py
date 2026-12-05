@@ -2543,6 +2543,45 @@ def _(c):
             tick(pg, 200); assert st(pg, "T('h4').proj") == 'PQ', st(pg, "T('h4').proj")
         assert not errs, errs; ctx.close()
 
+@test('v3.4 : catégorie automatique partout — celle du projet dans un projet, même titre déjà classé, un choix à la main reste')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{const c=S.channels;S.projects=[{id:'P1',name:'Déménagement',done:false,channel:c[1].id,order:0},{id:'P2',name:'Vacances',done:false,channel:c[2].id,order:1}];
+      S.tasks.push(mk({title:'Arroser les plantes',channel:c[0].id,day:null}));save();go('projects')}""")
+    tick(pg, 200)
+    ch = st(pg, "S.channels.map(x=>x.id)")
+    # ajoutée dans un projet : la catégorie du projet
+    pg.fill('#main form[data-proj="P1"] input', 'Cartons'); pg.press('#main form[data-proj="P1"] input', 'Enter'); tick(pg, 150)
+    t = st(pg, "S.tasks.find(t=>t.title==='Cartons')"); assert t['proj'] == 'P1' and t['channel'] == ch[1], t
+    # ailleurs : celle d’une tâche du même nom
+    pg.evaluate("()=>{go('today')}"); tick(pg, 100)
+    add(pg, 'Arroser les plantes')
+    assert st(pg, "S.tasks.filter(t=>t.title==='Arroser les plantes').every(t=>t.channel===S.channels[0].id)")
+    # une catégorie posée automatiquement suit le projet où la tâche entre ; une catégorie choisie à la main reste
+    pg.evaluate("""()=>{const a=S.tasks.find(t=>t.title==='Cartons');a.proj='P2';autoCat(a);
+      const b=S.tasks.find(t=>t.title==='Arroser les plantes'&&!t.done);catManual(b,S.channels[3].id);b.proj='P1';autoCat(b);save()}""")
+    assert st(pg, "S.tasks.find(t=>t.title==='Cartons').channel") == ch[2]
+    assert st(pg, "S.tasks.find(t=>t.title==='Arroser les plantes'&&!t.done).channel") == ch[3]
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : sous-tâche → tâche depuis son menu (clic droit), juste après sa tâche, avec sa catégorie')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{const t=S.tasks.find(t=>t.day===today()&&!t.done);t.channel=S.channels[1].id;t.prio='high';t.subtasks=[{id:'s1',t:'Appeler la banque',d:false},{id:'s2',t:'Autre',d:false}];window.T0=t.id;subShow(t.id);save();render()}""")
+    tick(pg, 200)
+    t0 = pg.evaluate('()=>T0')
+    pg.click(f'#main .csub[data-drag="sub|{t0}|s1"] span:not(.tgrip)', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .subsheet').count() == 1
+    pg.click('#modal [data-act="subtotask"]'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden)').count() == 0
+    r = st(pg, f"(()=>{{const p=S.tasks.find(t=>t.id==='{t0}'),n=S.tasks.find(t=>t.title==='Appeler la banque'),ts=dayTasks(today()).filter(t=>!t.done);return {{subs:p.subtasks.length,ch:n.channel===p.channel,prio:n.prio,day:n.day===p.day,next:ts.indexOf(n)===ts.indexOf(p)+1}}}})()")
+    assert r == {'subs': 1, 'ch': True, 'prio': 'high', 'day': True, 'next': True}, r
+    pg.keyboard.press('Meta+z' if sys.platform == 'darwin' else 'Control+z'); tick(pg, 150)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{t0}').subtasks.length") == 2, 'annuler rend la sous-tâche'
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

@@ -162,7 +162,7 @@ function pickSteps(ok){
 // catégorie d'une tâche
 function pickTaskCat(id,reopen){
  const t=T(id);if(!t)return;const g=ruleFor(t.title);
- openPicker({title:'Catégorie de « '+t.title+' »',current:t.channel,suggest:[g,t.aiSug&&t.aiSug.channel].filter(Boolean),noneLabel:'Sans catégorie',onPick:to=>{t.channel=to;t.aiCat=false;t.aiSug=null;if(t.block)pushBlock(t);save();if(reopen)openTask(id);else render()}});
+ openPicker({title:'Catégorie de « '+t.title+' »',current:t.channel,suggest:[g,t.aiSug&&t.aiSug.channel].filter(Boolean),noneLabel:'Sans catégorie',onPick:to=>{catManual(t,to);t.aiCat=false;t.aiSug=null;if(t.block)pushBlock(t);save();if(reopen)openTask(id);else render()}});
 }
 
 // le diagramme occupe toute la place : cadrage serré sur son contenu, puis zoom et déplacement
