@@ -34,6 +34,8 @@ class Google:
         self.ver = 0
         self.downloads = 0
         self.inbox = {}
+        self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
+        self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
         self.add('primary', 'Déjeuner', at(12, 30), at(13, 30), transparent=True)
         self.add('primary', 'Dentiste', at(10, 0, 1), at(11, 0, 1))
@@ -59,6 +61,18 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if '/drive/v3/files' in path and 'diem-archive.json' in qq and m == 'GET':
+            return J({'files': [{'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'}] if self.arch is not None else []})
+        if path.endswith('/files/fa') and 'alt=media' in req.url:
+            return J(self.arch or [])
+        if ('/upload/drive/v3/files/fa' in path) or ('/upload/drive/v3/files' in path and 'diem-archive.json' in (req.post_data or '')):
+            data = req.post_data or ''
+            if 'multipart' in (req.headers.get('content-type') or ''):
+                bnd = req.headers['content-type'].split('boundary=')[1]
+                parts = [x for x in data.split('--' + bnd) if x.strip() and x.strip() != '--']
+                data = parts[-1].split('\r\n\r\n', 1)[1].rsplit('\r\n', 1)[0]
+            self.arch = json.loads(data); self.aver += 1
+            return J({'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'})
         if '/drive/v3/files' in path and 'boîte de réception' in qq:
             return J({'files': [{'id': 'fold'}]})
         if '/drive/v3/files' in path and "'fold' in parents" in qq:
@@ -2346,6 +2360,25 @@ def _(c):
     pg.evaluate("()=>render()"); tick(pg, 100)
     assert pg.evaluate("()=>document.activeElement===window.__in&&window.__in.value==='Peindre'")
     assert not errs, errs; ctx.close()
+
+@test('v3.3 : historique séparé — ni dans chaque enregistrement ni dans le fichier de synchro, mais retrouvé sur l’autre appareil')
+def _(c):
+    g = Google()
+    ctx, pg, errs = new_page(c['b'], google=g, storage=TOKEN, real=True)
+    pg.evaluate("()=>{S.archive=[{id:'a1',t:'Vieille tâche',c:null,d:'2025-01-02',e:30,a:1800},{id:'a2',t:'Autre',c:null,d:'2025-01-03',e:15,a:600}];save()}")
+    pg.wait_for_timeout(4000)
+    assert 'archive' not in pg.evaluate("()=>JSON.parse(localStorage.getItem('diem.v1'))"), 'historique encore dans l’enregistrement principal'
+    assert len(pg.evaluate("()=>JSON.parse(localStorage.getItem('diem.archive'))")) == 2
+    assert g.drive and 'archive' not in g.drive, 'historique encore dans le fichier de synchro'
+    assert g.arch and len(g.arch) == 2, g.arch
+    ctx.close()
+    # un ancien appareil a encore mis une entrée dans le fichier principal : elle rejoint l’historique
+    g.drive['archive'] = [{'id': 'a3', 't': 'Vue ailleurs', 'c': None, 'd': '2025-01-04', 'e': 10, 'a': 300}]; g.ver += 1
+    ctx2, pg2, errs2 = new_page(c['b'], google=g, storage=TOKEN, real=True); pg2.wait_for_timeout(4000)
+    assert sorted(st(pg2, "S.archive.map(a=>a.id)")) == ['a1', 'a2', 'a3'], st(pg2, "S.archive.map(a=>a.id)")
+    pg2.evaluate("()=>{S.settings.workEnd=19;save()}"); pg2.wait_for_timeout(4000)
+    assert sorted(a['id'] for a in g.arch) == ['a1', 'a2', 'a3'], g.arch
+    assert not errs and not errs2, (errs, errs2); ctx2.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""

@@ -34,6 +34,13 @@ let S;
 try{S=Object.assign(defaults(),JSON.parse(lsGet(KEY)||'{}'))}catch(e){S=defaults()}
 S.settings=Object.assign(defaults().settings,S.settings||{});
 (S.tasks||[]).forEach(t=>{if(t.prio==='urgent')t.prio='high'});
+// l'historique (tâches anciennes, import Sunsama) vit à part (v3.3) : il ne pèse plus sur chaque enregistrement ni sur le fichier de synchro
+const AKEY='diem.archive';let archSig='';
+const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'');
+const archUnion=(a,b)=>{const ids=new Set((a||[]).map(x=>x.id));return [...(a||[]),...(b||[]).filter(x=>x&&!ids.has(x.id))]};
+try{const a=JSON.parse(lsGet(AKEY)||'null');if(Array.isArray(a))S.archive=archUnion(a,S.archive)}catch(e){}
+// enregistre l'état sur cet appareil : l'historique seulement s'il a changé
+function persist(){const {archive,...r}=S;lsSet(KEY,JSON.stringify(r));const sg=archSigOf(S.archive);if(sg!==archSig){lsSet(AKEY,JSON.stringify(S.archive||[]));archSig=sg}}
 if(!S.settings.googleClientId)S.settings.googleClientId=CONFIG.googleClientId;
 if(!S.settings.msClientId)S.settings.msClientId=CONFIG.msClientId;
 let pushT=null,snap=null,syncTried=false;
@@ -77,8 +84,8 @@ function mergeState(L,R){
  out.settings=Object.assign({},out.settings||{});if(!(out.settings.aiKey||'').trim())out.settings.aiKey=((L.settings||{}).aiKey||(R.settings||{}).aiKey||'');
  out.deleted=del;out.seeded=true;return out;
 }
-const dataJson=x=>{const {running,syncedAt,updatedAt,...r}=x;return JSON.stringify(r)};
-const save=()=>{S.updatedAt=Date.now();stamp();lsSet(KEY,JSON.stringify(S));clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow()};
+const dataJson=x=>{const {running,syncedAt,updatedAt,archive,...r}=x;return JSON.stringify(r)};
+const save=()=>{S.updatedAt=Date.now();stamp();persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
 const T=id=>S.tasks.find(t=>t.id===id);
 const ch=id=>S.channels.find(c=>c.id===id);
