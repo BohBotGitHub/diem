@@ -1,6 +1,6 @@
 // Démo Diem : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
 (function(){
- const KEY='diem.v1',VER='demo-34';
+ const KEY='diem.v1',VER='demo-35';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const t0=ymd(d),y=ymd(new Date(d.getTime()-864e5)),id=()=>Math.random().toString(36).slice(2,10);
@@ -21,6 +21,12 @@
   mk('Faire les cartons de livres','d-foyer',45,{day:null,proj:'pr-dem',po:0}),
   mk('Résilier la box internet','c-admin',15,{day:null,proj:'pr-dem',po:1}),
   mk('Réserver le camion','c-admin',20,{day:null,proj:'pr-dem',po:2}),
+  // v3.5 : du temps déjà suivi (statistiques par projet) et une échéance dépassée laissée dans Plus tard
+  mk('Trier les vêtements','d-foyer',40,{day:ymd(new Date(d.getTime()-2*864e5)),done:true,doneAt:Date.now()-2*864e5,actual:2700,proj:'pr-dem',po:3}),
+  mk('Comparer les assurances habitation','c-admin',30,{day:ymd(new Date(d.getTime()-12*864e5)),done:true,doneAt:Date.now()-12*864e5,actual:3000,proj:'pr-dem',po:4}),
+  mk('Réglages lumière acte 1','c-villette',90,{day:ymd(new Date(d.getTime()-4*864e5)),done:true,doneAt:Date.now()-4*864e5,actual:6300}),
+  mk('Natation 1 km','c-natation',45,{day:ymd(new Date(d.getTime()-3*864e5)),done:true,doneAt:Date.now()-3*864e5,actual:2900}),
+  mk('Renvoyer le formulaire de la CAF','c-admin',15,{day:null,due:y}),
  ];
  tasks.forEach((t,i)=>t.order=i+1);
  // habitudes fictives, avec un historique sur 2 mois
@@ -30,7 +36,7 @@
   {id:'h2',name:'Lecture',kind:'build',freq:'days',days:[1,3,5],channel:null,icon:'book',log:lg(i=>i%2===0),created:d.getTime()-62*864e5,order:2},
   {id:'h3',name:'Natation',kind:'build',freq:'week',n:2,channel:'c-natation',icon:'swim',log:lg(i=>i%4===1),created:d.getTime()-62*864e5,order:3},
   {id:'h4',name:'Pas d’écran après 23 h',kind:'quit',freq:'daily',icon:'nophone',log:lg(i=>i%3!==0),created:d.getTime()-62*864e5,order:4}];
- localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects:[{id:'pr-dem',name:'Déménagement',end:null,done:false,channel:'d-foyer'}],recurring:[{id:'rc1',title:'Arroser les plantes',rule:'weekly',dow:(d.getDay()+2)%7,from:t0,skip:[],est:10,subs:['Balcon','Salon'],pos:'bottom'},{id:'rc2',title:'Faire le point budget',rule:'weekly',dow:(d.getDay()+1)%7,from:t0,skip:[],est:20,pos:'top'}]}));
+ localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects:[{id:'pr-dem',name:'Déménagement',end:null,done:false,channel:'d-foyer'}],recurring:[{id:'rc1',title:'Arroser les plantes',rule:'weekly',dow:(d.getDay()+2)%7,from:t0,skip:[],est:10,subs:['Balcon','Salon'],pos:'bottom'},{id:'rc2',title:'Faire le point budget',rule:'weekly',dow:(d.getDay()+1)%7,from:t0,skip:[],est:20,pos:'top'},{id:'rc3',title:'Actualiser mon dossier en ligne',rule:'monthly',dom:28,from:t0,skip:[],est:10,kind:'task'},{id:'rc4',title:'Changer les draps',rule:'after',n:7,last:ymd(new Date(d.getTime()-3*864e5)),from:t0,skip:[],est:15,kind:'task'}]}));
  localStorage.setItem('diem.sync.hide',t0);localStorage.removeItem('diem.ritauto');localStorage.removeItem('diem.rit');
  localStorage.setItem('diem.demo',VER);
 })();

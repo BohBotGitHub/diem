@@ -1,14 +1,15 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
-  ['v3.4 · Replier les projets','Dans Projets, la flèche à gauche du nom replie le projet (ou « Tout replier » en haut). Glisse une tâche sur un projet replié : elle y entre.','projects'],
-  ['v3.4 · Catégorie du projet','Ajoute une tâche dans un projet : elle prend la catégorie du projet.','projects'],
-  ['v3.4 · Sous-tâche → tâche','Clic droit (ou appui long) sur une sous-tâche → « En faire une tâche ».','today'],
-  ['v3.4 · Sélection multiple','Sélectionne 2 tâches (⌘/Ctrl-clic), puis clic droit sur l’une : le même menu, appliqué aux deux. Sur 2 projets ou 2 routines : une barre d’actions.','today'],
-  ['v3.4 · Indisponibilités','Réglages › Indisponibilités : fixe l’heure d’une tâche dans un créneau indisponible : elle passe juste après, avec un message.','settings'],
-  ['v3.4 · Occupé ou en veille','Réglages › Agendas de boulot : chaque agenda est soit « Occupé », soit « En veille », sans troisième choix.','settings'],
-  ['v3.4 · Logo','Replie le menu de gauche avec son bouton, puis touche « > » : le logo reste visible.','today']];
- const K='diem.demo34.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  ['v3.5 · Tâches récurrentes isolées','Page Habitudes & routines : sous les routines, les tâches qui reviennent seules (« le 28 du mois », « 7 jours après l’avoir cochée »). Ouvre-en une : 4 nouveaux rythmes au choix.','habits'],
+  ['v3.5 · Récurrence en phrase','Ajoute « Arroser le ficus tous les 3 jours » ou « Payer le loyer le 5 du mois » : la tâche revient toute seule.','add'],
+  ['v3.5 · Habitude sous « Ajouter »','Clique sur une habitude proposée sous « Ajouter une tâche » : elle devient une tâche du jour (elle n’est plus cochée).','today'],
+  ['v3.5 · Balayer pour changer de jour','Sur téléphone : balaie à gauche ou à droite dans la journée pour passer au jour suivant ou précédent.','today'],
+  ['v3.5 · Statistiques par projet','Statistiques : la partie « Par projet » montre le temps passé sur Déménagement ; change la période en haut (7 jours, 30 jours…).','stats'],
+  ['v3.5 · Échéance avancée une seule fois','« Renvoyer le formulaire de la CAF » (échéance hier) a été mise sur aujourd’hui avec un message. Remets-la dans Plus tard : elle y reste, sans nouveau message.','today'],
+  ['v3.5 · Rappel avant une heure fixe','Réglages › Notifications : choisis combien de minutes avant un rendez-vous ou une tâche à heure fixe Diem te prévient.','settings'],
+  ['v3.5 · Hors ligne visible','Pas testable ici (la démo n’est pas reliée à Google). Dans la vraie appli : sans réseau, un bandeau discret dit si des modifications attendent d’être envoyées.','today']];
+ const K='diem.demo35.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
@@ -29,7 +30,7 @@
   if(k==='mvision'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{cur=addDays(today(),3);render()},120)}
   if(k==='backlog')document.querySelector('#nav [data-view="backlog"]').click();
   if(k==='tree')document.querySelector('#nav [data-view="tree"]').click();
-  if(k==='add'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const i=document.querySelector('#main form.add input');if(i)i.focus()},100)}
+  if(k==='add'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const b=document.querySelector('#main [data-act="addopen"]');if(b)b.click()},100)}
   if(k==='picker'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const c=document.querySelector('#main .chip.pc');if(c)c.click()},150)}
   if(k==='projects')document.querySelector('#nav [data-view="projects"]').click();
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
@@ -52,6 +53,6 @@
   if(d==='tog'){min=!min;draw()}
   if(d==='show')show(b.dataset.k);
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['diem.v1','diem.demo','diem.demo321.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo','diem.demo35.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();
