@@ -634,7 +634,8 @@ function adKeep(){const i=document.querySelector('[data-adtitle]');if(ad&&i)ad.t
 document.addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('[data-adtitle]')&&e.key==='Enter'&&!e.altKey){e.preventDefault();adKeep();addSubmit(e.shiftKey)}},true);
 let adT=null;document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-adtitle]'))return;adKeep();const p=e.target.parentElement.querySelector('.qprev');if(p)p.innerHTML=quickPreview(e.target.value);clearTimeout(adT);adT=setTimeout(()=>{if(ad&&document.activeElement&&document.activeElement.matches('[data-adtitle]'))renderAdd()},350)});
 // ---------- volets : un bouton en haut à gauche (menu) et un en haut à droite (agenda) ----------
-function paneTog(which){if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}
+// un clic sur un bouton de volet ne lui laisse pas le focus : sinon la touche suivante (« > ») le rend visible à la place du logo
+function paneTog(which){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('paneltog')&&!a.matches(':focus-visible'))a.blur();if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}
  const hidden=document.body.classList.contains(which==='nav'?'hidenav':'hideside');lsSet('diem.p'+which,hidden?'show':'hide');applyPanes();scrolledBig=false;render()}
 
 // fermer en cliquant à côté seulement si le clic a aussi COMMENCÉ à côté (une sélection de texte qui déborde ne ferme plus la fenêtre)
