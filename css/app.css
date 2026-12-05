@@ -1937,3 +1937,36 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .tsheet .spair small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media (pointer:fine){.tsheet .menu button,.tsheet .menu .mvico{min-height:38px}.tsheet .srow>select,.tsheet .srow>input{min-height:36px}}
 @media (max-width:520px){.tsheet .spair small,.tsheet .spair kbd{display:none}}
+
+/* ===== Design · tuiles de l'agenda harmonisées (une seule typo, une seule mise en page) ===== */
+.tlin .ev:not(.allday),.tlin .blk{border-radius:6px;padding:3px 8px 3px 10px;font-size:12.5px;line-height:1.3}
+.tlin .ev:not(.allday) b,.tlin .blk b{font-size:12.5px;font-weight:500;line-height:1.3}
+.tlin .ev:not(.allday) small,.tlin .blk small{font-size:11px;line-height:1.3;color:color-mix(in srgb,currentColor 62%,transparent);opacity:1;font-variant-numeric:tabular-nums}
+/* courte ou minuscule : une ligne, l'heure puis le titre, mêmes tailles */
+.tlin .short{display:flex;align-items:center;gap:6px;padding-top:0;padding-bottom:0}
+.tlin .short small{order:1;flex:none}
+.tlin .short b{order:2;flex:1;min-width:0}
+.tlin .tiny{padding:0 8px 0 10px;border-radius:4px}
+.tlin .tiny b,.tlin .tiny small{line-height:1}
+.tlin .tiny b{font-size:12px}
+/* actions d'un rendez-vous : à droite, visibles au survol seulement */
+.tlin .ev:not(.allday)>a,.tlin .ev:not(.allday)>.ev2t{position:absolute;right:4px;top:2px;float:none;order:3;opacity:0;padding:2px;margin:0;line-height:0;transition:opacity .15s}
+.tlin .ev:not(.allday)>.ev2t{right:24px}
+.tlin .short>a,.tlin .short>.ev2t{top:50%;transform:translateY(-50%)}
+.tlin .ev:not(.allday):hover>a,.tlin .ev:not(.allday):hover>.ev2t,.tlin .ev:not(.allday)>.ev2t:focus-visible{opacity:.7}
+.tlin .ev:not(.allday):hover b{padding-right:40px}
+@media (pointer:coarse){.tlin .ev:not(.allday)>a,.tlin .ev:not(.allday)>.ev2t{opacity:.55}.tlin .ev:not(.allday)>.ev2t{padding:2px;margin:0}.tlin .ev:not(.allday) b{padding-right:40px}}
+/* coche d'une tâche : au même endroit que les actions d'un rendez-vous */
+.tlin .blk .bchk{right:5px;top:4px}
+.tlin .blk.short .bchk{top:50%;margin-top:-8px}
+/* ===== Design · tuiles de tâches dans une colonne étroite (volet de droite, grand agenda) : le titre garde toute la largeur ===== */
+.list{container-type:inline-size}
+@container (max-width:380px){
+ .card{padding:10px 12px;gap:8px}
+ .card .cbody{min-width:0}
+ .card .ctitle{overflow-wrap:anywhere}
+ .card .ctime{gap:2px}
+ .card .ctime .cmore{display:none}
+ .card .ctime .play{display:none;width:28px;height:28px;min-height:28px}
+ .card:hover .ctime .play,.card.isnow .ctime .play,.card.running .ctime .play{display:inline-flex}
+}
