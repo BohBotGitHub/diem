@@ -2052,3 +2052,8 @@ button.ionly .ic{width:16px;height:16px}
 #main{padding-top:56px}
 }
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
+
+/* mantra du jour : une ligne discrète en haut d’Aujourd’hui */
+.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:var(--mute)}
+.mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
+.mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
