@@ -1253,7 +1253,7 @@ def _(c):
     assert pg.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(23, 23, 22)'
     assert not errs, errs; ctx.close()
 
-@test('v1.7 : croix du menu clic droit, appui long à la souris')
+@test('v1.7 : croix du menu clic droit, appui long à la souris = clic droit (v3.3)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.tasks.push(mk({id:'q1',title:'Un',day:today(),order:-2}),mk({id:'q2',title:'Deux',day:today(),order:-1}));save();render()}"); tick(pg, 150)
@@ -1262,6 +1262,8 @@ def _(c):
     pg.click('#modal .sheetx'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
+    pg.click('#modal [data-act="sheetsel"]'); tick(pg, 150)
     assert st(pg, "[...msel]") == ['q1'] and pg.locator('#modal:not(.hidden)').count() == 0
     pg.wait_for_timeout(950); pg.click('#main .card[data-id="q2"] .ctitle'); tick(pg, 100)
     assert set(st(pg, "[...msel]")) == {'q1', 'q2'}
@@ -2106,13 +2108,19 @@ def _(c):
     tick(pg, 200)
     ids = st(pg, "projTasks('PX').map(t=>t.title)"); assert ids == ['Vider l’atelier','Peindre l’atelier','Ranger l’atelier'], ids
     last = st(pg, "projTasks('PX')[2].id")
-    pg.click(f'#main .pti[data-sid="{last}"] .ctitle', button='right'); tick(pg, 150)
+    pg.click(f'#main .pti[data-pt="{last}"] .ctitle', button='right'); tick(pg, 150)
     pg.click('#modal [data-act="mvtop"]'); tick(pg, 150)
     assert st(pg, "projTasks('PX')[0].id") == last
-    # poignée : le premier redescend en dernier
-    g = pg.locator(f'#main .pti[data-sid="{last}"] [data-sgrip]').bounding_box(); dst = pg.locator('#main #proj-PX .pti').nth(2).bounding_box()
+    # v3.3 : même glisser que dans Aujourd’hui (la tuile entière à la souris) : le premier redescend en dernier
+    g = pg.locator(f'#main .card[data-id="{last}"] .ctitle').bounding_box(); dst = pg.locator('#main #proj-PX .card[data-id]').nth(2).bounding_box()
     pg.mouse.move(g['x']+4, g['y']+8); pg.mouse.down(); pg.mouse.move(g['x']+4, dst['y']+dst['height']-4, steps=10); pg.mouse.up(); tick(pg, 150)
     assert st(pg, "projTasks('PX')[2].id") == last, st(pg, "projTasks('PX').map(t=>t.title)")
+    # v3.3 : clic droit sur le projet = son menu, avec les mêmes flèches que pour une tâche
+    pg.evaluate("()=>{S.projects.push({id:'PY',name:'Second',end:null,done:false,order:9});S.projects.find(p=>p.id==='PX').order=0;save();render()}"); tick(pg, 150)
+    pg.click('#main #proj-PY .projmeta', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) [data-act="srtmv"][data-d="top"]').count() == 1
+    pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
+    assert pg.locator('#main section.proj').first.get_attribute('data-sid') == 'PY'
     # Plus tard : le projet reste groupé, même trié par échéance
     # Plus tard : chaque tri fait ses groupes (comme les catégories)
     pg.evaluate("()=>{lsSet('diem.blsort','proj');go('backlog')}"); tick(pg, 150)
@@ -2287,6 +2295,36 @@ def _(c):
     pg.evaluate("()=>{moveTask('rr',addDays(today(),2))}"); tick(pg, 4000); pg.evaluate("()=>save()")
     pg.evaluate("()=>{S.settings.dayCut=4;save()}"); tick(pg, 1500)
     assert st(pg, "T('rr').day") != st(pg, "today()")
+    assert not errs, errs; ctx.close()
+
+@test('v3.3 : gestes communs — clic droit = appui long sur habitudes, routines et projets, glisser à la souris et au doigt')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];
+      S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}""")
+    tick(pg, 200)
+    # clic droit sur une habitude : son éditeur, avec les flèches d’ordre
+    pg.click('#main .hbcard[data-hb="h2"] .hbname', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .hbed').count() == 1
+    pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
+    assert st(pg, "S.habits.slice().sort((a,b)=>a.order-b.order)[0].id") == 'h2'
+    # glisser une routine à la souris, par n’importe où sur la ligne
+    a = pg.locator('#main .recrow[data-sid="R2"] b').bounding_box(); b = pg.locator('#main .recrow[data-sid="R1"]').bounding_box()
+    pg.mouse.move(a['x'] + 5, a['y'] + 5); pg.mouse.down(); pg.mouse.move(a['x'] + 5, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 150)
+    ids = st(pg, "S.recurring.map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
+    assert pg.locator('#modal:not(.hidden)').count() == 0, 'le relâcher ne doit pas ouvrir la routine'
+    assert not errs, errs; ctx.close()
+    # téléphone : appui long sur une routine = son menu (comme le clic droit)
+    ctx, pg, errs = new_page(c['b'], 390, 844, clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10});genRecurring();save();go('habits')}"""); tick(pg, 200)
+    cdp = ctx.new_cdp_session(pg); cdp.send('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 1})
+    pg.locator('#main .recrow[data-sid="R1"]').scroll_into_view_if_needed()
+    bb = pg.locator('#main .recrow[data-sid="R1"] b').bounding_box(); x, y = bb['x'] + 10, bb['y'] + 5
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(700)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .recsheet').count() == 1
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):

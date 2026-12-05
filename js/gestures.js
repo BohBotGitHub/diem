@@ -1,0 +1,147 @@
+// Diem — gestes communs : un seul code pour tous les éléments
+/* Tâches, sous-tâches, créneaux de l'agenda, tâches des projets, projets, routines, habitudes, listes :
+   les mêmes gestes partout, à la souris comme au doigt.
+   - clic droit = appui long (doigt ou souris) : le menu de l'élément, le même que son bouton ⋯
+   - glisser : à la souris, on attrape l'élément n'importe où ; au doigt, par la poignée ⋮⋮ (le reste de l'écran défile)
+   - plusieurs tâches : ⌘/Ctrl ou Maj + clic, ou « Sélectionner plusieurs » dans le menu
+   Un correctif fait ici vaut pour tous les éléments et tous les appareils. */
+
+/* ---------- quel élément est sous le pointeur ---------- */
+const ITEM_SEL='.card[data-id],.blk[data-id],[data-drag^="task|"],.hbcard[data-hb],.recrow[data-sid],.tpl[data-sid],section.proj[data-sid]';
+// zones où le geste appartient au champ ou au bouton, pas à l'élément
+const GEST_SKIP='button,input,textarea,select,a,label,[contenteditable],.chk,[data-rz],[data-adrz]';
+// à la souris, on peut attraper un élément même par un de ses boutons (comme avant) ; pas par un champ ni une poignée de durée
+const DRAG_SKIP='input,textarea,select,[contenteditable],[data-rz],[data-adrz]';
+function itemAt(el){
+ const x=el&&el.closest&&el.closest(ITEM_SEL);if(!x)return null;
+ if(x.matches('.hbcard'))return{kind:'hab',id:x.dataset.hb,el:x};
+ if(x.matches('.recrow'))return{kind:'rec',id:x.dataset.sid,el:x};
+ if(x.matches('.tpl'))return{kind:'tpl',id:x.dataset.sid,el:x};
+ if(x.matches('section.proj'))return{kind:'proj',id:x.dataset.sid,el:x};
+ const id=x.dataset.id||(x.dataset.drag||'').split('|')[1];
+ return T(id)?{kind:'task',id,el:x}:null;
+}
+// le menu d'un élément (clic droit, appui long, bouton ⋯)
+function itemMenu(it){
+ if(!it)return false;
+ if(it.kind==='task')taskSheet(it.id);
+ else if(it.kind==='rec')recSheet(it.id);
+ else if(it.kind==='hab')hbEdit(it.id);
+ else if(it.kind==='tpl')editTpl(it.id);
+ else if(it.kind==='proj')projSheet(it.id);
+ return true;
+}
+
+/* ---------- ordre des listes (projets, routines, habitudes, listes) : une seule règle ---------- */
+function sortIds(k,id){const it=document.querySelector(`[data-sort="${k}"] > [data-sid="${id}"]`);return it?[...it.parentElement.children].map(x=>x.dataset.sid).filter(Boolean):[]}
+function sortApply(k,ids){
+ if(k==='proj')ids.forEach((id,i)=>{const p=(S.projects||[]).find(x=>x.id===id);if(p)p.order=i});
+ else if(k==='hab')ids.forEach((id,i)=>{const h=(S.habits||[]).find(x=>x.id===id);if(h)h.order=i+1});
+ else if(k==='rec'){const m=new Map(S.recurring.map(r=>[r.id,r]));S.recurring=[...ids.map(id=>m.get(id)).filter(Boolean),...S.recurring.filter(r=>!ids.includes(r.id))]}
+ else if(k==='tpl'){const m=new Map((S.templates||[]).map(t=>[t.id,t]));S.templates=[...ids.map(id=>m.get(id)).filter(Boolean),...(S.templates||[]).filter(t=>!ids.includes(t.id))]}
+}
+// monter / descendre depuis un menu : mêmes boutons que pour une tâche
+function sortMove(k,id,how){const ids=sortIds(k,id),i=ids.indexOf(id);if(i<0)return false;const xs=ids.filter(x=>x!==id);
+ const j=how==='top'?0:how==='bottom'?xs.length:Math.max(0,Math.min(xs.length,i+(how==='up'?-1:1)));if(j===i)return false;
+ xs.splice(j,0,id);const pre=undoSnap();sortApply(k,xs);undoCommit(pre,'sort');save();render();return true}
+const MVICO={top:'<path d="M5 4h14M12 20V9M6 14l6-6 6 6"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M5 12l7 7 7-7"/>',bottom:'<path d="M5 20h14M12 4v11M6 10l6 6 6-6"/>'};
+const MVLAB={top:'Tout en haut',up:'Monter d’un cran',down:'Descendre d’un cran',bottom:'Tout en bas'};
+// la rangée ⤒ ↑ ↓ ⤓ des menus ; acts : action de chaque bouton (les tâches gardent mvtop…), attrs : attributs communs
+function mvRowHtml(i,n,attrs,acts,titles){if(i<0||n<2)return '';
+ return `<div class="mvrow">${['top','up','down','bottom'].map(w=>`<button class="mvico" data-act="${acts?acts[w]:'srtmv'}" data-d="${w}" ${attrs} aria-label="${MVLAB[w]}" title="${(titles&&titles[w])||MVLAB[w]}" ${(w==='top'||w==='up')?(i>0?'':'disabled'):(i<n-1?'':'disabled')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MVICO[w]}</svg></button>`).join('')}</div>`}
+function sortRow(k,id){const ids=sortIds(k,id);return mvRowHtml(ids.indexOf(id),ids.length,`data-k="${k}" data-id="${esc(id)}"`)}
+
+// menu d'un projet (clic droit ou appui long sur le projet)
+function projSheet(id){const p=proj(id);if(!p)return;
+ showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(p.name)}</h2><div class="menu">
+  ${p.done?'':sortRow('proj',p.id)}
+  <button data-act="projcat" data-id="${esc(p.id)}">Catégorie…</button>
+  <button data-act="projdone" data-id="${esc(p.id)}">${p.done?'Reprendre le projet':'Marquer terminé'}</button>
+  <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button></div></div>`)}
+
+/* ---------- clic droit = appui long ---------- */
+let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne doit pas ouvrir l'élément par-dessus
+(function(){let lp=null;
+ const clear=()=>{if(lp){clearTimeout(lp.t);lp=null}};
+ const start=(el,x,y)=>{clear();if(!el.closest||el.closest(GEST_SKIP+',[data-tgrip],[data-sgrip]')||!itemAt(el))return;
+  lp={x,y,t:setTimeout(()=>{lp=null;const it=itemAt(el);if(!it||!el.isConnected)return;lpSheetAt=Date.now();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}itemMenu(it)},480)}};
+ const move=(x,y)=>{if(lp&&Math.abs(x-lp.x)+Math.abs(y-lp.y)>10)clear()};
+ document.addEventListener('touchstart',e=>{if(e.touches.length!==1)return clear();const t=e.touches[0];start(e.target,t.clientX,t.clientY)},{passive:true});
+ document.addEventListener('touchmove',e=>{const t=e.touches[0];if(t)move(t.clientX,t.clientY)},{passive:true});
+ document.addEventListener('touchend',clear);document.addEventListener('touchcancel',clear);
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;start(e.target,e.clientX,e.clientY)});
+ document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')move(e.clientX,e.clientY)});
+ document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')clear()});
+ document.addEventListener('dragstart',clear,true);
+ ['pointerdown','touchstart'].forEach(n=>document.addEventListener(n,()=>{if(lpSheetAt&&Date.now()-lpSheetAt>60)lpSheetAt=0},true));
+ document.addEventListener('click',e=>{if(Date.now()-lpSheetAt<900){e.preventDefault();e.stopPropagation();lpSheetAt=0}},true);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(Date.now()-lpSheetAt<900){e.preventDefault();return} // le téléphone envoie aussi un clic droit après l'appui long : le menu est déjà là
+  const it=itemAt(e.target);if(!it)return;e.preventDefault();clear();itemMenu(it)});
+})();
+
+// le clic qui suit le relâcher d'un glisser ne doit pas ouvrir l'élément (un seul clic, juste après)
+function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefault();off()},off=()=>document.removeEventListener('click',stop,true);document.addEventListener('click',stop,true);setTimeout(off,mouse?60:350)}
+
+/* ---------- glisser : un seul moteur, souris et doigt ----------
+   Le geste rejoue dragstart / dragover / drop / dragend sur les cibles (events.js décide quoi faire du dépôt).
+   À la souris : l'élément entier, après 5 px de mouvement. Au doigt : la poignée ⋮⋮. */
+(function(){let G=null;
+ const fire=(el,type,x,y,dt)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(ev,'clientX',{value:x});Object.defineProperty(ev,'clientY',{value:y});Object.defineProperty(ev,'dataTransfer',{value:dt});el.dispatchEvent(ev);return ev};
+ const mkDT=()=>{try{return new DataTransfer()}catch(e){const d={};return{setData:(k,v)=>{d[k]=v},getData:k=>d[k]||'',setDragImage(){},effectAllowed:'move',dropEffect:'move',types:[]}}};
+ const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement};
+ document.addEventListener('pointerdown',e=>{if(G||e.button>0)return;const mouse=e.pointerType==='mouse';let src,g=null;
+  if(mouse){if(e.ctrlKey||e.metaKey||e.shiftKey)return;src=e.target.closest('[data-drag]');const sk=e.target.closest(DRAG_SKIP);if(!src||(sk&&src.contains(sk)))return;
+   const s=e.target.closest('[data-sid]');if(s&&src.contains(s)&&s!==src)return}
+  else{g=e.target.closest('[data-tgrip]');src=g&&g.closest('[data-drag]');if(!src)return;e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(err){}}
+  G={src,mouse,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,dt:null,ghost:null,dx:0,dy:0}},{passive:false});
+ document.addEventListener('pointermove',e=>{if(!G||e.pointerId!==G.id)return;const x=e.clientX,y=e.clientY;
+  if(!G.on){if(Math.hypot(x-G.x,y-G.y)<5){if(!G.mouse)e.preventDefault();return}
+   G.on=true;G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
+   const r=G.src.getBoundingClientRect(),gh=G.src.cloneNode(true);gh.classList.add('touchghost');gh.classList.remove('dragging');{const id=(G.src.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){gh.classList.add('dragmulti');gh.setAttribute('data-n',msel.size)}}
+   gh.style.width=r.width+'px';G.dx=G.x-r.left;G.dy=G.y-r.top;document.body.appendChild(gh);G.ghost=gh;document.body.classList.add('touchdrag');if(!G.mouse)try{navigator.vibrate&&navigator.vibrate(10)}catch(err){}}
+  e.preventDefault();G.ghost.style.transform=`translate(${x-G.dx}px,${y-G.dy}px)`;
+  G.lx=x;G.ly=y;over();
+  // défilement automatique près des bords (à la souris, dragover s'en charge déjà dans la liste)
+  const m=70;if(!G.mouse&&(y<m||y>innerHeight-m)){const sc=scroller(document.elementFromPoint(x,y)||document.body);if(sc)sc.scrollTop+=y<m?-14:14}},{passive:false});
+  // comme le glisser natif : la cible est revue régulièrement même sans mouvement (la liste s'écarte en s'animant)
+ function over(){if(!G||!G.on)return;const el=document.elementFromPoint(G.lx,G.ly);if(el)fire(el,'dragover',G.lx,G.ly,G.dt);clearTimeout(G.ti);G.ti=setTimeout(over,80)}
+ const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
+  if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
+  const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
+  fire(t.src.isConnected?t.src:document.body,'dragend',e.clientX,e.clientY,t.dt);
+  // le clic qui suit le relâcher ne doit pas ouvrir l'élément
+  swallowClick(t.mouse)};
+ document.addEventListener('pointerup',e=>end(e,false));document.addEventListener('pointercancel',e=>end(e,true));
+ // le glisser natif du navigateur (images, liens) ne doit pas concurrencer ce moteur
+ document.addEventListener('dragstart',e=>{if(e.isTrusted&&e.target.closest&&e.target.closest('[data-drag],[data-sid]'))e.preventDefault()},true);
+})();
+
+/* ---------- réordonner une liste (projets, routines, habitudes, listes) : elle se réarrange pendant le geste ---------- */
+let SRT=null;
+(function(){
+ document.addEventListener('pointerdown',e=>{if(SRT||e.button>0)return;const mouse=e.pointerType==='mouse',g=e.target.closest('[data-sgrip]');let it;
+  if(g)it=g.closest('[data-sid]');
+  else if(mouse&&!(e.ctrlKey||e.metaKey||e.shiftKey)){it=e.target.closest('[data-sid]');if(!it||e.target.closest(GEST_SKIP)&&it.contains(e.target.closest(GEST_SKIP)))return;const dg=e.target.closest('[data-drag]');if(dg&&it.contains(dg))return}
+  const box=it&&it.closest('[data-sort]');if(!box||it.parentElement!==box)return;
+  if(g)e.preventDefault();
+  SRT={box,it,x0:e.clientX,y0:e.clientY,pid:e.pointerId,on:false};
+  if(g)srtOn()});
+ function srtOn(){SRT.on=true;SRT.it.classList.add('sorting');document.body.classList.add('sortingnow');try{getSelection().removeAllRanges()}catch(err){}}
+ document.addEventListener('pointermove',e=>{if(!SRT||e.pointerId!==SRT.pid)return;
+  if(!SRT.on){if(Math.hypot(e.clientX-SRT.x0,e.clientY-SRT.y0)<5)return;srtOn()}
+  e.preventDefault();const {box,it}=SRT;
+  it.style.transform=`translateY(${e.clientY-SRT.y0}px)`;
+  const sib=[...box.children].filter(x=>x!==it&&x.dataset.sid);
+  const before=sib.find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2});
+  const next=before||null;if((next&&it.nextElementSibling===next)||(!next&&it===box.lastElementChild))return;
+  const first=new Map(sib.map(x=>[x,x.getBoundingClientRect().top])),top0=it.getBoundingClientRect().top-(e.clientY-SRT.y0);
+  box.insertBefore(it,next);
+  const top1=it.getBoundingClientRect().top-(e.clientY-SRT.y0);SRT.y0+=top1-top0;it.style.transform=`translateY(${e.clientY-SRT.y0}px)`;
+  if(lvMotion())sib.forEach(x=>{const dy=first.get(x)-x.getBoundingClientRect().top;if(!dy)return;x.style.transition='none';x.style.transform=`translateY(${dy}px)`;x.offsetHeight;x.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)';x.style.transform=''})},{passive:false});
+ function srtEnd(e){if(!SRT||(e&&e.pointerId!==SRT.pid))return;const {box,it,on}=SRT;SRT=null;if(!on)return;it.classList.remove('sorting');document.body.classList.remove('sortingnow');it.style.transform='';
+  const ids=[...box.children].map(x=>x.dataset.sid).filter(Boolean),pre=undoSnap();
+  sortApply(box.dataset.sort,ids);undoCommit(pre,'sort');save();render();
+  swallowClick(e&&e.pointerType==='mouse')}
+ document.addEventListener('pointerup',srtEnd);document.addEventListener('pointercancel',srtEnd);
+})();

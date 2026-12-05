@@ -8,7 +8,6 @@ document.addEventListener('click',async e=>{
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
  // multi-sélection : ⌘/Ctrl-clic ajoute ou retire une tâche, Maj-clic prend toute la plage
- if(lpFired){lpFired=false;e.preventDefault();e.stopPropagation();return}
  {const tc=msel.size&&lpMode&&e.target.closest('#main .card[data-id]');if(tc&&!e.target.closest('.chk,input,textarea,select')){e.preventDefault();mselClick(tc.dataset.id,false);if(!msel.size)lpMode=false;return}}
  {const mc=(e.metaKey||e.ctrlKey||e.shiftKey)&&e.target.closest('#main .card[data-id]');if(mc&&!e.target.closest('input,textarea,select')){e.preventDefault();mselClick(mc.dataset.id,e.shiftKey);return}}
  const b=e.target.closest('[data-act]');if(!b)return;
@@ -208,6 +207,8 @@ document.addEventListener('click',async e=>{
   case'mvup':closeModal();if(view==='projects'&&T(id)&&T(id).proj){projMove(T(id),'up');save();render();break}swapTask(id,-1);break;
   case'mvtop':case'mvbottom':{closeModal();const t=T(id);if(t&&view==='projects'&&t.proj){projMove(t,a==='mvtop'?'top':'bottom');save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}if(!t||!t.day)break;const ts=dayTasks(t.day).filter(x=>!x.done&&x!==t);if(!ts.length)break;t.order=a==='mvtop'?ts[0].order-1:ts[ts.length-1].order+1;renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day);save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}
   case'tsheet':taskSheet(id);break;
+  case'srtmv':closeModal();if(sortMove(b.dataset.k,id,b.dataset.d))toast(MVLAB[b.dataset.d]);break;
+  case'projdone':{closeModal();const p=proj(id);if(p){p.done=!p.done;save();render();toast(p.done?'Projet terminé':'Projet repris')}break}
   case'sheetsel':closeModal();lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres tâches pour les ajouter à la sélection');break;
   case'mvdown':closeModal();if(view==='projects'&&T(id)&&T(id).proj){projMove(T(id),'down');save();render();break}swapTask(id,1);break;
   case'tobacklog':{const t=T(id);if(t&&t.day){moveTask(id,'backlog');toast('Renvoyée au backlog');if(modalTask===id)openTask(id)}break}
@@ -336,12 +337,13 @@ function lvEnter(z){lvLeave();LV.list=z;z.classList.add('lvlive');
  LV.sh=LV.h+(z===LV.src?0:gap);z.style.setProperty('--lvh',LV.sh+'px')}
 function lvOver(z,e){
  if(!LV)return false;
- if(!z.matches('#main .list[data-drop^="day:"]')){lvLeave();return false}
+ if(!z.matches(LISTZ)){lvLeave();return false}
  if(LV.list!==z)lvEnter(z);
  const zr=z.getBoundingClientRect(),y=e.clientY-zr.top;
  // sous-tâche : sur la tuile visée (moitié droite, milieu), la liste ne bouge pas
- const card=e.target.closest('.card[data-id]'),subOk=card&&z.contains(card)&&!card.classList.contains('lvcol')&&(drag.startsWith('task|')||drag.startsWith('sub|')&&card.dataset.id!==drag.split('|')[1]);
- if(subOk){const r=card.getBoundingClientRect(),fy=(e.clientY-r.top)/r.height;if(e.clientX>r.left+r.width*.55&&fy>.2&&fy<.8){z.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));z.querySelectorAll('.dropsub').forEach(x=>{if(x!==card)x.classList.remove('dropsub')});card.classList.add('dropsub');return true}}
+ // la tuile visée se lit sur les positions d'avant l'écartement (la liste bouge pendant le geste)
+ const hitIt=LV.items.find(it=>y>=it.top&&y<=it.bottom),card=hitIt?hitIt.el:null,subOk=card&&!card.classList.contains('lvcol')&&(drag.startsWith('task|')||drag.startsWith('sub|')&&card.dataset.id!==drag.split('|')[1]);
+ if(subOk){const r=card.getBoundingClientRect(),fy=(y-hitIt.top)/(hitIt.bottom-hitIt.top);if(e.clientX>r.left+r.width*.55&&fy>.2&&fy<.8){z.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));z.querySelectorAll('.dropsub').forEach(x=>{if(x!==card)x.classList.remove('dropsub')});card.classList.add('dropsub');return true}}
  z.querySelectorAll('.dropsub').forEach(x=>x.classList.remove('dropsub'));
  const n=LV.items.length;let idx=LV.items.filter(it=>it.mid<y).length;
  if(idx!==LV.idx){LV.idx=idx;LV.items.forEach((it,i)=>{it.el.style.transform=i>=idx?`translateY(${LV.sh}px)`:'';it.el.classList.remove('dropbefore','dropafter')});
@@ -359,7 +361,8 @@ function lvFlip(sn){if(!sn||!lvMotion())return;document.querySelectorAll('#main 
  if(ot==null&&id===sn.id&&sn.y!=null)ot=sn.y-k.offsetHeight/2;if(ot==null)return;const dy=ot-nt;if(Math.abs(dy)<1)return;
  k.style.transition='none';k.style.transform=`translateY(${dy}px)`;k.offsetHeight;k.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';k.style.transform='';k.addEventListener('transitionend',()=>{k.style.transition=''},{once:true})})}
 // zone de dépôt : aussi juste au-dessus d'une liste (pour placer en première position)
-function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;for(const l of document.querySelectorAll('#main .list[data-drop^="day:"]')){const r=l.getBoundingClientRect();if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.top)return l}return null}
+const LISTZ='#main .list[data-drop^="day:"],#main .list[data-drop^="proj:"]';
+function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;for(const l of document.querySelectorAll(LISTZ)){const r=l.getBoundingClientRect();if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.top)return l}return null}
 document.addEventListener('dragover',e=>{
  if(drag&&drag.startsWith('sub|')){const row=e.target.closest('.csub,.sub');document.querySelectorAll('.subbefore,.subafter').forEach(x=>{if(x!==row)x.classList.remove('subbefore','subafter')});
   if(row&&row.dataset.drag&&row.dataset.drag!==drag){e.preventDefault();const r=row.getBoundingClientRect(),cls=e.clientY<r.top+r.height/2?'subbefore':'subafter';row.classList.remove('subbefore','subafter');row.classList.add(cls);return}}
@@ -390,6 +393,7 @@ document.addEventListener('drop',async e=>{
  if(dz==='cal'){const dd=z.dataset.day||cur,dt=parseYmd(dd);dt.setMinutes(calMinute(z,e.clientY));t.pinned=true;if(t.day!==dd)t.order=nextOrder(dd);const p=setBlock(t,dt,true);syncOrder(dd);save();render();await p;return}
  if(z.dataset.pz){const to=z.dataset.pz;moveTask(t.id,to);toast(to==='backlog'?'Au backlog':'Repoussée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));if(ritual)renderRitual();return}
  if(dz==='backlog'){if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée au backlog')}else render();return}
+ if(dz.startsWith('proj:')){projDrop([t],z,dz.slice(5),e);return}
  if(dz.startsWith('day:')){
   const day=dz.slice(4),hit=z.querySelector('.card.dropbefore,.card.dropafter')||e.target.closest('.card:not(.lvcol)')||((z.dataset.drop||'').startsWith('day:')&&(nearCard(z,e.clientY)||{}).c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&!e.target.closest('.card')&&!hit.classList.contains('dropbefore')&&nearCard(z,e.clientY)&&nearCard(z,e.clientY).cls==='dropafter')),before=hit;document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
   if(t.day!==day)moveTask(t.id,day,true);
@@ -401,38 +405,20 @@ document.addEventListener('drop',async e=>{
  }
 });
 
-/* ---------- glisser au doigt (le glisser HTML ne marche pas au toucher) ----------
-   On tire la poignée ⋮⋮ d'une tuile : on rejoue dragstart / dragover / drop / dragend sur les mêmes cibles qu'à la souris. */
-(function(){let T0=null;
- const fire=(el,type,x,y,dt)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(ev,'clientX',{value:x});Object.defineProperty(ev,'clientY',{value:y});Object.defineProperty(ev,'dataTransfer',{value:dt});el.dispatchEvent(ev);return ev};
- const mkDT=()=>{try{return new DataTransfer()}catch(e){const d={};return{setData:(k,v)=>{d[k]=v},getData:k=>d[k]||'',setDragImage(){},effectAllowed:'move',dropEffect:'move',types:[]}}};
- const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement};
- document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const g=e.target.closest('[data-tgrip]'),src=g&&g.closest('[data-drag]');if(!src)return;
-  e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(err){}
-  T0={g,src,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,dt:null,ghost:null,over:null,dx:0,dy:0}},{passive:false});
- document.addEventListener('pointermove',e=>{if(!T0||e.pointerId!==T0.id)return;e.preventDefault();const x=e.clientX,y=e.clientY;
-  if(!T0.on){if(Math.hypot(x-T0.x,y-T0.y)<5)return;T0.on=true;T0.dt=mkDT();fire(T0.src,'dragstart',x,y,T0.dt);
-   const r=T0.src.getBoundingClientRect(),gh=T0.src.cloneNode(true);gh.classList.add('touchghost');gh.classList.remove('dragging');{const id=(T0.src.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){gh.classList.add('dragmulti');gh.setAttribute('data-n',msel.size)}}
-   gh.style.width=r.width+'px';T0.dx=x-r.left;T0.dy=y-r.top;document.body.appendChild(gh);T0.ghost=gh;document.body.classList.add('touchdrag');try{navigator.vibrate&&navigator.vibrate(10)}catch(err){}}
-  T0.ghost.style.transform=`translate(${x-T0.dx}px,${y-T0.dy}px)`;
-  const el=document.elementFromPoint(x,y);T0.over=el;if(el)fire(el,'dragover',x,y,T0.dt);
-  // défilement automatique près des bords
-  const m=70;if(el&&(y<m||y>innerHeight-m)){const sc=scroller(el);if(sc)sc.scrollTop+=y<m?-14:14}},{passive:false});
- const end=(e,cancel)=>{if(!T0||e.pointerId!==T0.id)return;const t=T0;T0=null;if(!t.on)return;e.preventDefault();
-  if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
-  const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
-  fire(t.src.isConnected?t.src:document.body,'dragend',e.clientX,e.clientY,t.dt);
-  // le clic qui suit le relâcher ne doit pas ouvrir la tâche
-  const stop=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',stop,true);setTimeout(()=>document.removeEventListener('click',stop,true),350)};
- document.addEventListener('pointerup',e=>end(e,false));document.addEventListener('pointercancel',e=>end(e,true));
-})();
 // carte la plus proche du pointeur dans une liste (dépôt dans un interstice ou sous la dernière)
 function nearCard(z,y){const cs=[...z.querySelectorAll('.card[data-id]')].filter(c=>!c.classList.contains('dragging')&&c.offsetParent&&!c.closest('.donegrp'));if(!cs.length)return null;for(const c of cs){const r=c.getBoundingClientRect();if(y<r.top+r.height/2)return{c,cls:'dropbefore'}}return{c:cs[cs.length-1],cls:'dropafter'}}
+// dépôt dans la liste d'un projet : même geste que dans une journée (la tâche rejoint le projet à l'endroit du trait)
+function projDrop(ts,z,pid,e){if(!proj(pid))return;const nc=nearCard(z,e.clientY),hit=z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));
+ document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
+ const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>t.proj=pid);
+ const xs=projTasks(pid).filter(x=>!ts.includes(x)),b=hit&&T(hit.dataset.id);let i=b&&!ts.includes(b)?xs.indexOf(b)+(after?1:0):xs.length;if(i<0)i=xs.length;
+ xs.splice(i,0,...ts);xs.forEach((x,k)=>x.po=k);save();render();if(n0)toast((ts.length>1?ts.length+' tâches ajoutées':'Ajoutée')+' au projet « '+proj(pid).name+' »')}
 // glisser plusieurs tâches sélectionnées d'un coup
 async function dropGroup(grp,z,dz,e){
  const n=grp.length,ts=grp.map(T);
  if(dz==='cal'){const dd=z.dataset.day||cur,dt=parseYmd(dd);dt.setMinutes(calMinute(z,e.clientY));let at=+dt;
   ts.forEach(t=>{t.pinned=true;if(t.day!==dd){moveTask(t.id,dd,true);t.order=nextOrder(dd)}setBlock(t,new Date(at),true);at+=((t.est||30)*60000)});syncOrder(dd);save();render();toast(n+' tâches placées à la suite');return}
+ if(dz.startsWith('proj:')){projDrop(ts,z,dz.slice(5),e);return}
  const to=z.dataset.pz||(dz==='backlog'?'backlog':dz.startsWith('day:')?dz.slice(4):null);if(!to)return;
  if(z.dataset.pz||dz==='backlog'){ts.forEach(t=>{if(to==='backlog')t.roll=0;moveTask(t.id,to,true)});save();render();toast(to==='backlog'?n+' tâches au backlog':n+' tâches repoussées au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));if(ritual)renderRitual();return}
  const day=to,nc=nearCard(z,e.clientY),hit=e.target.closest('.card')||z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
@@ -587,8 +573,6 @@ document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('i
 function undoTimer(){if(!timerUndo)return;const t=T(timerUndo.id);if(t){t.actual=timerUndo.a;if(timerUndo.run)startTimer(t.id);save();renderFocus();render();toast('Minuteur rétabli')}timerUndo=null}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')){if(timerUndo&&Date.now()-timerUndo.at<15000)undoTimer();else undoPop();e.preventDefault()}});
 
-// clic droit sur une tâche : le même menu que l'appui long sur téléphone (monter, reporter, backlog, heure…)
-document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id],.blk[data-id]');if(!c||e.target.closest('input,textarea'))return;const t=T(c.dataset.id);if(!t)return;e.preventDefault();taskSheet(t.id)});
 
 // petite récompense visuelle quand une tâche est cochée
 function celebrate(id){requestAnimationFrame(()=>{document.querySelectorAll(`[data-id="${id}"] .chk, .chk[data-id="${id}"]`).forEach(c=>{c.classList.remove('burst');void c.offsetWidth;c.classList.add('burst');setTimeout(()=>c.classList.remove('burst'),700)});const r=document.querySelector('.dayring');if(r){r.classList.remove('bump');void r.offsetWidth;r.classList.add('bump')}})}
@@ -655,15 +639,7 @@ function paneTog(which){if(innerWidth<=760){if(which==='side')document.body.clas
 let downOnBackdrop=false;document.addEventListener('mousedown',e=>{downOnBackdrop=e.target.id==='modal'},true);
 
 // ---------- multi-sélection : agir sur plusieurs tâches d'un coup ----------
-let msel=new Set(),mselAnchor=null,lpMode=false,lpFired=false;
-// téléphone : appui long sur une tâche = sélection ; ensuite un simple toucher ajoute ou retire
-(function(){let tm=null,st=null;
- document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;const c=e.target.closest('#main .card[data-id]');if(!c||e.target.closest('.chk,button,input,textarea,select,[data-tgrip]'))return;st={x:e.clientX,y:e.clientY};clearTimeout(tm);tm=setTimeout(()=>{tm=null;lpMode=true;lpFired=true;setTimeout(()=>{lpFired=false},900);msel.add(c.dataset.id);mselAnchor=c.dataset.id;renderMsel();try{navigator.vibrate&&navigator.vibrate(15)}catch(err){}},480)},{passive:true});
- document.addEventListener('pointermove',e=>{if(tm&&st&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>6){clearTimeout(tm);tm=null}},{passive:true});
- document.addEventListener('dragstart',()=>{clearTimeout(tm);tm=null},true);
- ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(tm);tm=null},{passive:true}));
- document.addEventListener('contextmenu',e=>{if(lpFired&&e.target.closest('#main .card[data-id]')){e.preventDefault();e.stopPropagation()}},true);
-})();
+let msel=new Set(),mselAnchor=null,lpMode=false;
 function mselClick(id,range){
  const ids=[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id);
  if(range&&mselAnchor&&ids.includes(mselAnchor)){const a=ids.indexOf(mselAnchor),b=ids.indexOf(id);ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>msel.add(x))}
@@ -732,28 +708,6 @@ document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.hbf;if(!f||!hbDraft||e.target.type==='checkbox')return;hbDraft[f]=e.target.type==='number'||f==='est'?+e.target.value:e.target.value});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.hbf==='name'&&hbDraft){e.preventDefault();hbDraft.name=e.target.value;hbSave()}});
 
-/* ---------- réordonner projets, habitudes et modèles (v2.8) : poignée ⋮⋮, la liste se réarrange pendant le geste ---------- */
-let SRT=null;
-document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-sgrip]');if(!g||e.button>0)return;const it=g.closest('[data-sid]'),box=it&&it.closest('[data-sort]');if(!box||it.parentElement!==box)return;
- e.preventDefault();SRT={box,it,y0:e.clientY,pid:e.pointerId};it.classList.add('sorting');document.body.classList.add('sortingnow')});
-document.addEventListener('pointermove',e=>{if(!SRT||e.pointerId!==SRT.pid)return;e.preventDefault();const {box,it}=SRT;
- it.style.transform=`translateY(${e.clientY-SRT.y0}px)`;
- const sib=[...box.children].filter(x=>x!==it&&x.dataset.sid);
- const before=sib.find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2});
- const next=before||null;if((next&&it.nextElementSibling===next)||(!next&&it===box.lastElementChild))return;
- const first=new Map(sib.map(x=>[x,x.getBoundingClientRect().top])),top0=it.getBoundingClientRect().top-(e.clientY-SRT.y0);
- box.insertBefore(it,next);
- const top1=it.getBoundingClientRect().top-(e.clientY-SRT.y0);SRT.y0+=top1-top0;it.style.transform=`translateY(${e.clientY-SRT.y0}px)`;
- if(lvMotion())sib.forEach(x=>{const dy=first.get(x)-x.getBoundingClientRect().top;if(!dy)return;x.style.transition='none';x.style.transform=`translateY(${dy}px)`;x.offsetHeight;x.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)';x.style.transform=''})},{passive:false});
-function srtEnd(e){if(!SRT||(e&&e.pointerId!==SRT.pid))return;const {box,it}=SRT;SRT=null;it.classList.remove('sorting');document.body.classList.remove('sortingnow');it.style.transform='';
- const ids=[...box.children].map(x=>x.dataset.sid).filter(Boolean),k=box.dataset.sort,pre=undoSnap();
- if(k==='proj')ids.forEach((id,i)=>{const p=(S.projects||[]).find(x=>x.id===id);if(p)p.order=i});
- else if(k==='ptask')ids.forEach((id,i)=>{const t=T(id);if(t)t.po=i});
- else if(k==='hab')ids.forEach((id,i)=>{const h=(S.habits||[]).find(x=>x.id===id);if(h)h.order=i+1});
- else if(k==='rec'){const m=new Map(S.recurring.map(r=>[r.id,r]));S.recurring=[...ids.map(id=>m.get(id)).filter(Boolean),...S.recurring.filter(r=>!ids.includes(r.id))]}
- else if(k==='tpl'){const m=new Map((S.templates||[]).map(t=>[t.id,t]));S.templates=[...ids.map(id=>m.get(id)).filter(Boolean),...(S.templates||[]).filter(t=>!ids.includes(t.id))]}
- undoCommit(pre,'sort');save();render()}
-document.addEventListener('pointerup',srtEnd);document.addEventListener('pointercancel',srtEnd);
 
 // zoom de l'agenda : ⌘/Ctrl + molette, ou pincer sur le trackpad (qui envoie une molette avec Ctrl)
 {let zAcc=0,zT=0;document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;const z=e.target.closest&&e.target.closest('.tlin,.bigcal,.tl');if(!z)return;e.preventDefault();zAcc+=e.deltaY;const now=Date.now();if(Math.abs(zAcc)<(e.deltaMode?1:40)||now-zT<120)return;zT=now;calZoom(zAcc<0?1:-1,e.clientY);zAcc=0},{passive:false})}
