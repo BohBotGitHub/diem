@@ -96,7 +96,7 @@ document.addEventListener('click',async e=>{
   case'treego':applyTree();closeModal();render();relocateBlocks();toast('Tâches rangées dans l’arbre');break;
   case'nodemenu':nodeMenu(id);break;
   case'tvsel':treeSel=treeSel===id?null:id;if(isNarrow()&&treeSel){nodeMenu(id)}else render();break;
-  case'tvfocus':tvZ={k:1,cx:null,cy:null};treeFocus=id?(treeFocus===id?null:id):null;if(id&&!treeSel)treeSel=id;render();break;
+  case'tvfocus':tvZ={k:1,cx:null,cy:null};treeAll=!id||treeFocus===id;treeFocus=id?(treeFocus===id?null:id):null;if(id&&!treeSel)treeSel=id;render();break;
   case'tvmode':treeMode=b.dataset.m;render();break;
   case'tvaddpil':{const n={id:uid(),name:'Nouveau pilier',color:'#888780',lvl:0,parent:null,o:pillars().length};S.channels.push(n);treeColors();save();treeSel=n.id;render();break}
   case'nodedelask':closeModal();nodeDelAsk(id);break;

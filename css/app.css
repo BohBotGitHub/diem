@@ -1074,18 +1074,7 @@ body.treemap .tvwrap>.tvp{box-shadow:var(--e3)}
 .uadays button.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .ev.ua{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--mute) 16%,var(--panel)) 0 6px,color-mix(in srgb,var(--mute) 7%,var(--panel)) 6px 12px);box-shadow:inset 3px 0 0 var(--mute);color:var(--ink)}
 .mev.ua{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--mute) 16%,var(--panel)) 0 6px,color-mix(in srgb,var(--mute) 7%,var(--panel)) 6px 12px)}
-/* v1.7 arbre « étoile » */
-.tvstar .tvorb{fill:none;stroke:var(--mute);stroke-opacity:var(--o);stroke-width:1;stroke-dasharray:2 7}
-.tvstar .tvhalo{opacity:.16}
-.tvstar .tvn:hover .tvhalo{opacity:.3}
-.tvstar .tvcore circle:first-child{animation:tvpulse 4.5s ease-in-out infinite}
-@keyframes tvpulse{50%{opacity:.6}}
-.tvstar.anim .tvpaths path{stroke-dasharray:1;stroke-dashoffset:0;animation:tvdraw .9s cubic-bezier(.3,.7,.3,1) both}
 @keyframes tvdraw{from{stroke-dashoffset:1}}
-.tvstar .tvpaths path{stroke-dasharray:none}
-@media (prefers-reduced-motion:reduce){
-.tvstar.anim .tvpaths path,.tvstar .tvcore circle:first-child{animation:none}
-}
 [data-act=uaadd]{display:inline-flex;align-items:center;gap:6px}
 [data-act=uaadd] svg,.uarow svg{width:16px;height:16px;flex:none}
 .uarow{display:grid;align-items:center}
@@ -2089,3 +2078,21 @@ button.ionly .ic{width:16px;height:16px}
 .set .grid2>label>select{width:auto;max-width:60%;min-height:36px;margin:0 0 0 auto;flex:none}
 .set .grid2>label>input[type=number]{width:64px;min-height:36px;text-align:center;margin:0}
 .set .slist2+.grid2{margin-top:0;border-top:1px solid var(--line)}
+/* Design · Arbre vivant */
+.tvlive .tvtrunk{fill:#8a6f55}
+.tvlive .tvbranch{stroke:#8a6f55;stroke-width:12;stroke-linecap:round;fill:none}
+.tvlive .tvground{stroke:color-mix(in srgb,#8a6f55 40%,var(--line));stroke-width:2;fill:none}
+.tvlive .tvl{font-size:12.5px;font-weight:450;fill:var(--ink)}
+.tvlive .tvl.d2{font-size:13px;font-weight:700;fill:color-mix(in srgb,var(--c) 85%,var(--ink))}
+.tvlive .tvl.d1{font-size:16px;font-weight:700;fill:color-mix(in srgb,var(--c) 85%,var(--ink));paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.tvlive .tvc{fill:var(--c);font-weight:650}
+.tvlive .tvn:hover .tvleaf{opacity:1}
+.tvlive.anim .tvpaths path{stroke-dasharray:1;stroke-dashoffset:0;animation:tvdraw .9s cubic-bezier(.3,.7,.3,1) both}
+@media (prefers-reduced-motion:reduce){.tvlive.anim .tvpaths path{animation:none}}
+/* Design · un style par niveau (pilier, domaine, catégorie), commun aux tuiles et à l'Arbre */
+.chip.l0{font-weight:700;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.chip.l0::before{width:9px;height:9px}
+.chip.l1{font-weight:600}
+.chip.l1::before{border-radius:2px;width:9px;height:9px}
+.chip.l2::before{width:7px;height:7px}
+.chip.pc.l0{margin:0 -4px}
