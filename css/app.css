@@ -2059,3 +2059,11 @@ button.ionly .ic{width:16px;height:16px}
 .mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:var(--mute)}
 .mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
 .mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
+/* ===== Design c3 · une seule échelle d'espacement : 18 px sous l'en-tête, 28 px entre deux sections, titres de section identiques ===== */
+:root{--gap-head:18px;--gap-sec:28px}
+#main .head,#main .head.tight{margin-bottom:var(--gap-head)}
+#main .prsec,#main .stsec h2{font-size:17px;font-weight:650;margin:var(--gap-sec) 0 10px}
+#main .head+.prsec,#main .head+.row .prsec,#main .stsec h2{margin-top:0}
+#main .recsec{margin:var(--gap-sec) 0 10px}
+#main .recsec .prsec{margin:0}
+#main .kpis,#main .stsec{margin-bottom:var(--gap-sec)}
