@@ -1,11 +1,14 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
-  ['v3.3 · Clic droit partout','Clic droit (ou appui long, souris ou doigt) sur une tâche, un projet, une routine ou une habitude : son menu, avec les mêmes flèches ⤒ ↑ ↓ ⤓ pour le ranger.','habits'],
-  ['v3.3 · Projets comme Aujourd’hui','Glisse une tâche de projet comme dans Aujourd’hui (la tuile entière, plus de double poignée). Dépose-la sur « Aujourd’hui » ou « Plus tard » dans le menu de gauche.','projects'],
-  ['v3.3 · Glisser à la souris','Habitudes, routines et projets se glissent aussi par la ligne entière, pas seulement par la poignée ⋮⋮ (au téléphone : la poignée).','habits'],
-  ['v3.3 · Plus fluide','L’écran n’est plus redessiné en entier à chaque action : tape dans « Ajouter une tâche à ce projet », coche une tâche ailleurs : le champ garde ce que tu tapes.','projects']];
- const K='diem.demo33.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  ['v3.4 · Replier les projets','Dans Projets, la flèche à gauche du nom replie le projet (ou « Tout replier » en haut). Glisse une tâche sur un projet replié : elle y entre.','projects'],
+  ['v3.4 · Catégorie du projet','Ajoute une tâche dans un projet : elle prend la catégorie du projet.','projects'],
+  ['v3.4 · Sous-tâche → tâche','Clic droit (ou appui long) sur une sous-tâche → « En faire une tâche ».','today'],
+  ['v3.4 · Sélection multiple','Sélectionne 2 tâches (⌘/Ctrl-clic), puis clic droit sur l’une : le même menu, appliqué aux deux. Sur 2 projets ou 2 routines : une barre d’actions.','today'],
+  ['v3.4 · Indisponibilités','Réglages › Indisponibilités : fixe l’heure d’une tâche dans un créneau indisponible : elle passe juste après, avec un message.','settings'],
+  ['v3.4 · Occupé ou en veille','Réglages › Agendas de boulot : chaque agenda est soit « Occupé », soit « En veille », sans troisième choix.','settings'],
+  ['v3.4 · Logo','Replie le menu de gauche avec son bouton, puis touche « > » : le logo reste visible.','today']];
+ const K='diem.demo34.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}

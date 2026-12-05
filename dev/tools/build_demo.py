@@ -5,6 +5,7 @@ R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'));D=sys.argv[
 shutil.rmtree(D,ignore_errors=True);os.makedirs(D)
 for x in ('js','css'):shutil.copytree(f'{R}/{x}',f'{D}/{x}')
 shutil.copy(f'{R}/about.html',f'{D}/about.html')
+for x in ('lampe.svg','lampe-192.png'):shutil.copy(f'{R}/{x}',f'{D}/{x}')
 for f in os.listdir(f'{R}/dev/demo'):shutil.copy(f'{R}/dev/demo/{f}',f'{D}/{f}')
 s=open(f'{R}/index.html').read()
 s=re.sub(r'<link rel="manifest"[^>]*>','',s)
