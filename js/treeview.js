@@ -1,29 +1,63 @@
 // Diem — vue « Arbre » (diagramme radial éditable), sélecteur de catégorie, suppression avec transfert
-let treeAll=false,treeFocus=null,treeSel=null,treeMode=null,tvPrevView=null;
+let treeFocus=null,treeSel=null,treeMode=null,tvPrevView=null;
 const isNarrow=()=>window.innerWidth<760;
-// « Arbre vivant » (choix de Jonathan, 5/12) : tronc, branches = piliers, rameaux = domaines, feuilles = catégories (taille = tâches en cours)
+/* ---------- disposition radiale ---------- */
+function treeLayout(){
+ const R=[0,92,190,280];
+ const vis=n=>{ // enfants visibles d'un nœud selon le focus
+  const ks=kids(n?n.id:null);if(!treeFocus)return ks;
+  const f=node(treeFocus);if(!f)return ks;const fp=pathOf(f.id).map(x=>x.id);
+  if(!n)return ks;
+  if(n.lvl===0)return fp[0]===n.id?ks:[];
+  if(n.lvl===1)return f.lvl===0||fp.includes(n.id)?ks:[];
+  return ks;
+ };
+ const leaves=[],items=[];
+ (function walk(n,depth,group){const ch=vis(n);if(n){const it={n,depth,kids:[]};items.push(it);if(!ch.length){it.leaf=true;leaves.push({it,group})}}ch.forEach(c=>walk(c,depth+1,depth===0?c.id:group))})(null,0,null);
+ // un espace entre deux piliers pour bien séparer les arbres
+ let slots=0,prev=null;const pos=new Map();
+ for(const l of leaves){if(prev!==null&&l.group!==prev)slots+=0.9;pos.set(l.it,slots);slots+=1;prev=l.group}
+ const total=Math.max(slots,1),ang=s=>(s+0.5)/total*2*Math.PI;
+ const byId=new Map(items.map(it=>[it.n.id,it]));
+ for(let i=items.length-1;i>=0;i--){const it=items[i];
+  if(it.leaf)it.a=ang(pos.get(it));else{const cs=items.filter(x=>x.n.parent===it.n.id&&byId.has(x.n.id));it.a=(Math.min(...cs.map(c=>c.a))+Math.max(...cs.map(c=>c.a)))/2;it.span=[Math.min(...cs.map(c=>c.a)),Math.max(...cs.map(c=>c.a))]}
+  it.r=R[it.depth];
+ }
+ return items;
+}
+const P2=(a,r)=>[r*Math.sin(a),-r*Math.cos(a)];
 function treeSvg(){
- const cnt={};for(const t of S.tasks)if(!t.done)for(const p of pathOf(t.channel))cnt[p.id]=(cnt[p.id]||0)+1;
- const fp=treeFocus&&node(treeFocus)?pathOf(treeFocus).map(x=>x.id):null,open=p=>!fp||fp[0]===p.id;
- const ps=pillars(),units=ps.reduce((n,p)=>n+(open(p)?Math.max(1,kids(p.id).length):.8),0)+(ps.length-1)*.7,W=Math.max(fp?460:700,units*118),cw=W/units;
- const sel=id=>treeSel===id,A=(id,lvl)=>`class="tvl d${lvl}${sel(id)?' sel':''}" data-act="tvsel" data-id="${esc(id)}"`;
- let minY=-60,paths=`<path class="tvtrunk" d="M-30,430C-20,360 -15,290 -11,235L11,235C15,290 20,360 30,430Z"/>`,nodes='',labels='',x=-W/2;
- for(const p of ps){const ds=open(p)?kids(p.id):[],w=open(p)?Math.max(1,ds.length):.8,px=x+cw*w/2,py=120,pc=esc(p.color||'#888');
-  paths+=`<path class="tvbranch" d="M0,240C0,170 ${px*.6},${py+60} ${px},${py}" pathLength="1"/>`;
-  const mx=Math.max(0,...ds.map(d=>kids(d.id).length)),top=-44-mx*36;if(ds.length)minY=Math.min(minY,top);
-  ds.forEach((d,j)=>{const dx=x+cw*(j+.5),dy=-10,cs=kids(d.id),dc=esc(d.color||p.color||'#888');
-   paths+=`<path d="M${px},${py}C${px},${py-60} ${dx},${dy+60} ${dx},${dy}L${dx},${top+14}" stroke="${dc}" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8" pathLength="1"/>`;
-   cs.forEach((c,k)=>{const side=k%2?-1:1,ly=dy-34-k*36,v=cnt[c.id]||0,r=8+Math.min(7,Math.sqrt(v)*2.6),lx=dx+side*(r+3),cc=esc(c.color||d.color||'#888');
-    nodes+=`<g class="tvn${sel(c.id)?' sel':''}" data-act="tvsel" data-id="${esc(c.id)}"><circle cx="${lx}" cy="${ly}" r="${r+6}" fill="transparent"/><ellipse class="tvleaf" cx="${lx}" cy="${ly}" rx="${r}" ry="${(r*.55).toFixed(1)}" transform="rotate(${side*-28} ${lx} ${ly})" fill="${cc}" opacity="${v?.95:.32}"${sel(c.id)?' stroke="var(--ink)" stroke-width="2"':''}/></g>`;
-    const tx=lx+side*(r+5),nb=v?` <tspan class="tvc">${v}</tspan>`:'',li=c.name.lastIndexOf(' '),ln=c.name.length>12&&li>0?[c.name.slice(0,li),c.name.slice(li+1)]:null;
-    labels+=`<text ${A(c.id,3)} x="${tx}" y="${ly+4}" text-anchor="${side>0?'start':'end'}" style="--c:${cc}"${v?'':' opacity=".7"'}>${ln?`<tspan x="${tx}" dy="-7">${esc(ln[0])}</tspan><tspan x="${tx}" dy="14">${esc(ln[1])}${nb}</tspan>`:esc(c.name)+nb}</text>`});
-   nodes+=`<g class="tvn${sel(d.id)?' sel':''}" data-act="tvsel" data-id="${esc(d.id)}"><circle cx="${dx}" cy="${dy}" r="11" fill="transparent"/><circle cx="${dx}" cy="${dy}" r="5" fill="${dc}"${sel(d.id)?' stroke="var(--ink)" stroke-width="2"':''}/></g>`;
-   labels+=`<text ${A(d.id,2)} x="${dx}" y="${top-2}" text-anchor="middle" style="--c:${dc}">${esc(d.name)}</text>`});
-  nodes+=`<g class="tvn${sel(p.id)?' sel':''}" data-act="tvsel" data-id="${esc(p.id)}"><circle cx="${px}" cy="${py}" r="14" fill="transparent"/><circle cx="${px}" cy="${py}" r="7" fill="${pc}"${sel(p.id)?' stroke="var(--ink)" stroke-width="2.5"':''}/>${!open(p)&&kids(p.id).length?`<circle cx="${px}" cy="${py}" r="13" fill="none" stroke="${pc}" stroke-dasharray="3 3"/>`:''}</g>`;
-  labels+=`<text ${A(p.id,1)} x="${px}" y="${py+34}" text-anchor="middle" style="--c:${pc}">${esc(p.name)}${cnt[p.id]?` <tspan class="tvc">${cnt[p.id]}</tspan>`:''}</text>`;
-  x+=cw*(w+.7)}
- const g=`<path class="tvground" d="M${-W/2-60},430Q0,414 ${W/2+60},430"/>`;
- return `<svg class="tvsvg tvlive${tvPrevView!=='tree'?' anim':''}" viewBox="${-W/2-110} ${minY-40} ${W+220} ${470-minY}" role="img" aria-label="Arbre des catégories">${g}<g class="tvpaths">${paths}</g>${nodes}${labels}</svg>`;
+ const items=treeLayout(),cnt={};
+ for(const t of S.tasks)if(!t.done)for(const p of pathOf(t.channel))cnt[p.id]=(cnt[p.id]||0)+1;
+ const link=(pa,pr,ca,cr)=>{const [x0,y0]=P2(pa,pr),[x1,y1]=P2(ca,pr),[x2,y2]=P2(ca,cr);return pr?`M${x0},${y0}A${pr},${pr} 0 0 ${ca>pa?1:0} ${x1},${y1}L${x2},${y2}`:`M0,0L${x2},${y2}`};
+ const byId=new Map(items.map(it=>[it.n.id,it]));
+ let paths='',dots='',labels='';const placed=[];
+ for(const it of items){
+  const par=it.n.parent?byId.get(it.n.parent):null,col=esc(it.n.color||'#888');
+  paths+=`<path d="${link(par?par.a:it.a,par?par.r:0,it.a,it.r)}" stroke="${col}" stroke-width="${[0,4.2,2.8,1.8][it.depth]}" stroke-opacity="${[1,.95,.8,.6][it.depth]}" stroke-linecap="round" fill="none" pathLength="1"/>`;
+  const [x,y]=P2(it.a,it.r),sel=treeSel===it.n.id;
+  dots+=`<g class="tvn${sel?' sel':''}" data-act="tvsel" data-id="${esc(it.n.id)}"><circle cx="${x}" cy="${y}" r="${sel?11:[0,8,6,5][it.depth]+4}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${it.depth===3?Math.min(9,5.5+Math.sqrt(cnt[it.n.id]||0)*1.4):[0,9,6.5][it.depth]}" fill="${col}"${sel?' stroke="var(--ink)" stroke-width="2.5"':' stroke="var(--panel)" stroke-width="1.5"'}/>${it.leaf&&it.depth<3&&kids(it.n.id).length?`<circle cx="${x}" cy="${y}" r="${[0,12,10][it.depth]}" fill="none" stroke="${col}" stroke-dasharray="3 3"/>`:''}</g>`;
+  const name=esc(it.n.name)+(cnt[it.n.id]&&it.depth===3?` <tspan class="tvc">(${cnt[it.n.id]})</tspan>`:'');
+  if(it.leaf){
+   // libellés toujours horizontaux, ancrés du côté où ils partent
+   const sn=Math.sin(it.a),base=it.r+(it.depth===3?12:16),anc=sn>0.06?'start':sn<-0.06?'end':'middle',fs=it.depth===3?15:16.5,w=(it.n.name.length+(cnt[it.n.id]?4:0))*fs*0.56,h=fs*1.25;
+   // on écarte le libellé vers l'extérieur tant qu'il chevauche un libellé déjà posé
+   let lr=base,lx,ly,dy,box;for(let g=0;g<8;g++){[lx,ly]=P2(it.a,lr);dy=anc==='middle'?(Math.cos(it.a)>0?-4:14):5;const x0=anc==='start'?lx:anc==='end'?lx-w:lx-w/2,y0=ly+dy-h*0.8;box=[x0,y0,x0+w,y0+h];if(!placed.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))break;lr+=14}
+   placed.push(box);const stag=lr-base;
+   if(stag)paths+=`<path d="M${P2(it.a,it.r+5).join(',')}L${P2(it.a,lr-6).join(',')}" stroke="${col}" stroke-width="1" opacity=".45"/>`;
+   labels+=`<text class="tvl d${it.depth} ${sel?' sel':''}" data-act="tvsel" data-id="${esc(it.n.id)}" x="${lx.toFixed(1)}" y="${(ly+dy).toFixed(1)}" text-anchor="${anc}" style="--c:${col}">${name}${it.depth<3&&kids(it.n.id).length?' +':''}</text>`}
+  else{const [lx,ly]=P2(it.a,it.r);labels+=`<text class="tvl d${it.depth} ${sel?' sel':''}" data-act="tvsel" data-id="${esc(it.n.id)}" x="${lx}" y="${ly-(it.depth===1?14:11)}" text-anchor="middle" style="--c:${col}">${esc(it.n.name)}</text>`}
+ }
+ // décor « étoile » : orbites, secteur coloré par pilier, cœur lumineux
+ const R=[0,92,190,280];let deco=R.slice(1).map((r,i)=>`<circle class="tvorb" r="${r}" style="--o:${.5-i*.12}"/>`).join('');
+ const arc=(a0,a1,r0,r1)=>{const [x0,y0]=P2(a0,r1),[x1,y1]=P2(a1,r1),[x2,y2]=P2(a1,r0),[x3,y3]=P2(a0,r0),lg=a1-a0>Math.PI?1:0;return `M${x0},${y0}A${r1},${r1} 0 ${lg} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${lg} 0 ${x3},${y3}Z`};
+ let defs='';
+ for(const it of items.filter(x=>x.depth===1)){const col=esc(it.n.color||'#888'),gid='tvg'+esc(it.n.id).replace(/[^a-z0-9]/gi,'');const sp=it.span||[it.a,it.a],pad=.13;
+  defs+=`<radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="330"><stop offset="0" stop-color="${col}" stop-opacity=".02"/><stop offset=".55" stop-color="${col}" stop-opacity=".09"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
+}
+ const core=`<g class="tvcore"><path d="M0,-15 L3.2,-3.2 L15,0 L3.2,3.2 L0,15 L-3.2,3.2 L-15,0 L-3.2,-3.2Z" fill="var(--acc)"/><circle r="3.2" fill="var(--panel)"/></g>`;
+ defs+=`<radialGradient id="tvcoreg"><stop offset="0" stop-color="var(--acc)" stop-opacity=".45"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></radialGradient>`;
+ return `<svg class="tvsvg tvstar${tvPrevView!=='tree'?' anim':''}" viewBox="-580 -400 1160 800" role="img" aria-label="Arbre des catégories"><defs>${defs}</defs>${deco}<g class="tvpaths">${paths}</g>${core}${dots}${labels}</svg>`;
 }
 /* ---------- panneau d'édition du nœud choisi ---------- */
 function tvPanel(){
@@ -47,7 +81,6 @@ function tvPanel(){
 }
 function viewTree(){
  if(!hasTree())return `<div class="head"><div><h1>Arbre des catégories</h1></div></div><div class="empty">Tes tâches utilisent encore les anciennes catégories Sunsama.<br><button class="pri" data-act="treeask" style="margin-top:10px">Passer à l’arbre</button></div>`;
- if(window.innerWidth<=900&&!treeFocus&&!treeAll&&pillars().length)treeFocus=pillars()[0].id; // petit écran : un arbre à la fois, lisible (« Tout » reste au choix)
  const mode=treeMode||'map';
  const tabs=`<div class="seg tvtabs"><button class="sm${!treeFocus?' on':''}" data-act="tvfocus" data-id="">Tout</button>${pillars().map(p=>`<button class="sm${treeFocus&&pillarOf(treeFocus)&&pillarOf(treeFocus).id===p.id?' on':''}" data-act="tvfocus" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><i class="pdot"></i>${esc(p.name)}</button>`).join('')}</div>`;
  const rn=refineCands().length,refine=rn?`<button class="sm tvrefine" data-act="refine" ${aiOn()?`title="${rn} tâche${rn>1?'s':''} à classer ou rangée${rn>1?'s':''} seulement dans un domaine : le Génie propose une catégorie"`:'disabled title="Ajoute ta clé Claude dans Réglages"'}>${ico('wand')}<span>${rn} à classer · Affiner</span></button>`:'';
@@ -55,7 +88,7 @@ function viewTree(){
  return `<div class="head tvhead"><div><h1>Arbre</h1></div></div>
  <div class="tvbar">${tabs}<span class="sp"></span>${refine}${modeSeg}</div>
  ${dupBanner()}
- ${mode==='map'?`<div class="tvwrap"><div class="tvmap"><div class="tvzoom" role="group" aria-label="Zoom du diagramme"><button data-act="tvz" data-v="out" title="Dézoomer" aria-label="Dézoomer">−</button><b>100 %</b><button data-act="tvz" data-v="in" title="Zoomer" aria-label="Zoomer">+</button><button data-act="tvz" data-v="fit" title="Tout voir" aria-label="Tout voir">⤢</button></div>${treeSvg()}<p class="tvleg">feuille plus grosse et chiffre = tâches en cours · cercle pointillé = branche repliée · molette ou pincement pour zoomer, glisser pour déplacer</p></div>${tvPanel()}</div>`:`<div class="tvlist">${tvList()}</div>`}`;
+ ${mode==='map'?`<div class="tvwrap"><div class="tvmap"><div class="tvzoom" role="group" aria-label="Zoom du diagramme"><button data-act="tvz" data-v="out" title="Dézoomer" aria-label="Dézoomer">−</button><b>100 %</b><button data-act="tvz" data-v="in" title="Zoomer" aria-label="Zoomer">+</button><button data-act="tvz" data-v="fit" title="Tout voir" aria-label="Tout voir">⤢</button></div>${treeSvg()}<p class="tvleg"><span>(3)</span> = tâches en cours · cercle pointillé = arbre replié · molette ou pincement pour zoomer, glisser pour déplacer</p></div>${tvPanel()}</div>`:`<div class="tvlist">${tvList()}</div>`}`;
 }
 function tvList(){
  const ps=treeFocus?[pillarOf(treeFocus)]:pillars();
@@ -135,7 +168,7 @@ function pickTaskCat(id,reopen){
 // le diagramme occupe toute la place : cadrage serré sur son contenu, puis zoom et déplacement
 let tvZ={k:1,cx:null,cy:null},tvFit=null;
 function tvApply(){const sv=document.querySelector('#main .tvsvg');if(!sv||!tvFit)return;const F=tvFit,k=tvZ.k,w=F.w/k,h=F.h/k,cx=tvZ.cx??F.x+F.w/2,cy=tvZ.cy??F.y+F.h/2;sv.setAttribute('viewBox',`${cx-w/2} ${cy-h/2} ${w} ${h}`);const z=document.querySelector('#main .tvzoom b');if(z)z.textContent=Math.round(k*100)+' %'}
-function fitTree(){const sv=document.querySelector('#main .tvsvg');if(!sv)return;try{const b=sv.getBBox(),p=18;tvFit={x:b.x-p,y:b.y-p,w:b.width+2*p,h:b.height+2*p};tvApply()}catch(e){}}
+function fitTree(){const sv=document.querySelector('#main .tvsvg');if(!sv)return;try{sv.setAttribute('viewBox','-580 -400 1160 800');const b=sv.getBBox(),p=18;tvFit={x:b.x-p,y:b.y-p,w:b.width+2*p,h:b.height+2*p};tvApply()}catch(e){}}
 function tvZoomBy(f,px,py){if(!tvFit)return;const sv=document.querySelector('#main .tvsvg');const k0=tvZ.k,k=Math.max(1,Math.min(6,k0*f));if(k===k0)return;
  const vb=sv.viewBox.baseVal,cx0=vb.x+vb.width/2,cy0=vb.y+vb.height/2;let ax=cx0,ay=cy0;
  if(px!=null){const r=sv.getBoundingClientRect(),m=sv.getScreenCTM().inverse(),pt=new DOMPoint(px,py).matrixTransform(m);ax=pt.x;ay=pt.y}
