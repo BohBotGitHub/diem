@@ -119,7 +119,7 @@ function runFlow(){
  if(!flowOn())return;inFlow=true;let n=0;
  try{n+=rollOver();n+=scheduleDue();const t0=today(),days=new Set([t0,addDays(t0,1)]);if(cur>t0)days.add(cur);if(view==='week'){const w=monday(cur);for(let i=0;i<7;i++){const x=addDays(w,i);if(x>=t0)days.add(x)}}if(layout==='cal')bigDays().forEach(x=>{if(x>=t0)days.add(x)});for(const d of days)n+=planFlow(d)}
  finally{inFlow=false}
- if(n){lsSet(KEY,JSON.stringify(S));if(!rz&&!drag)render()}
+ if(n){persist();if(!rz&&!drag)render()}
 }
 const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permission==='granted';
 function notify(key,title,body){

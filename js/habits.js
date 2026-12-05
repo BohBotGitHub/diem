@@ -101,7 +101,7 @@ function hbEdit(id){
  const h=id?H(id):null;hbDraft=h?JSON.parse(JSON.stringify(h)):{id:null,name:'',kind:'build',freq:'daily',days:[1,2,3,4,5],n:3,channel:null,icon:'spark',est:0,toDay:false,paused:false};hbEditRender()}
 function hbEditRender(){
  const h=hbDraft;
- showModal(`<div class="rit hbed"><div class="mhead"><h2>${h.id?'Modifier l’habitude':'Nouvelle habitude'}</h2><button class="x" data-act="close" aria-label="Fermer">×</button></div>
+ showModal(`<div class="rit hbed"><div class="mhead"><h2>${h.id?'Modifier l’habitude':'Nouvelle habitude'}</h2><button class="x" data-act="close" aria-label="Fermer">×</button></div>${h.id?sortRow('hab',h.id):''}
  <label class="full">Nom<input data-hbf="name" value="${esc(h.name)}" placeholder="Ex. : 5 min de piano" autocomplete="off"></label>
  <div class="seg" role="radiogroup" aria-label="Type"><button class="${h.kind!=='quit'?'on':''}" data-act="hbset" data-k="kind" data-v="build">À prendre</button><button class="${h.kind==='quit'?'on':''}" data-act="hbset" data-k="kind" data-v="quit">À arrêter</button></div>
  <h4>Fréquence</h4>
@@ -156,7 +156,7 @@ function hbStatsHtml(){
 
 // routine : modifier, en faire une habitude (tâche avec sous-tâches), supprimer
 function recSheet(id){const r=(S.recurring||[]).find(x=>x.id===id);if(!r)return;
- showModal(`<div class="rit recsheet"><button class="sheetx" data-act="close" aria-label="Fermer">×</button><h2>Routine</h2>
+ showModal(`<div class="rit recsheet"><button class="sheetx" data-act="close" aria-label="Fermer">×</button><h2>Routine</h2>${sortRow('rec',r.id)}
  <label>Titre<input data-rf="title" data-rid="${r.id}" value="${esc(r.title)}"></label>
  <div class="grid2"><label>Répéter<select data-rf="rule" data-rid="${r.id}">${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>
  ${r.rule==='weekly'?`<label>Le<select data-rf="dow" data-rid="${r.id}">${DOWS.map((d,i)=>`<option value="${i}" ${(r.dow||0)===i?'selected':''}>${d}</option>`).join('')}</select></label>`:''}

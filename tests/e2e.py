@@ -34,6 +34,8 @@ class Google:
         self.ver = 0
         self.downloads = 0
         self.inbox = {}
+        self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
+        self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
         self.add('primary', 'Déjeuner', at(12, 30), at(13, 30), transparent=True)
         self.add('primary', 'Dentiste', at(10, 0, 1), at(11, 0, 1))
@@ -59,6 +61,18 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if '/drive/v3/files' in path and 'diem-archive.json' in qq and m == 'GET':
+            return J({'files': [{'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'}] if self.arch is not None else []})
+        if path.endswith('/files/fa') and 'alt=media' in req.url:
+            return J(self.arch or [])
+        if ('/upload/drive/v3/files/fa' in path) or ('/upload/drive/v3/files' in path and 'diem-archive.json' in (req.post_data or '')):
+            data = req.post_data or ''
+            if 'multipart' in (req.headers.get('content-type') or ''):
+                bnd = req.headers['content-type'].split('boundary=')[1]
+                parts = [x for x in data.split('--' + bnd) if x.strip() and x.strip() != '--']
+                data = parts[-1].split('\r\n\r\n', 1)[1].rsplit('\r\n', 1)[0]
+            self.arch = json.loads(data); self.aver += 1
+            return J({'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'})
         if '/drive/v3/files' in path and 'boîte de réception' in qq:
             return J({'files': [{'id': 'fold'}]})
         if '/drive/v3/files' in path and "'fold' in parents" in qq:
@@ -114,7 +128,7 @@ def test(name):
             try:
                 fn(ctx); RESULTS.append((name, True, ''))
             except Exception as e:
-                RESULTS.append((name, False, f'{type(e).__name__}: {e}\n' + ''.join(traceback.format_tb(e.__traceback__)[-2:])))
+                RESULTS.append((name, False, f'{type(e).__name__}: {e}\n' + ''.join([x for x in traceback.format_tb(e.__traceback__) if "e2e.py" in x][-2:])))
         run.__name__ = name; TESTS.append(run); return run
     return deco
 TESTS = []
@@ -127,6 +141,8 @@ def new_page(b, w=1440, h=900, clock=None, real=False, google=None, claude=False
     pg.route('https://fonts.googleapis.com/**', lambda r: r.abort())
     pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
     if google: pg.route('https://www.googleapis.com/**', google.route)
+    else: pg.route('https://www.googleapis.com/**', lambda r: r.abort())   # jamais le vrai Google pendant les tests
+    pg.route('https://accounts.google.com/**', lambda r: r.abort())
     if claude: pg.route('https://api.anthropic.com/**', claude_route)
     if clock: pg.clock.install(time=clock)
     elif not real: pg.clock.set_fixed_time(at(10, 0))
@@ -340,13 +356,28 @@ def _(c):
     assert st(pg, "S.tasks.filter(t=>t.title==='Routine du matin'&&t.day===today()&&t.subtasks.length===2).length") == 1
     assert not errs, errs; ctx.close()
 
+def fake_sunsama():
+    """Export Sunsama fictif (mêmes colonnes que le vrai), dates relatives à aujourd’hui."""
+    import csv, io, tempfile
+    cols = ['id','text','channel','context','sequenceRule','startDate','completedDate','timeEstimate','actualTimeSeconds','notes','subtasks','createdAt','latestDailyPriority','scheduledTime','objective']
+    rows = []
+    for i in range(8):   # une habitude ancienne : historique + suggestion de routine
+        day = d(-70 - 7 * i)
+        rows.append({'id': f'l{i}', 'text': 'Faire la lessive', 'channel': '#Maison', 'context': 'Perso', 'sequenceRule': 'every week on saturday', 'startDate': day, 'completedDate': day + 'T10:00:00Z', 'timeEstimate': '30', 'actualTimeSeconds': '1900'})
+    rows.append({'id': 'p1', 'text': 'Préparer la réunion', 'channel': '#Bureau', 'context': 'Pro', 'startDate': d(0), 'timeEstimate': '45', 'subtasks': json.dumps([{'title': 'Ordre du jour'}]), 'notes': '<p>Salle B</p>', 'latestDailyPriority': 'Priority'})
+    rows.append({'id': 'p2', 'text': 'Lire un article', 'channel': '#Lecture', 'context': 'Perso', 'timeEstimate': '20'})
+    rows.append({'id': 'p3', 'text': 'Daily planning', 'channel': '', 'context': '', 'startDate': d(-1), 'completedDate': d(-1) + 'T08:00:00Z'})
+    f = io.StringIO(); w = csv.DictWriter(f, fieldnames=cols); w.writeheader()
+    for r in rows: w.writerow({k: r.get(k, '') for k in cols})
+    path = os.path.join(tempfile.gettempdir(), 'diem-test-sunsama.csv'); open(path, 'w').write(f.getvalue()); return path
+
 @test('Import Sunsama, réimport sans doublon, statistiques, suggestions de routines, recherche historique')
 def _(c):
-    if not CSV: raise RuntimeError('export Sunsama introuvable')
+    csv_path = CSV or fake_sunsama()
     ctx, pg, errs = new_page(c['b'])
-    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', CSV); pg.wait_for_selector('.rit h2')
+    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', csv_path); pg.wait_for_selector('.rit h2')
     n1 = st(pg, 'S.tasks.length+S.archive.length'); pg.click('[data-act="close"]')
-    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', CSV); pg.wait_for_selector('.rit h2')
+    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', csv_path); pg.wait_for_selector('.rit h2')
     assert st(pg, 'S.tasks.length+S.archive.length') == n1, 'doublons au réimport'
     pg.click('[data-act="close"]'); pg.goto(BASE + '#stats'); pg.wait_for_timeout(500)
     txt = pg.inner_text('#main')
@@ -1253,7 +1284,7 @@ def _(c):
     assert pg.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(23, 23, 22)'
     assert not errs, errs; ctx.close()
 
-@test('v1.7 : croix du menu clic droit, appui long à la souris')
+@test('v1.7 : croix du menu clic droit, appui long à la souris = clic droit (v3.3)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.tasks.push(mk({id:'q1',title:'Un',day:today(),order:-2}),mk({id:'q2',title:'Deux',day:today(),order:-1}));save();render()}"); tick(pg, 150)
@@ -1262,6 +1293,8 @@ def _(c):
     pg.click('#modal .sheetx'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
+    pg.click('#modal [data-act="sheetsel"]'); tick(pg, 150)
     assert st(pg, "[...msel]") == ['q1'] and pg.locator('#modal:not(.hidden)').count() == 0
     pg.wait_for_timeout(950); pg.click('#main .card[data-id="q2"] .ctitle'); tick(pg, 100)
     assert set(st(pg, "[...msel]")) == {'q1', 'q2'}
@@ -1355,7 +1388,7 @@ def _(c):
     def claude(route):
         seen['body'] = route.request.post_data; return claude_route(route)
     # sans accès Gmail : pas de bouton
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 0
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
@@ -1363,7 +1396,7 @@ def _(c):
     ctx.close()
     # avec accès Gmail
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.readonly'")
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.route('https://gmail.googleapis.com/**', gmail); pg.unroute('https://api.anthropic.com/**'); pg.route('https://api.anthropic.com/**', claude)
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
@@ -2106,13 +2139,19 @@ def _(c):
     tick(pg, 200)
     ids = st(pg, "projTasks('PX').map(t=>t.title)"); assert ids == ['Vider l’atelier','Peindre l’atelier','Ranger l’atelier'], ids
     last = st(pg, "projTasks('PX')[2].id")
-    pg.click(f'#main .pti[data-sid="{last}"] .ctitle', button='right'); tick(pg, 150)
+    pg.click(f'#main .pti[data-pt="{last}"] .ctitle', button='right'); tick(pg, 150)
     pg.click('#modal [data-act="mvtop"]'); tick(pg, 150)
     assert st(pg, "projTasks('PX')[0].id") == last
-    # poignée : le premier redescend en dernier
-    g = pg.locator(f'#main .pti[data-sid="{last}"] [data-sgrip]').bounding_box(); dst = pg.locator('#main #proj-PX .pti').nth(2).bounding_box()
+    # v3.3 : même glisser que dans Aujourd’hui (la tuile entière à la souris) : le premier redescend en dernier
+    g = pg.locator(f'#main .card[data-id="{last}"] .ctitle').bounding_box(); dst = pg.locator('#main #proj-PX .card[data-id]').nth(2).bounding_box()
     pg.mouse.move(g['x']+4, g['y']+8); pg.mouse.down(); pg.mouse.move(g['x']+4, dst['y']+dst['height']-4, steps=10); pg.mouse.up(); tick(pg, 150)
     assert st(pg, "projTasks('PX')[2].id") == last, st(pg, "projTasks('PX').map(t=>t.title)")
+    # v3.3 : clic droit sur le projet = son menu, avec les mêmes flèches que pour une tâche
+    pg.evaluate("()=>{S.projects.push({id:'PY',name:'Second',end:null,done:false,order:9});S.projects.find(p=>p.id==='PX').order=0;save();render()}"); tick(pg, 150)
+    pg.click('#main #proj-PY .projmeta', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) [data-act="srtmv"][data-d="top"]').count() == 1
+    pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
+    assert pg.locator('#main section.proj').first.get_attribute('data-sid') == 'PY'
     # Plus tard : le projet reste groupé, même trié par échéance
     # Plus tard : chaque tri fait ses groupes (comme les catégories)
     pg.evaluate("()=>{lsSet('diem.blsort','proj');go('backlog')}"); tick(pg, 150)
@@ -2289,21 +2328,102 @@ def _(c):
     assert st(pg, "T('rr').day") != st(pg, "today()")
     assert not errs, errs; ctx.close()
 
+@test('v3.3 : gestes communs — clic droit = appui long sur habitudes, routines et projets, glisser à la souris et au doigt')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];
+      S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}""")
+    tick(pg, 200)
+    # clic droit sur une habitude : son éditeur, avec les flèches d’ordre
+    pg.click('#main .hbcard[data-hb="h2"] .hbname', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .hbed').count() == 1
+    pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
+    assert st(pg, "S.habits.slice().sort((a,b)=>a.order-b.order)[0].id") == 'h2'
+    # glisser une routine à la souris, par n’importe où sur la ligne
+    a = pg.locator('#main .recrow[data-sid="R2"] b').bounding_box(); b = pg.locator('#main .recrow[data-sid="R1"]').bounding_box()
+    pg.mouse.move(a['x'] + 5, a['y'] + 5); pg.mouse.down(); pg.mouse.move(a['x'] + 5, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 150)
+    ids = st(pg, "S.recurring.map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
+    assert pg.locator('#modal:not(.hidden)').count() == 0, 'le relâcher ne doit pas ouvrir la routine'
+    assert not errs, errs; ctx.close()
+    # téléphone : appui long sur une routine = son menu (comme le clic droit)
+    ctx, pg, errs = new_page(c['b'], 390, 844, clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10});genRecurring();save();go('habits')}"""); tick(pg, 200)
+    cdp = ctx.new_cdp_session(pg); cdp.send('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 1})
+    pg.locator('#main .recrow[data-sid="R1"]').scroll_into_view_if_needed()
+    bb = pg.locator('#main .recrow[data-sid="R1"] b').bounding_box(); x, y = bb['x'] + 10, bb['y'] + 5
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(700)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .recsheet').count() == 1
+    assert not errs, errs; ctx.close()
+
+@test('v3.3 : affichage partiel — l’écran mis à jour est identique à un écran redessiné, le champ en saisie garde la main')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
+      d.innerHTML=layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
+    for v in ['today', 'week', 'backlog', 'habits', 'projects', 'settings', 'today']:
+        pg.evaluate(f"()=>go('{v}')"); tick(pg, 150)
+        ids = st(pg, "dayTasks(today()).map(t=>t.id)")
+        if ids: pg.evaluate(f"()=>{{const t=T('{ids[0]}');t.done=!t.done;save();render()}}"); tick(pg, 100)
+        assert pg.evaluate(same), v
+    # un champ en cours de saisie n’est ni remplacé ni vidé par un rafraîchissement
+    pg.evaluate("()=>go('projects')"); pg.evaluate("()=>{S.projects=S.projects||[];S.projects.push({id:'PZ',name:'Atelier',end:null,done:false});save();render()}"); tick(pg, 150)
+    inp = pg.locator('#main [data-keep="pj-PZ"]'); inp.click(); pg.keyboard.type('Peindre')
+    h0 = pg.evaluate("()=>{window.__in=document.activeElement;return 1}")
+    pg.evaluate("()=>render()"); tick(pg, 100)
+    assert pg.evaluate("()=>document.activeElement===window.__in&&window.__in.value==='Peindre'")
+    assert not errs, errs; ctx.close()
+
+@test('v3.3 : historique séparé — ni dans chaque enregistrement ni dans le fichier de synchro, mais retrouvé sur l’autre appareil')
+def _(c):
+    g = Google()
+    ctx, pg, errs = new_page(c['b'], google=g, storage=TOKEN, real=True)
+    pg.evaluate("()=>{S.archive=[{id:'a1',t:'Vieille tâche',c:null,d:'2025-01-02',e:30,a:1800},{id:'a2',t:'Autre',c:null,d:'2025-01-03',e:15,a:600}];save()}")
+    pg.wait_for_timeout(4000)
+    assert 'archive' not in pg.evaluate("()=>JSON.parse(localStorage.getItem('diem.v1'))"), 'historique encore dans l’enregistrement principal'
+    assert len(pg.evaluate("()=>JSON.parse(localStorage.getItem('diem.archive'))")) == 2
+    assert g.drive and 'archive' not in g.drive, 'historique encore dans le fichier de synchro'
+    assert g.arch and len(g.arch) == 2, g.arch
+    ctx.close()
+    # un ancien appareil a encore mis une entrée dans le fichier principal : elle rejoint l’historique
+    g.drive['archive'] = [{'id': 'a3', 't': 'Vue ailleurs', 'c': None, 'd': '2025-01-04', 'e': 10, 'a': 300}]; g.ver += 1
+    ctx2, pg2, errs2 = new_page(c['b'], google=g, storage=TOKEN, real=True); pg2.wait_for_timeout(4000)
+    assert sorted(st(pg2, "S.archive.map(a=>a.id)")) == ['a1', 'a2', 'a3'], st(pg2, "S.archive.map(a=>a.id)")
+    pg2.evaluate("()=>{S.settings.workEnd=19;save()}"); pg2.wait_for_timeout(4000)
+    assert sorted(a['id'] for a in g.arch) == ['a1', 'a2', 'a3'], g.arch
+    assert not errs and not errs2, (errs, errs2); ctx2.close()
+
+def run_chunk(idx):
+    """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
+    RESULTS.clear()
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        for i in idx: TESTS[i]({'b': b})
+        b.close()
+    return list(zip(idx, RESULTS))
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for t in TESTS:
-            if only and only.lower() not in t.__name__.lower(): continue
-            t({'b': b})
-        b.close()
+    sel = [i for i, t in enumerate(TESTS) if not only or only.lower() in t.__name__.lower()]
+    # tests répartis sur plusieurs processus (JOBS=1 pour l'ancien mode, un seul Chrome)
+    jobs = max(1, min(int(os.environ.get('JOBS') or os.cpu_count() or 1), 4, len(sel) or 1))
+    if jobs == 1: res = run_chunk(sel)
+    else:
+        import multiprocessing as mp
+        with mp.get_context('fork').Pool(jobs) as pool:
+            res = [r for part in pool.map(run_chunk, [sel[k::jobs] for k in range(jobs)]) for r in part]
     srv.shutdown()
-    ok = sum(1 for r in RESULTS if r[1])
-    for name, passed, msg in RESULTS:
+    res = [r for _, r in sorted(res)]
+    ok = sum(1 for r in res if r[1])
+    for name, passed, msg in res:
         print(('✅ ' if passed else '❌ ') + name + ('' if passed else '\n   ' + msg.replace('\n', '\n   ')))
-    print(f'\n{ok}/{len(RESULTS)} tests réussis')
-    sys.exit(0 if ok == len(RESULTS) else 1)
+    print(f'\n{ok}/{len(res)} tests réussis')
+    sys.exit(0 if ok == len(res) else 1)
 
 if __name__ == '__main__':
     main()
