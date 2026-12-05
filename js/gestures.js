@@ -7,7 +7,7 @@
    Un correctif fait ici vaut pour tous les éléments et tous les appareils. */
 
 /* ---------- quel élément est sous le pointeur ---------- */
-const ITEM_SEL='.card[data-id],.blk[data-id],[data-drag^="task|"],.hbcard[data-hb],.recrow[data-sid],.tpl[data-sid],section.proj[data-sid]';
+const ITEM_SEL='.sub[data-drag^="sub|"],.csub[data-drag^="sub|"],.card[data-id],.blk[data-id],[data-drag^="task|"],.hbcard[data-hb],.recrow[data-sid],.tpl[data-sid],section.proj[data-sid]';
 // zones où le geste appartient au champ ou au bouton, pas à l'élément
 const GEST_SKIP='button,input,textarea,select,a,label,[contenteditable],.chk,[data-rz],[data-adrz]';
 // à la souris, on peut attraper un élément même par un de ses boutons (comme avant) ; pas par un champ ni une poignée de durée
@@ -18,6 +18,7 @@ function itemAt(el){
  if(x.matches('.recrow'))return{kind:'rec',id:x.dataset.sid,el:x};
  if(x.matches('.tpl'))return{kind:'tpl',id:x.dataset.sid,el:x};
  if(x.matches('section.proj'))return{kind:'proj',id:x.dataset.sid,el:x};
+ if(x.matches('.sub,.csub')){const[,tid,sid]=x.dataset.drag.split('|');return T(tid)?{kind:'sub',id:sid,tid,el:x}:null}
  const id=x.dataset.id||(x.dataset.drag||'').split('|')[1];
  return T(id)?{kind:'task',id,el:x}:null;
 }
@@ -29,6 +30,7 @@ function itemMenu(it){
  else if(it.kind==='hab')hbEdit(it.id);
  else if(it.kind==='tpl')editTpl(it.id);
  else if(it.kind==='proj')projSheet(it.id);
+ else if(it.kind==='sub')subSheet(it.tid,it.id);
  return true;
 }
 
@@ -59,6 +61,14 @@ function projSheet(id){const p=proj(id);if(!p)return;
   <button data-act="projcat" data-id="${esc(p.id)}">Catégorie…</button>
   <button data-act="projdone" data-id="${esc(p.id)}">${p.done?'Reprendre le projet':'Marquer terminé'}</button>
   <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button></div></div>`)}
+
+// menu d'une sous-tâche : la cocher, la lancer, en faire une tâche, la supprimer
+function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;
+ showModal(`<div class="rit tsheet subsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(s.t)}</h2><p class="mute sheetsub">Sous-tâche de « ${esc(t.title)} »</p><div class="menu">
+  <button data-act="subt" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">${s.d?'Décocher':'Cocher'}</button>
+  ${s.d?'':`<button data-act="focussub" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Focus</button>`}
+  <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après « ${esc(t.title)} »</small></button>
+  <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button></div></div>`)}
 
 /* ---------- clic droit = appui long ---------- */
 let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne doit pas ouvrir l'élément par-dessus

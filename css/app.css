@@ -1920,3 +1920,4 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .proj.folded .projmeta{margin-bottom:0}
 .proj.folded.over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
 .proj.folded .projhead>.projend,.proj.folded .projhead>.projdone,.proj.folded .projhead>.genie,.proj.folded .projhead>.projdel{display:none}
+.tsheet .sheetsub{margin:-4px 40px 10px 0;font-size:13px}
