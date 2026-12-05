@@ -48,8 +48,8 @@ async function archSync(){
   const list=await (await dfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
   const f=list.files&&list.files[0];let remote=null;
   if(f&&f.modifiedTime!==archMod){remote=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json().catch(()=>null);if(!Array.isArray(remote))remote=[];
-   const n0=(S.archive||[]).length;S.archive=archUnion(S.archive,remote);if(S.archive.length!==n0)persist();archMod=f.modifiedTime}
-  const sg=archSigOf(S.archive),need=f?(remote?remote.length<S.archive.length:sg!==archUp):S.archive&&S.archive.length;
+   const n0=archSigOf(S.archive);S.archive=archUnion(S.archive,remote);if(archSigOf(S.archive)!==n0)persist();archMod=f.modifiedTime}
+  const sg=archSigOf(S.archive),need=f?(remote?(remote.length<S.archive.length||remote.filter(x=>x.c).length<S.archive.filter(x=>x.c).length):sg!==archUp):S.archive&&S.archive.length;
   if(need){const body=JSON.stringify(S.archive||[]);let up;
    if(f)up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body})).json().catch(()=>({}));
    else{const b='diem'+Date.now(),meta=JSON.stringify({name:'diem-archive.json',parents:['appDataFolder']});up=await (await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json().catch(()=>({}))}

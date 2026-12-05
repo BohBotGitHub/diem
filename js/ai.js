@@ -106,18 +106,18 @@ function applyItem(m,k){
  else if(k[0]==='u'&&p.updates[+k.slice(1)]&&p.updates[+k.slice(1)].drop){const t=T(p.updates[+k.slice(1)].id);if(t)moveTask(t.id,'backlog',true)}
  else if(k[0]==='u'){const u=p.updates[+k.slice(1)],t=u&&T(u.id);if(t){if(u.subtasks)u.subtasks.forEach(x=>t.subtasks.push({id:uid(),t:x,d:false}));subShow(t.id);const c=chByName(u.channel);if(c)t.channel=c.id;if(u.est)t.est=u.est;if(u.day){moveTask(t.id,u.day==='backlog'?'backlog':u.day,true)}
   if(u.title)t.title=u.title;if(u.prio)t.prio=u.prio==='none'?'':u.prio;if(u.due)t.due=u.due==='none'?null:(/^\d{4}-\d{2}-\d{2}$/.test(u.due)?u.due:t.due);
-  if(u.project){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null;autoCat(t)}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
+  if(u.project&&canProj(t)){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null;autoCat(t)}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
   if(u.repeat){setRecur(t,u.repeat==='none'?'':u.repeat,{n:u.repeat_n})}if(u.phare&&t.day)S.days[t.day]=Object.assign(S.days[t.day]||{},{phare:t.id});
   if(u.at&&/^\d{1,2}:\d{2}$/.test(u.at)&&typeof setBlock==='function'){const d=t.day||cur;if(!t.day)moveTask(t.id,d,true);const[hh,mm]=u.at.split(':').map(Number),dt=parseYmd(d);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
   if(typeof u.done==='boolean'&&u.done!==!!t.done)toggleDone(t.id);
   t.aiSug=null}}
- else if(k[0]==='j'){const n=p.new_projects[+k.slice(1)];if(n){S.projects=S.projects||[];const pj={id:uid(),name:n.name,end:/^\d{4}-\d{2}-\d{2}$/.test(n.end||'')?n.end:null,done:false};S.projects.push(pj);(n.tasks||[]).forEach(tt=>{if(tt)S.tasks.push(mk({title:tt,est:0,day:null,order:nextOrder(null),proj:pj.id}))})}}
+ else if(k[0]==='j'){const n=p.new_projects[+k.slice(1)];if(n){S.projects=S.projects||[];const pj={id:uid(),name:n.name,end:/^\d{4}-\d{2}-\d{2}$/.test(n.end||'')?n.end:null,done:false};S.projects.push(pj);(n.tasks||[]).forEach(tt=>{if(tt)S.tasks.push(newTask({title:tt,est:0,day:null,order:nextOrder(null),proj:pj.id}))})}}
  else if(k[0]==='y'){const it=p.new_items[+k.slice(1)];if(it){ixApplyOne(it,uid());genRecurring()}}
  else if(k[0]==='h'){const c=p.habit_checks[+k.slice(1)],h=c&&hbByName(c.habit);if(h)hbSet(h,/^\d{4}-\d{2}-\d{2}$/.test(c.day||'')?c.day:today(),c.done===false?0:1)}
  else if(k==='dh'){const v=x=>{const[a,b]=String(x||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60},hs=v(p.day_hours.start),he=v(p.day_hours.end);S.days[cur]=Object.assign(S.days[cur]||{},{hs:hs!=null?hs:dayHours(cur).s,he:he!=null?he:dayHours(cur).end});if(flowOn())reflow(cur)}
  else if(k==='f'){const t=T(p.focus);if(t){m.applied[k]=true;save();openFocus(t.id);return}}
  else if(k[0]==='x'){const it=p.cx[+k.slice(1)];if(it){ixApplyOne(it,(p.cxBase||'cx')+'-'+k.slice(1));genRecurring()}}
- else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(autoCat(mk({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)})))}}
+ else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(autoCat(newTask({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)})))}}
  m.applied[k]=true;save();render();
 }
 async function aiAsk(text,force,sendText){
@@ -162,7 +162,7 @@ function viewAI(){
   return `<div class="msg ${m.role==='user'?'u':'a'}">${esc(m.text)}${items.length?`<div class="prop">${items.map(it=>`<div class="pitem${ap[it.k]?' ok':''}"><div>${esc(it.label)}${it.reason?`<small class="mute">${esc(it.reason)}</small>`:''}</div>${ap[it.k]?'<small>Fait</small>':`<button class="sm pri" data-act="aiapply" data-m="${mi}" data-k="${it.k}">Appliquer</button>`}</div>`).join('')}${items.filter(it=>!ap[it.k]).length>1?`<button class="sm" data-act="aiapplyall" data-m="${mi}">Tout appliquer</button>`:''}</div>`:''}</div>`}).join('');
  return `<div class="chat">${msgs||'<div class="sinfo" style="padding:0"><span>Demande-moi d’organiser ta journée, ou pose une question.</span></div>'}</div>
  ${aiBusy?`<div class="thinking gthink">${LAMP_SVG}Le Génie réfléchit…</div>`:''}
- <div class="aibar">${mailOn()?`<button data-act="mailsort" ${aiBusy?'disabled':''}>${ico('mail')}Trier mes mails</button>`:''}<button data-act="aiq" data-q="Organise ma journée : ordre, durées et catégories.">Organise ma journée</button><button data-act="aiq" data-q="Qu’est-ce que j’oublie cette semaine ? Suggère des tâches.">Qu’est-ce que j’oublie ?</button><button data-act="aiq" data-q="Je suis débordé, aide-moi à alléger ma journée.">Je suis débordé</button><button data-act="aiq" data-q="Répartis mon backlog sur la semaine.">Répartis mon backlog</button></div>
+ <div class="aibar">${mailOn()?`<button data-act="mailsort" ${aiBusy?'disabled':''}>${ico('mail')}Trier mes mails</button>`:''}<button data-act="aiq" data-q="Organise ma journée : ordre, durées et catégories.">Organise ma journée</button><button data-act="aiq" data-q="Qu’est-ce que j’oublie cette semaine ? Suggère des tâches.">Qu’est-ce que j’oublie ?</button><button data-act="aiq" data-q="Je suis débordé, aide-moi à alléger ma journée.">Je suis débordé</button><button data-act="aiq" data-q="Répartis mes tâches de Plus tard sur la semaine.">Répartis Plus tard</button></div>
  <div class="sinfo" style="padding:0 14px 6px;font-size:12px" data-live="aicost">${costTxt()}</div>
  <form class="aiform" data-form="ai"><textarea name="t" data-keep="ai" rows="1" placeholder="Écris au Génie…" aria-label="Message au Génie"></textarea><button class="pri" type="submit">Envoyer</button></form>`;
 }

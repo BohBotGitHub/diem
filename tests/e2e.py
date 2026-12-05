@@ -684,6 +684,25 @@ def _(c):
     assert 'Rendre dossier' in n and 'Vieux devis' in n and 'Billets train' in n, n
     assert not errs, errs; ctx.close()
 
+@test('Citations : 100 et plus, sans doublon, aucune revue avant la fin du tour ; mantra du jour : essai, garder, refuser')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
+    assert st(pg, "QUOTES.length") >= 100
+    assert st(pg, "new Set(QUOTES.map(q=>q.t)).size") == st(pg, "QUOTES.length")
+    assert st(pg, "QUOTES.every(q=>q.t&&q.a&&q.w&&q.tags.length)")
+    assert st(pg, "!QUOTES.some(q=>/Camus/.test(q.a))")
+    n = st(pg, "QUOTES.length")
+    got = st(pg, "(()=>{localStorage.removeItem('diem.quotes');const s=new Set();for(let i=0;i<"+str(n)+";i++){s.add(pickQuote('matin','2030-01-'+String(i%28+1).padStart(2,'0')+'-'+i).t)}return s.size})()")
+    assert got == n, 'répétition avant la fin du tour: %d/%d' % (got, n)
+    pg.evaluate("localStorage.removeItem('diem.quotes')")
+    a = st(pg, "pickQuote('matin',today()).t"); b = st(pg, "pickQuote('matin',today()).t")
+    assert a == b, 'citation instable dans la journée'
+    assert pg.locator('.mantra').count() == 1 and 'À l’essai' in pg.inner_text('.mantra')
+    pg.click('[data-act="mantrakeep"]'); tick(pg, 200)
+    assert pg.locator('.mantra').count() == 1 and 'essai' not in pg.inner_text('.mantra')
+    assert st(pg, "S.settings.mantra") == 'keep'
+    assert not errs, errs; ctx.close()
+
 @test('Journée sans pression : heures au rituel du matin, rien ne glisse avant minuit, reports')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
@@ -1753,7 +1772,7 @@ def _(c):
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)
-    pg.fill('[data-hbf="name"]', 'Piano'); pg.click('#sheet [data-act="hbset"][data-k="icon"][data-v="piano"]'); tick(pg, 100)
+    pg.fill('#sheet textarea.mtitle', 'Piano'); pg.click('#sheet [data-act="hbset"][data-k="icon"][data-v="piano"]'); tick(pg, 100)
     pg.check('[data-hbf="toDay"]'); tick(pg, 100)
     pg.click('#sheet [data-act="hbsave"]'); tick(pg, 200)
     h = st(pg, "S.habits.find(h=>h.name==='Piano')"); assert h and h['toDay'] and h['est'] == 15, h
@@ -1790,7 +1809,7 @@ def _(c):
     assert r[0] == 1 and r[1], r
     assert r[3] == (0 if r[2] >= 2 else 1), r
     pg.evaluate("()=>{view='habits';render();hbEdit('sw')}"); tick(pg, 150)
-    assert 'objectif de la semaine' in pg.inner_text('#sheet') and pg.locator('#sheet [data-hbf="est"]').count() == 1
+    assert 'objectif de la semaine' in pg.inner_text('#sheet') and pg.locator('#sheet [data-tg="hab"] [data-f="est"]').count() == 1
     assert not errs, errs; ctx.close()
 
 @test('Génie : réponse vide ou coupée, nouvel essai, jamais « Voici mes propositions. » vide')
@@ -2247,7 +2266,8 @@ def _(c):
     tick(pg, 200)
     pg.click('#main .recrow[data-sid="RR"] b'); tick(pg, 150)
     assert pg.locator('#modal .recsheet').count() == 1
-    pg.fill('#modal [data-rf="subs"]', 'Balcon\nSalon'); pg.locator('#modal [data-rf="subs"]').blur(); tick(pg, 150)
+    for x in ['Balcon', 'Salon']:
+        pg.fill('#modal [data-keep="sub"]', x); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
     assert st(pg, "S.recurring.find(r=>r.id==='RR').subs.join(',')") == 'Balcon,Salon'
     assert st(pg, "S.tasks.find(t=>t.recurId==='RR'&&t.day===today()).subtasks.map(x=>x.t).join(',')") == 'Balcon,Salon'
     pg.keyboard.press('Escape'); tick(pg, 150)
@@ -2751,6 +2771,21 @@ def _(c):
         assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
         assert not errs, errs; ctx.close()
 
+@test('Statistiques : les rendez-vous Google passés comptent (sans doublon, Boulot regroupé)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("""()=>{const S=window.diem.state,T=window.diem.fn.today(),at=h=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-1);x.setHours(h);return x.toISOString()},d=window.diem.fn.addDays(T,-1);
+      const ev=(id,s,a,b,cid,cal)=>({id,summary:s,start:{dateTime:at(a)},end:{dateTime:at(b)},_cid:cid,_cal:cal});
+      S.settings.jobCals={'wk':'busy'};
+      gEvents[d]=[ev('r1','Dentiste',9,10,'perso','Perso'),ev('r2','Déjà tâche',11,12,'perso','Perso'),ev('b1','Réunion A',8,10,'wk','Travail'),ev('b2','Réunion B',9,11,'wk','Travail'),ev('r3','Libre',14,15,'perso','Perso')];
+      gEvents[d][4].transparency='transparent';
+      S.tasks.push(Object.assign({},S.tasks[0],{id:'tv',title:'Déjà tâche',evId:'r2',day:d,done:true,actual:3600,est:60,block:null}));save()}""")
+    pg.evaluate("()=>{go('stats')}"); pg.wait_for_timeout(300)
+    r = pg.evaluate("(()=>{const x=evStatItems(addDays(today(),-1),addDays(today(),-1));return x.map(i=>i.t+':'+i.a)})()")
+    assert sorted(r) == ['Boulot:10800', 'Dentiste:3600'], r
+    assert 'Boulot' in pg.inner_text('#main [data-st="cat"]')
+    assert not errs, errs; ctx.close()
+
 @test('v3.5 : rappel avant une tâche à heure fixe (même délai que les rendez-vous)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
@@ -2917,6 +2952,139 @@ def _(c):
     pg.click('#phonebar [data-t=ai]')
     assert pg.evaluate('sideTab') == 'ai'
     ctx.close()
+
+@test('Fiche unique : routine, tâche récurrente et habitude ont les champs d’une tâche, transmis aux tâches créées ; un seul parent ; routine liée à une habitude')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Emploi',end:null,done:false}];
+      S.recurring.push({id:'RF',title:'France Travail',rule:'daily',from:today(),skip:[],est:10,kind:'task'});
+      S.habits.push({id:'HS',name:'Sport',kind:'build',freq:'daily',days:[],n:1,channel:null,icon:'run',est:20,toDay:true,paused:false,log:{},skip:[],created:Date.now(),order:1});
+      genRecurring();save();go('habits')}""")
+    tick(pg, 200)
+    # la fiche d'une tâche récurrente = la fiche d'une tâche : mêmes champs, sans projet
+    pg.click('#main .recrow[data-sid="RF"] b'); tick(pg, 150)
+    sh = '#modal .fiche[data-tg="rec:RF"]'
+    assert pg.locator(sh).count() == 1 and pg.locator(sh + ' textarea.mtitle').count() == 1
+    assert pg.locator(sh + ' [data-f="proj"]').count() == 0
+    pg.click(sh + ' [data-act="setprio"][data-p="high"]'); tick(pg, 150)
+    pg.click('#modal [data-tg="rec:RF"] [data-act="setwhere"][data-v="out"]'); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RF"] [data-f="dueIn"]', '1'); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RF"] [data-f="est"]', '30'); tick(pg, 150)
+    pg.fill('#modal [data-tg="rec:RF"] [data-f="notes"]', 'Se connecter'); tick(pg, 150)
+    pg.fill('#modal [data-keep="sub"]', 'Ouvrir le site'); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
+    r = st(pg, "S.recurring.find(r=>r.id==='RF')")
+    assert r['prio'] == 'high' and r['where'] == 'out' and r['dueIn'] == 1 and r['est'] == 30 and r['notes'] == 'Se connecter' and r['subs'] == ['Ouvrir le site'], r
+    # la tâche du jour suit, celle de demain aussi (créée avec ces réglages)
+    t = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today())")
+    assert t['prio'] == 'high' and t['where'] == 'out' and t['due'] == st(pg, "addDays(today(),1)") and t['est'] == 30 and t['notes'] == 'Se connecter' and [x['t'] for x in t['subtasks']] == ['Ouvrir le site'], t
+    t2 = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===addDays(today(),1))")
+    assert t2 and t2['prio'] == 'high' and t2['due'] == st(pg, "addDays(today(),2)"), t2
+    # une sous-tâche cochée le reste quand la liste change
+    pg.evaluate("()=>{S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).subtasks[0].d=true;save()}")
+    pg.fill('#modal [data-keep="sub"]', 'Valider'); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
+    assert st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).subtasks.map(s=>s.t+(s.d?'✓':'')).join(',')") == 'Ouvrir le site✓,Valider'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    # un seul parent : une tâche répétée ne va pas dans un projet ; une tâche de projet qui devient répétée en sort
+    tid = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).id")
+    pg.evaluate(f"()=>{{setProj(['{tid}'],'P1');projPick(['{tid}'])}}"); tick(pg, 150)
+    assert st(pg, f"T('{tid}').proj") is None
+    pg.evaluate(f"()=>{{closeModal();openTask('{tid}')}}"); tick(pg, 150)
+    assert pg.locator('#modal [data-f="proj"]').count() == 0 and pg.locator('#modal [data-act="openmodel"]').count() == 1
+    pg.click('#modal [data-act="openmodel"]'); tick(pg, 150)
+    assert pg.locator('#modal .fiche[data-tg="rec:RF"]').count() == 1
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    pid = st(pg, "(()=>{const t=mk({title:'Mettre à jour le CV',day:today(),proj:'P1'});S.tasks.push(t);setRecur(t,'weekly');return t.id})()")
+    assert st(pg, f"T('{pid}').proj") is None and st(pg, f"S.recurring.find(r=>r.id===T('{pid}').recurId).proj") is None
+    # l'habitude : même fiche (sans projet), ses réglages passent à sa tâche
+    pg.evaluate("()=>hbEdit('HS')"); tick(pg, 150)
+    hs = '#modal .fiche[data-tg="hab"]'
+    assert pg.locator(hs + ' [data-f="proj"]').count() == 0 and pg.locator(hs + ' [data-f="est"]').count() == 1
+    pg.click(hs + ' [data-act="setprio"][data-p="low"]'); tick(pg, 100)
+    pg.click(hs + ' details.mmore>summary'); tick(pg, 100)
+    pg.click('#modal [data-tg="hab"] [data-act="setwhere"][data-v="home"]'); tick(pg, 100)
+    pg.click('#sheet [data-act="hbsave"]'); tick(pg, 200)
+    t = st(pg, "S.tasks.find(t=>t.habitId==='HS'&&t.day===today())")
+    assert t['prio'] == 'low' and t['where'] == 'home', t
+    # routine rattachée à l'habitude : plus de tâche d'habitude en double, cocher la routine coche l'habitude
+    pg.evaluate("()=>{S.recurring.push({id:'RS',title:'Séance muscu',rule:'daily',from:today(),skip:[],est:45,kind:'pack',subs:['Pompes']});genRecurring();save();recSheet('RS')}"); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RS"] [data-f="habit"]', 'HS'); tick(pg, 150)
+    assert st(pg, "S.recurring.find(r=>r.id==='RS').habit") == 'HS'
+    assert st(pg, "S.tasks.filter(t=>t.habitId==='HS'&&t.day===today()&&!t.done).length") == 0
+    pg.evaluate("async()=>{await toggleDone(S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).id)}"); tick(pg, 150)
+    assert st(pg, "!!S.habits.find(h=>h.id==='HS').log[today()]")
+    pg.evaluate("()=>hbToggle('HS',today())"); tick(pg, 100)
+    assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
+    # boutons de l'écran : même style
+    pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm|sm'
+    assert not errs, errs; ctx.close()
+
+
+
+@test('v3.6 : recatégorisation unique — projet, même titre, mots-clés ; copie, annuler, liste « à classer »')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false}}));localStorage.setItem('diem.recat.test','1');")
+    pg.evaluate("""()=>{const S=window.diem.state;S.settings.recatAt=0;S.projects=[{id:'pr1',name:'Maison',channel:'c-bricolage'}];
+     S.tasks=[{id:'x1',title:'Truc du projet',channel:null,proj:'pr1',day:null,subtasks:[]},{id:'x2',title:'Passer la serpillère',channel:'c-menage',day:null,subtasks:[]},
+      {id:'x3',title:'Passer la serpillère',channel:null,day:null,subtasks:[]},{id:'x4',title:'Courses au supermarché',channel:null,day:null,subtasks:[]},
+      {id:'x5',title:'Machin xyzzy',channel:null,day:null,subtasks:[]},{id:'x6',title:'Machin xyzzy',channel:'vieux-disparu',day:null,subtasks:[]}];
+     S.archive=[{id:'a1',t:'Lessive du dimanche',c:null,d:'2025-01-01',a:600},{id:'a2',t:'Machin xyzzy',c:null,d:'2025-01-02',a:60},{id:'a3',t:'Natation',c:'d-corps',d:'2025-01-03',a:60}]}""")
+    pg.evaluate("recatCheck()"); pg.wait_for_timeout(300)
+    ch = lambda i: st(pg, f"S.tasks.find(t=>t.id==='{i}').channel")
+    assert ch('x1') == 'c-bricolage' and ch('x3') == 'c-menage' and ch('x4') == 'c-courses', [ch(x) for x in ['x1','x3','x4']]
+    assert ch('x5') is None and ch('x6') == 'vieux-disparu'
+    assert st(pg, "S.tasks.find(t=>t.id==='x1').catAuto") == 1
+    assert st(pg, "S.archive.find(a=>a.id==='a1').c") == 'c-menage' and st(pg, "S.archive.find(a=>a.id==='a2').c") is None
+    assert 'Tâches classées' in pg.inner_text('#modal') and 'reste' in pg.inner_text('#modal'), pg.inner_text('#modal')
+    assert st(pg, "S.settings.recatAt") > 0
+    pg.evaluate("()=>{const S=window.diem.state;S.tasks.find(t=>t.id==='x4').channel=null}"); pg.evaluate("recatCheck()")
+    assert ch('x4') is None, 'ne doit pas se relancer'
+    pg.evaluate("()=>{window.diem.state.tasks.find(t=>t.id==='x4').channel='c-cuisine'}")  # retouchée à la main : l'annulation n'y touche pas
+    pg.click('[data-act="recatundo"]'); pg.wait_for_timeout(200)
+    assert ch('x1') is None and ch('x3') is None and st(pg, "S.archive.find(a=>a.id==='a1').c") is None and ch('x4') == 'c-cuisine'
+    pg.evaluate("()=>{window.diem.state.settings.recatAt=0}"); pg.evaluate("recatCheck()"); pg.wait_for_timeout(200)
+    pg.click('[data-act="recatlist"]'); pg.wait_for_timeout(200)
+    assert 'Machin xyzzy' in pg.inner_text('#sheet') and '× 3' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    pg.click('[data-act="recatpick"]'); pg.wait_for_selector('#pickov')
+    for _ in range(4):
+        if pg.locator('#pickov').count():
+            pg.locator('#pickov [data-act="pkpick"]').first.click(); pg.wait_for_timeout(100)
+    assert pg.locator('#pickov').count() == 0
+    r = st(pg, "[S.tasks.find(t=>t.id==='x5').channel,S.tasks.find(t=>t.id==='x6').channel,S.archive.find(a=>a.id==='a2').c].join('|')")
+    assert 'vieux' not in r and not any(not x for x in r.split('|')), r
+    assert not errs, errs; ctx.close()
+
+
+@test('Création : aucune tâche sans catégorie ni durée proposées, quel que soit le point d’entrée (une seule porte : newTask)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    # une seule porte : plus aucun appel direct à mk( en dehors de newTask
+    import glob, re as _re
+    direct = [f + ':' + str(i + 1) for f in glob.glob(ROOT + '/js/*.js') for i, l in enumerate(open(f, encoding='utf-8')) if _re.search(r'(?<![\w.$])mk\(', l) and 'function newTask' not in l]
+    assert not direct, direct
+    r = pg.evaluate("""async()=>{
+      const out={},seen=new Set(S.tasks.map(t=>t.id)),fresh=()=>{const n=S.tasks.filter(t=>!seen.has(t.id));n.forEach(t=>seen.add(t.id));return n};
+      const ok=k=>{const n=fresh();out[k]=n.length?n.every(t=>t.channel&&t.est>0):'aucune tâche'};
+      addTask('Zorglub quelque chose');ok('saisie');
+      addTask('nouveau projet Bidule, sous-tâches : truc, machin');ok('projet');
+      S.recurring.push({id:'R0',title:'Rangement du grenier',rule:'daily',from:today(),skip:[],kind:'pack',subs:['Cartons']});genRecurring();ok('routine');
+      S.recurring.push({id:'R1',title:'Relevé compteur',rule:'daily',from:today(),skip:[],kind:'task'});genRecurring();ok('tâche récurrente');
+      S.habits.push({id:'H0',name:'Gratitude',kind:'build',freq:'daily',days:[],n:1,channel:null,icon:'spark',est:0,toDay:false,paused:false,log:{},skip:[],created:Date.now(),order:9});hbAdd('H0',addDays(today(),1));ok('habitude');
+      const m={role:'assistant',text:'',prop:{new_tasks:[{title:'Appeler le plombier'}]}};S.chat.push(m);applyItem(m,'n0');ok('Génie');
+      ixTask({title:'Réserver le train'});ok('boîte Claude');
+      S.dump='Acheter des ampoules';dumpToTasks();ok('braindump');
+      const p=S.tasks.find(t=>!t.done&&t.day===today());p.subtasks.push({id:'s9',t:'Petit bout',d:false});subToTask(p.id,'s9');ok('sous-tâche → tâche');
+      const q=newTask({title:'Gros chantier',day:today(),subtasks:[{id:'a',t:'Étape une',d:false}]});S.tasks.push(q);fresh();taskToProject(q);ok('tâche → projet');
+      gEvents={x:[{id:'ev1',summary:'Dentiste',start:{dateTime:today()+'T15:00:00'},end:{dateTime:today()+'T15:30:00'}}]};evToTask('ev1');ok('rendez-vous');
+      return out}""")
+    assert all(v is True for v in r.values()), r
+    # durée : apprise si possible, sinon celle de la routine, sinon 15 min ; catégorie marquée comme proposée par Diem
+    r = pg.evaluate("""()=>{const a=newTask({title:'Tâche inédite'}),b=newTask({title:'X',recurId:'R1'});S.recurring.find(x=>x.id==='R1').est=25;const c=newTask({title:'Y',recurId:'R1'});
+      return [a.est,a.catAuto,b.est,c.est]}""")
+    assert r == [15, 1, 15, 25], r
+    assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""

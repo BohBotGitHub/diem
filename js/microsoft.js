@@ -49,7 +49,7 @@ async function loadTodoTasks(l,force){
 function importTodo(l,x,day){
  let t=S.tasks.find(t=>t.src&&t.src.taskId===x.id);
  if(t){if(day!==undefined&&t.day!==day)moveTask(t.id,day,true);return t}
- t=mk({title:x.title||'(sans titre)',notes:x.body&&x.body.content?(x.body.contentType==='html'?strip(x.body.content):x.body.content.trim()):'',day,order:nextOrder(day),src:{type:'mstodo',listId:l,taskId:x.id}});
+ t=newTask({title:x.title||'(sans titre)',notes:x.body&&x.body.content?(x.body.contentType==='html'?strip(x.body.content):x.body.content.trim()):'',day,order:nextOrder(day),src:{type:'mstodo',listId:l,taskId:x.id}});
  S.tasks.push(t);save();return t;
 }
 async function pushTodo(t){

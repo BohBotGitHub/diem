@@ -84,7 +84,7 @@ async function mailWatch(){
  const d=today();if(S.tasks.some(t=>t.auto==='mail'&&!t.done&&t.day&&t.day<=d)||(S.days[d]||{}).mailAuto)return;
  const n=await unreadCount();if(n<th)return;
  S.days[d]=Object.assign(S.days[d]||{},{mailAuto:true});
- S.tasks.push(mk({title:'Lire mes mails ('+n+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));
+ S.tasks.push(newTask({title:'Lire mes mails ('+n+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));
  save();render();toast(n+' mails non lus : tâche « Lire mes mails » ajoutée');
 }
 setTimeout(mailWatch,4000);setInterval(mailWatch,30*60000);

@@ -53,7 +53,7 @@ function ixTask(it,proj,uidp){
  let day=ixDay(it.day);if(day===undefined)day=q.day!==undefined?q.day:(proj?null:today());
  const id=uidp||uid();if(T(id))return null;
  const pj=proj||(it.project&&findProject(it.project))||null;
- const t=mk({id,title:it.title&&it.quick?it.title:q.title,est:+it.est||q.est||0,channel:ixCat(it.cat||it.category)||q.channel||null,day,order:nextOrder(day),
+ const t=newTask({id,title:it.title&&it.quick?it.title:q.title,est:+it.est||q.est||0,channel:ixCat(it.cat||it.category)||q.channel||null,day,order:nextOrder(day),
   due:ixDay(it.due)||q.due||null,proj:pj?(pj.id||pj):q.proj||null,prio:it.prio==='high'||it.prio==='low'?it.prio:q.prio||'',where:it.where||q.where||'',notes:it.notes||'',
   subtasks:[...(it.subtasks||[]),...(q.subtasks||[])].filter(Boolean).map(s=>({id:uid(),t:String(s),d:false})),from:'claude'});
  if(q.notes&&!it.notes)t.notes=q.notes;

@@ -36,8 +36,9 @@ S.settings=Object.assign(defaults().settings,S.settings||{});
 (S.tasks||[]).forEach(t=>{if(t.prio==='urgent')t.prio='high'});
 // l'historique (tâches anciennes, import Sunsama) vit à part (v3.3) : il ne pèse plus sur chaque enregistrement ni sur le fichier de synchro
 const AKEY='diem.archive';let archSig='';
-const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'');
-const archUnion=(a,b)=>{const ids=new Set((a||[]).map(x=>x.id));return [...(a||[]),...(b||[]).filter(x=>x&&!ids.has(x.id))]};
+const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'')+':'+(a||[]).reduce((n,x)=>n+(x&&x.c?1:0),0); // le 3e nombre change quand des lignes sont classées
+// même id des deux côtés : on garde la ligne qui a une catégorie
+const archUnion=(a,b)=>{const out=[...(a||[])],ix=new Map(out.map((x,i)=>[x.id,i]));for(const x of b||[]){if(!x)continue;const i=ix.get(x.id);if(i===undefined){ix.set(x.id,out.length);out.push(x)}else if(!out[i].c&&x.c)out[i]=x}return out};
 try{const a=JSON.parse(lsGet(AKEY)||'null');if(Array.isArray(a))S.archive=archUnion(a,S.archive)}catch(e){}
 // enregistre l'état sur cet appareil : l'historique seulement s'il a changé
 function persist(){const {archive,...r}=S;lsSet(KEY,JSON.stringify(r));const sg=archSigOf(S.archive);if(sg!==archSig){lsSet(AKEY,JSON.stringify(S.archive||[]));archSig=sg}}
@@ -72,7 +73,7 @@ function mergeState(L,R){
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
  for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);if(!r)m.set(x.id,x);else{const xu=x.uu||0,ru=r.uu||0,lw=xu!==ru?xu>ru:(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);if(lw!==stale)m.set(x.id,x)}}out[c]=[...m.values()].filter(x=>!((del[c+':'+x.id]||0)>(x.uu||x.u||0)))}
  for(const c of MAPS){out[c]=Object.assign({},R[c]||{});for(const [k,v] of Object.entries(L[c]||{})){const r=out[c][k];if(!r||((v&&v.u)||0)>=((r&&r.u)||0))out[c][k]=v}}
- const ids=new Set((L.archive||[]).map(a=>a.id));out.archive=[...(L.archive||[]),...(R.archive||[]).filter(a=>!ids.has(a.id))];
+ out.archive=archUnion(L.archive,R.archive);
  out.su=Object.assign({},L.su||{});
  for(const k of SCAL){const lu=(L.su||{})[k]||0,ru=(R.su||{})[k]||0;if(ru>lu){out[k]=R[k];out.su[k]=ru}}
  // réglages fusionnés réglage par réglage, le plus récent gagne
@@ -87,6 +88,22 @@ function mergeState(L,R){
 const dataJson=x=>{const {running,syncedAt,updatedAt,archive,...r}=x;return JSON.stringify(r)};
 const save=()=>{S.updatedAt=Date.now();stamp();persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
+// LA porte d'entrée de toute nouvelle tâche (règle de Jonathan, 5/12 : jamais de tâche sans catégorie ni durée proposées).
+// Saisie, projet, routine, tâche récurrente, habitude, Génie, boîte Claude, suggestions, rendez-vous, imports, sous-tâche → tâche : tout passe ici.
+function newTask(o){return propose(mk(o))}
+// propositions (marquées comme posées par Diem, donc changeables) :
+// catégorie : donnée > celle du projet > même titre déjà classé > règles de l'Arbre > tâche classée aux mots les plus proches > la plus utilisée ;
+// durée : donnée > apprise (temps réels passés sur le même titre) > celle du modèle (routine, habitude) > habituelle du projet > 15 min.
+function propose(t){if(!t)return t;autoCat(t);
+ if(!t.channel){const c=catNear(t.title);if(c){t.channel=c;t.catAuto=1}}
+ if(!(t.est>0)){const le=learnedEst(t.title),m=tplOf(t);t.est=le||(m&&m.est>0&&m.est)||projEst(t.proj)||15;if(le)t.estLearn=1}
+ return t}
+const wordsOf=s=>norm(s||'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>3);
+function catNear(title){const ws=new Set(wordsOf(title)),cnt={};let best=null,bs=0;
+ const pool=[...S.tasks.filter(t=>t.channel).map(t=>[t.title,t.channel]),...(S.archive||[]).slice(-400).filter(a=>a.c).map(a=>[a.t,a.c])].filter(([,c])=>ch(c));
+ for(const [ti,c] of pool){cnt[c]=(cnt[c]||0)+1;if(ws.size){const n=wordsOf(ti).filter(w=>ws.has(w)).length;if(n>bs){bs=n;best=c}}}
+ return best||Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||((S.channels||[]).find(c=>c.lvl===2||c.lvl===undefined)||{}).id||null}
+function projEst(pid){if(!pid)return 0;const xs=S.tasks.filter(t=>t.proj===pid&&t.est>0).map(t=>t.est).sort((a,b)=>a-b);return xs.length?xs[Math.floor(xs.length/2)]:0}
 const T=id=>S.tasks.find(t=>t.id===id);
 const ch=id=>S.channels.find(c=>c.id===id);
 const nextOrder=day=>Math.max(0,...S.tasks.filter(t=>t.day===day).map(t=>t.order||0))+1;
@@ -102,7 +119,7 @@ stamp();
 if(!S.seeded){
  S.seeded=true;const d=today();
  [['Exemple : préparer le rendez-vous de lundi',d,'c-organisation',45],['Exemple : répondre aux mails importants',d,'c-admin',30],['Exemple : courses pour le week-end',d,'c-courses',30],['Exemple : renouveler l’assurance auto',null,'c-admin',20],['Exemple : trier les photos de vacances',null,'c-deco',60]]
-  .forEach(([title,day,channel,est],i)=>S.tasks.push(mk({title,day,channel,est,order:i+1})));
+  .forEach(([title,day,channel,est],i)=>S.tasks.push(newTask({title,day,channel,est,order:i+1})));
  save();
 }
 
@@ -212,13 +229,12 @@ function addTask(text,day,opt){
  if(q.parent){const p=findTaskByWords(q.parent);if(p){p.subtasks=p.subtasks||[];p.subtasks.push({id:uid(),t:q.title,d:false});if(typeof subShow==='function')subShow(p.id);save();render();toast('Sous-tâche de « '+p.title+' »');return {title:q.title,parent:p.id,subOf:true}}}
  // « nouveau projet Déménagement pour le 20/12, sous-tâches : cartons, box » : un projet et ses premières tâches
  {const m=q.title.match(/^(?:nouveau\s+projet|projet)\s*:?\s+(.+)$/i);if(m){S.projects=S.projects||[];const pj={id:uid(),name:m[1].trim(),end:q.due||(q.day&&q.day!==today()?q.day:null),done:false,notes:q.notes||''};S.projects.push(pj);
-  (q.subtasks||[]).forEach(x=>{const r=parseQuick(x);if(r.title)S.tasks.push(autoCat(mk({title:r.title,est:r.est||0,channel:r.channel,day:r.day||null,order:nextOrder(r.day||null),proj:pj.id,prio:r.prio||''})))});
+  (q.subtasks||[]).forEach(x=>{const r=parseQuick(x);if(r.title)S.tasks.push(autoCat(newTask({title:r.title,est:r.est||0,channel:r.channel,day:r.day||null,order:nextOrder(r.day||null),proj:pj.id,prio:r.prio||''})))});
   save();render();toast('Projet « '+pj.name+' » créé'+((q.subtasks||[]).length?' avec '+q.subtasks.length+' tâche'+(q.subtasks.length>1?'s':''):''));return pj}}
  // « nouvelle habitude Lire 10 pages chaque jour » / « habitude : piano en semaine 10m »
  {const m=q.title.match(/^(?:nouvelle\s+habitude|habitude)\s*:?\s+(.+)$/i);if(m&&typeof genHabitTasks==='function'){S.habits=S.habits||[];const h={id:uid(),name:m[1].trim(),kind:/^(?:arr[eê]ter|ne plus|stop)\b/i.test(m[1])?'quit':'build',freq:q.repeat==='weekdays'?'days':q.repeat==='nweek'?'week':'daily',days:q.repeat==='weekdays'?[1,2,3,4,5]:[1,2,3,4,5,6,0],n:q.repeat==='nweek'?Math.min(7,q.rn||3):3,channel:q.channel,icon:'spark',est:q.est||0,toDay:!!q.est,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1};
   S.habits.push(h);genRecurring();save();render();toast('Habitude « '+h.name+' » créée');return h}}
- const le=q.est?0:learnedEst(q.title);
- const t=mk({title:q.title,est:q.est||le,channel:q.channel,day,order:nextOrder(day),due:q.due||null,proj:q.proj||(opt&&opt.proj)||null,prio:q.prio||'',where:q.where||''});if(le)t.estLearn=1;
+ const t=newTask({title:q.title,est:q.est||0,channel:q.channel,day,order:nextOrder(day),due:q.due||null,proj:q.proj||(opt&&opt.proj)||null,prio:q.prio||'',where:q.where||''});
  if(q.subtasks&&q.subtasks.length){t.subtasks=q.subtasks.map(x=>({id:uid(),t:x,d:false}));if(typeof subShow==='function')subShow(t.id)}if(q.notes)t.notes=q.notes;
  autoCat(t);
  if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;S.tasks.push(t);placeNew(t);
@@ -230,7 +246,7 @@ async function toggleDone(id){
  const t=T(id);if(!t)return;
  if(S.running&&S.running.taskId===id)stopTimer();
  t.done=!t.done;t.doneAt=t.done?Date.now():null;if(t.done&&!t.day)t.day=today();
- if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&t.day){h.log=Object.assign({},h.log||{});if(t.done)h.log[t.day]=1;else delete h.log[t.day]}}
+ {const h=habitOfTask(t);if(h&&t.day){h.log=Object.assign({},h.log||{});if(t.done)h.log[t.day]=1;else delete h.log[t.day]}}
  {const r=recOf(t);if(r&&r.rule==='after'){if(t.done){r.lastPrev=r.last||null;r.last=today()}else{r.last=r.lastPrev||null;S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done))}}
   if(r&&recFloat(r))setTimeout(()=>{genRecurring();render()},0)}
  // faite maintenant alors qu'elle était prévue plus tard (ou un autre jour) : on la range dans l'agenda juste avant l'heure actuelle
@@ -281,7 +297,7 @@ function rolloverAll(to){
 }
 // une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
 function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);
- const t=autoCat(mk({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,catAuto:1,proj:p.proj||null,prio:loose?'':p.prio||'',day:loose?null:p.day||null,order:loose?0:(p.order||0)+.5}));
+ const t=autoCat(newTask({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,catAuto:1,proj:p.proj||null,prio:loose?'':p.prio||'',day:loose?null:p.day||null,order:loose?0:(p.order||0)+.5}));
  S.tasks.push(t);if(!loose){if(t.day)renorm(t.day);if(t.proj&&p.po!=null){projTasks(t.proj,false).filter(x=>x!==t).forEach(x=>{if(x.po>p.po)x.po++});t.po=p.po+1}}
  else if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;
  return t}
@@ -310,7 +326,7 @@ const recIsPack=r=>r.kind?r.kind==='pack':!!((r.subs||[]).length||r.pos||r.rule=
 function tplToRoutines(){const tps=S.templates||[];if(!tps.length)return 0;S.recurring=S.recurring||[];
  tps.forEach(tp=>{const its=tp.items||[];S.recurring.push({id:uid(),title:tp.name||'Liste',rule:'manual',from:today(),skip:[],est:its.reduce((a,i)=>a+(i.est||0),0),channel:(its.find(i=>i.channel)||{}).channel||null,subs:its.map(i=>i.title),pos:'bottom',notes:''})});
  const n=tps.length;S.templates=[];return n}
-function routineToday(r,day){const d=day||today(),t=mk({title:r.title,est:r.est||0,channel:r.channel||null,day:d,order:nextOrder(d),subtasks:(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);placeNew(t);return t}
+function routineToday(r,day){const d=day||today(),t=tplTask(r,d,{order:nextOrder(d)});S.tasks.push(t);placeNew(t);return t}
 function matches(r,day){const d=parseYmd(day),w=d.getDay();switch(r.rule){case'daily':return true;case'weekdays':return w>0&&w<6;case'weekly':return w===r.dow;
  case'monthly':{const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()===Math.min(r.dom||1,last)} // le 31 tombe le dernier jour des mois courts
  case'everyN':return day>=r.from&&Math.round((parseYmd(day)-parseYmd(r.from))/864e5)%recN(r)===0}
@@ -346,7 +362,7 @@ function genRecurring(){
    else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;
    if(!r.channel)r.channel=catGuess(r.title);
-   S.tasks.push(mk({title:r.title,channel:r.channel,est:r.est,notes:r.notes||'',day,recurId:r.id,order:recOrder(r,day),subtasks:(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))}));changed=true;
+   S.tasks.push(tplTask(r,day,{recurId:r.id,order:recOrder(r,day)}));changed=true;
   }}
  if(typeof genHabitTasks==='function'&&genHabitTasks())changed=true;
  if(changed)save();
@@ -358,7 +374,8 @@ function setRecur(t,rule,o){
   t.recurId=null;return;
  }
  if(!t.day)t.day=today();
- if(!r){r={id:uid(),title:t.title,channel:t.channel,est:t.est,notes:t.notes,subs:t.subtasks.map(s=>s.t),from:t.day,skip:[],kind:'task'};S.recurring.push(r);t.recurId=r.id}
+ if(t.proj){t.proj=null;delete t.po} // un seul parent : elle quitte son projet
+ if(!r){r=Object.assign({id:uid(),title:t.title},tplFrom(t),{from:t.day,skip:[],kind:'task'});S.recurring.push(r);t.recurId=r.id}
  const b=parseYmd(t.day);if(r.rule!==rule&&(rule==='everyN'||rule==='nweek'))r.from=t.day;r.rule=rule;r.dow=b.getDay();r.dom=b.getDate();
  if(RECN[rule])r.n=recN({rule,n:(o&&o.n)||r.n});if(o&&o.dom)r.dom=o.dom;
  S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day>t.day&&!matches(r,x.day)));
@@ -425,6 +442,53 @@ const durOpts=v=>{const a=DUR_OPTS.slice();if(v&&!a.includes(v)){a.push(v);a.sor
 // les champs d'une tâche : mêmes libellés, mêmes icônes et même ordre dans le menu rapide (clic droit), le menu de la sélection et la fiche
 const TFIELDS={est:['Durée','clock'],day:['Jour','cal'],time:['Heure','calendar'],due:['Échéance','bell'],prio:['Priorité','tag'],cat:['Catégorie','tree'],proj:['Projet','folder'],recur:['Répéter','next'],where:['Lieu','home'],actual:['Temps passé','clock']};
 const tfl=k=>TFIELDS[k][0];
+
+/* ---------- modèle de tâche (fondation des données, 5/12) ----------
+   Une routine, une tâche récurrente (S.recurring) et une habitude (S.habits) sont des « modèles » : ils portent les mêmes
+   paramètres qu'une tâche, sous les mêmes noms (est, channel, prio, where, notes ; subs = textes des sous-tâches ;
+   dueIn = échéance N jours après le jour prévu), et chaque tâche créée à partir d'eux les reçoit.
+   Rattachement (règle unique, choix de Jonathan le 5/12) : une tâche a au plus UN parent : un projet (proj), OU une routine /
+   tâche récurrente (recurId), OU une habitude (habitId). Donc pas de projet dans un modèle. Champs inchangés : les anciens appareils les lisent.
+   Une routine peut être rattachée à une habitude (r.habit) : la cocher coche l'habitude ce jour-là. */
+const TPL_KEYS=['est','channel','prio','where','dueIn','notes','subs'];
+const isHabit=src=>!!src&&src.name!=null&&src.title==null;
+const tplTitle=src=>isHabit(src)?src.name:src.title;
+const tplOf=t=>!t?null:(t.recurId&&(S.recurring||[]).find(r=>r.id===t.recurId))||(t.habitId&&(S.habits||[]).find(h=>h.id===t.habitId))||null;
+// le parent d'une tâche : {k:'rec'|'hab'|'proj', src} ou null ; une tâche qui vient d'un modèle ne va pas dans un projet
+const parentOf=t=>{const m=tplOf(t);if(m)return {k:isHabit(m)?'hab':'rec',src:m};const p=t&&t.proj&&typeof proj==='function'&&proj(t.proj);return p?{k:'proj',src:p}:null};
+const canProj=t=>!!t&&!tplOf(t);
+const NOPROJ_MSG='Une tâche répétée ou d’habitude ne va pas dans un projet';
+const tplTasks=src=>S.tasks.filter(t=>t.recurId===src.id||t.habitId===src.id);
+// l'habitude d'une tâche : la sienne, ou celle de la routine dont elle vient
+const habitOfTask=t=>{if(!t)return null;const id=t.habitId||(recOf(t)||{}).habit;return (id&&(S.habits||[]).find(h=>h.id===id))||null};
+const tplDue=(src,day)=>src&&day&&src.dueIn!=null&&src.dueIn!==''?addDays(day,+src.dueIn||0):null;
+const projPo=pid=>Math.max(-1,...S.tasks.filter(x=>x.proj===pid&&x.po!=null).map(x=>x.po))+1;
+// une tâche née d'un modèle : ses paramètres, puis ce qui est propre à cette tâche (jour, ordre, lien…)
+function tplTask(src,day,extra){
+ const t=newTask(Object.assign({title:tplTitle(src),est:src.est||0,channel:src.channel||null,prio:src.prio||'',where:src.where||'',notes:src.notes||'',day,due:tplDue(src,day),subtasks:(src.subs||[]).map(x=>({id:uid(),t:x,d:false}))},extra||{}));
+ return t}
+// les paramètres d'une tâche, pour en faire un modèle (tâche → tâche récurrente, routine → habitude…)
+function tplFrom(o){const out={est:o.est||0,channel:o.channel||null,prio:o.prio||'',where:o.where||'',notes:o.notes||'',subs:o.subtasks?o.subtasks.map(s=>s.t):(o.subs||[]).slice()};
+ if(o.dueIn!=null)out.dueIn=o.dueIn;else if(o.due&&o.day&&o.due>=o.day)out.dueIn=Math.round((parseYmd(o.due)-parseYmd(o.day))/864e5);return out}
+// changer un paramètre d'un modèle (valeur venue de la fiche)
+function tplPut(src,k,v){
+ if(k==='title'){const x=String(v||'');if(isHabit(src))src.name=x;else src.title=x.trim()||src.title}
+ else if(k==='est')src.est=Math.max(0,+v||0);else if(k==='channel')src.channel=v||null;else if(k==='prio')src.prio=v||'';else if(k==='where')src.where=v||'';
+ else if(k==='notes')src.notes=v||'';else if(k==='subs')src.subs=(v||[]).map(x=>String(x).trim()).filter(Boolean);
+ else if(k==='dueIn'){if(v===''||v==null)delete src.dueIn;else src.dueIn=Math.max(0,+v||0)}
+ else if(k==='habit'){if(v)src.habit=v;else delete src.habit}}
+// les tâches à venir, pas encore faites, suivent le modèle (old = le modèle avant le changement)
+function tplPush(src,keys,old){const t0=today();old=old||{};
+ for(const t of tplTasks(src)){if(t.done||!t.day||t.day<t0)continue;
+  for(const k of keys){
+   if(k==='title')t.title=tplTitle(src);
+   else if(k==='est'){if(src.est||!t.habitId)t.est=src.est||0}
+   else if(k==='channel'){if(src.channel)catManual(t,src.channel);else{t.channel=null;autoCat(t)}if(t.block&&typeof pushBlock==='function')try{pushBlock(t)}catch(e){}}
+   else if(k==='prio')t.prio=src.prio||'';
+   else if(k==='where')t.where=src.where||'';
+   else if(k==='dueIn')t.due=tplDue(src,t.day);
+   else if(k==='notes'){if(!t.notes||t.notes===(old.notes||''))t.notes=src.notes||''}
+   else if(k==='subs'){const prev=t.subtasks||[];t.subtasks=(src.subs||[]).map(x=>prev.find(s=>s.t===x)||{id:uid(),t:x,d:false})}}}}
 const durSelect=(t,cls)=>`<select class="dursel ${cls||''}" data-durset="${t.id}" aria-label="Durée estimée"><option value="0" ${t.est?'':'selected'}>${t.est?'—':'Durée…'}</option>${durOpts(t.est).map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
 
 // où va une nouvelle tâche : en haut, en bas, ou à la place choisie par le Génie (priorité et échéance)

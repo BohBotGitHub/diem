@@ -573,10 +573,10 @@ form.add:focus-within .addhint{display:block}
 .dayrow{display:flex;gap:8px;align-items:center}
 .dayrow input{flex:1;min-width:0}
 .dayrow button,.dayrow span{flex:none;white-space:nowrap}
-.menu .mvrow,.rit>.mvrow{display:flex;gap:8px}
-.menu .mvico,.rit>.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
-.menu .mvico svg,.rit>.mvrow .mvico svg{width:22px;height:22px}
-.menu .mvico:disabled,.rit>.mvrow .mvico:disabled{opacity:.35;cursor:default}
+.mvrow{display:flex;gap:8px}
+.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
+.mvrow .mvico svg{width:22px;height:22px}
+.mvrow .mvico:disabled{opacity:.35;cursor:default}
 /* priorité : drapeaux */
 .flag{width:16px;height:16px;flex:none;vertical-align:-2px}
 .flag.high{color:#c0392b}
@@ -1413,7 +1413,9 @@ body.hidenav #nav .navsec{opacity:0}
 .mpill input[type=date]{width:128px}
 .mpill input[type=time]{width:84px}
 .mpill .sm{height:24px;min-height:0;padding:0 8px;font-size:12px}
-.mpill .prow{display:inline-flex;gap:2px}
+.mpill .prow{display:inline-flex;gap:2px;margin:0 -6px}
+.mpill .pbtn{border:0;width:34px;min-height:28px;height:28px;border-radius:7px}
+.mpill .pbtn.on{box-shadow:none;background:var(--acc2,var(--panel2))}
 .mcat{margin:0 0 8px}
 .mcat .catbtn{width:100%}
 details.mmore{margin:4px 0 10px;border-top:1px solid var(--line);padding-top:8px}
@@ -1765,7 +1767,9 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .projdel{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:0 6px}
 .projdel svg{width:17px;height:17px;flex:none}
 .projmeta .chip.nocat{opacity:1}
-.recsheet>label,.recsheet .grid2 label{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+/* fiche commune (tâche, routine, tâche récurrente, habitude) : petit titre au-dessus du nom pour les modèles */
+.fkick{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 4px}
+.fmodel{margin-top:4px;align-self:flex-start}
 .recsheet .menu{margin-top:16px}
 /* volet de gauche : Actualiser rejoint le groupe du bas (Raccourcis, Réglages) */
 #nav button.navrefresh{margin-top:auto!important}
@@ -2010,8 +2014,8 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 @media (max-width:760px){#main .head{flex-wrap:wrap}#main .head>.acts{width:100%;margin-left:0}}
 /* ===== Design c2 · menus et fiches : la fenêtre prend la hauteur de son contenu (seuls les rituels gardent une hauteur fixe) ===== */
 .sheet:has(>.rit):not(:has(.ritbody)){height:auto;max-height:calc(100vh - 8vh - 14px);overflow:auto}
-.rit>.mvrow{margin:4px 0 12px}
-@media (pointer:fine){.rit>.mvrow .mvico{min-height:38px}}
+.rit>.mvrow,.fiche .mvrow{margin:4px 0 12px}
+@media (pointer:fine){.mvrow .mvico{min-height:38px}}
 /* ===== Design · coche présente sur toutes les tuiles de l'agenda, même les plus courtes (une seule règle) ===== */
 .tlin .blk .bchk{display:block}
 .tlin .blk.short .bchk,.tlin .blk.tiny .bchk{top:50%;margin-top:0;transform:translateY(-50%)}
@@ -2052,3 +2056,36 @@ button.ionly .ic{width:16px;height:16px}
 #main{padding-top:56px}
 }
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
+
+/* mantra du jour : une ligne discrète en haut d’Aujourd’hui */
+.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:var(--mute)}
+.mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
+.mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
+/* ===== Design c3 · une seule échelle d'espacement : 18 px sous l'en-tête, 28 px entre deux sections, titres de section identiques ===== */
+:root{--gap-head:18px;--gap-sec:28px}
+#main .head,#main .head.tight{margin-bottom:var(--gap-head)}
+#main .prsec,#main .stsec h2{font-size:17px;font-weight:650;margin:var(--gap-sec) 0 10px}
+#main .head+.prsec,#main .head+.row .prsec,#main .stsec h2{margin-top:0}
+#main .recsec{margin:var(--gap-sec) 0 10px}
+#main .recsec .prsec{margin:0}
+#main .kpis,#main .stsec{margin-bottom:var(--gap-sec)}
+/* ===== Design · Réglages : une ligne par réglage (libellé court à gauche, petits champs à droite), même gabarit que les indisponibilités ===== */
+.slist2{display:flex;flex-direction:column}
+.srow2{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.srow2:last-child{border-bottom:0}
+.slbl2{flex:1;min-width:0;font-weight:500}
+.sval2{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;color:var(--mute);font-size:14px}
+.sval2 input[type=number]{width:64px;min-height:36px;text-align:center;padding:4px 6px}
+.vocab{margin:0;display:flex;flex-direction:column}
+.vocab>div{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vocab>div:last-child{border-bottom:0}
+.vocab dt{font-weight:600}
+.vocab dd{margin:0;color:var(--mute)}
+@media (max-width:520px){.vocab>div{grid-template-columns:minmax(0,1fr)}}
+/* Réglages : chaque choix par liste ou nombre suit la même ligne (libellé à gauche, contrôle à droite) */
+.set .grid2:has(>label>select),.set .grid2:has(>label>input[type=number]){display:flex;flex-direction:column;gap:0}
+.set .grid2>label:has(>select),.set .grid2>label:has(>input[type=number]){display:flex;flex-direction:row!important;text-align:left;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line);font-weight:500;color:var(--ink);font-size:15px}
+.set .grid2>label:has(>select):last-child,.set .grid2>label:has(>input[type=number]):last-child{border-bottom:0}
+.set .grid2>label>select{width:auto;max-width:60%;min-height:36px;margin:0 0 0 auto;flex:none}
+.set .grid2>label>input[type=number]{width:64px;min-height:36px;text-align:center;margin:0}
+.set .slist2+.grid2{margin-top:0;border-top:1px solid var(--line)}
