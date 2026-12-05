@@ -128,7 +128,7 @@ def test(name):
             try:
                 fn(ctx); RESULTS.append((name, True, ''))
             except Exception as e:
-                RESULTS.append((name, False, f'{type(e).__name__}: {e}\n' + ''.join(traceback.format_tb(e.__traceback__)[-2:])))
+                RESULTS.append((name, False, f'{type(e).__name__}: {e}\n' + ''.join([x for x in traceback.format_tb(e.__traceback__) if "e2e.py" in x][-2:])))
         run.__name__ = name; TESTS.append(run); return run
     return deco
 TESTS = []
@@ -141,6 +141,8 @@ def new_page(b, w=1440, h=900, clock=None, real=False, google=None, claude=False
     pg.route('https://fonts.googleapis.com/**', lambda r: r.abort())
     pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
     if google: pg.route('https://www.googleapis.com/**', google.route)
+    else: pg.route('https://www.googleapis.com/**', lambda r: r.abort())   # jamais le vrai Google pendant les tests
+    pg.route('https://accounts.google.com/**', lambda r: r.abort())
     if claude: pg.route('https://api.anthropic.com/**', claude_route)
     if clock: pg.clock.install(time=clock)
     elif not real: pg.clock.set_fixed_time(at(10, 0))
@@ -354,13 +356,28 @@ def _(c):
     assert st(pg, "S.tasks.filter(t=>t.title==='Routine du matin'&&t.day===today()&&t.subtasks.length===2).length") == 1
     assert not errs, errs; ctx.close()
 
+def fake_sunsama():
+    """Export Sunsama fictif (mêmes colonnes que le vrai), dates relatives à aujourd’hui."""
+    import csv, io, tempfile
+    cols = ['id','text','channel','context','sequenceRule','startDate','completedDate','timeEstimate','actualTimeSeconds','notes','subtasks','createdAt','latestDailyPriority','scheduledTime','objective']
+    rows = []
+    for i in range(8):   # une habitude ancienne : historique + suggestion de routine
+        day = d(-70 - 7 * i)
+        rows.append({'id': f'l{i}', 'text': 'Faire la lessive', 'channel': '#Maison', 'context': 'Perso', 'sequenceRule': 'every week on saturday', 'startDate': day, 'completedDate': day + 'T10:00:00Z', 'timeEstimate': '30', 'actualTimeSeconds': '1900'})
+    rows.append({'id': 'p1', 'text': 'Préparer la réunion', 'channel': '#Bureau', 'context': 'Pro', 'startDate': d(0), 'timeEstimate': '45', 'subtasks': json.dumps([{'title': 'Ordre du jour'}]), 'notes': '<p>Salle B</p>', 'latestDailyPriority': 'Priority'})
+    rows.append({'id': 'p2', 'text': 'Lire un article', 'channel': '#Lecture', 'context': 'Perso', 'timeEstimate': '20'})
+    rows.append({'id': 'p3', 'text': 'Daily planning', 'channel': '', 'context': '', 'startDate': d(-1), 'completedDate': d(-1) + 'T08:00:00Z'})
+    f = io.StringIO(); w = csv.DictWriter(f, fieldnames=cols); w.writeheader()
+    for r in rows: w.writerow({k: r.get(k, '') for k in cols})
+    path = os.path.join(tempfile.gettempdir(), 'diem-test-sunsama.csv'); open(path, 'w').write(f.getvalue()); return path
+
 @test('Import Sunsama, réimport sans doublon, statistiques, suggestions de routines, recherche historique')
 def _(c):
-    if not CSV: raise RuntimeError('export Sunsama introuvable')
+    csv_path = CSV or fake_sunsama()
     ctx, pg, errs = new_page(c['b'])
-    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', CSV); pg.wait_for_selector('.rit h2')
+    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', csv_path); pg.wait_for_selector('.rit h2')
     n1 = st(pg, 'S.tasks.length+S.archive.length'); pg.click('[data-act="close"]')
-    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', CSV); pg.wait_for_selector('.rit h2')
+    pg.click('#nav [data-view="settings"]'); pg.set_input_files('[data-sunsama]', csv_path); pg.wait_for_selector('.rit h2')
     assert st(pg, 'S.tasks.length+S.archive.length') == n1, 'doublons au réimport'
     pg.click('[data-act="close"]'); pg.goto(BASE + '#stats'); pg.wait_for_timeout(500)
     txt = pg.inner_text('#main')
@@ -1371,7 +1388,7 @@ def _(c):
     def claude(route):
         seen['body'] = route.request.post_data; return claude_route(route)
     # sans accès Gmail : pas de bouton
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 0
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
@@ -1379,7 +1396,7 @@ def _(c):
     ctx.close()
     # avec accès Gmail
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.readonly'")
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.route('https://gmail.googleapis.com/**', gmail); pg.unroute('https://api.anthropic.com/**'); pg.route('https://api.anthropic.com/**', claude)
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
