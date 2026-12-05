@@ -196,7 +196,7 @@ function viewDump(){
 }
 function dumpToTasks(){
  const lines=(S.dump||'').split('\n').map(l=>l.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean);if(!lines.length){toast('Ton braindump est vide pour l’instant');return}
- let n=0;for(const l of lines){const q=parseQuick(l);if(!q.title)continue;const day=q.day||null;S.tasks.push(autoCat(mk({title:q.title,est:q.est,channel:q.channel,day,due:q.due||null,inbox:!day&&!q.due,order:nextOrder(day)})));n++}
+ let n=0;for(const l of lines){const q=parseQuick(l);if(!q.title)continue;const day=q.day||null;S.tasks.push(autoCat(newTask({title:q.title,est:q.est,channel:q.channel,day,due:q.due||null,inbox:!day&&!q.due,order:nextOrder(day)})));n++}
  S.dump='';save();render();toast(n+' tâche'+(n>1?'s':'')+' créée'+(n>1?'s':''));
  S.tasks.filter(t=>t.inbox&&!t.est).slice(-n).forEach(aiWatch);
 }
@@ -226,7 +226,7 @@ function dictate(){
 /* ---------- routines et modèles ---------- */
 const tplText=tp=>tp.items.map(i=>`${i.title}${i.est?' '+i.est+'m':''}${ch(i.channel)?' #'+ch(i.channel).name.replace(/\s+/g,''):''}${(i.subs||[]).map(x=>'\n- '+x).join('')}`).join('\n');
 function tplFromText(txt){const items=[];for(const raw of txt.split('\n')){const l=raw.trim();if(!l)continue;if(/^[-•]\s*/.test(l)&&items.length){items[items.length-1].subs.push(l.replace(/^[-•]\s*/,''));continue}const q=parseQuick(l);if(q.title)items.push({title:q.title,est:q.est,channel:q.channel,subs:[]})}return items}
-function applyTpl(id,day){const tp=(S.templates||[]).find(x=>x.id===id);if(!tp)return;const nw=[];for(const i of tp.items){if(!i.channel)i.channel=catGuess(i.title);const t=mk({title:i.title,est:i.est,channel:i.channel,day,order:nextOrder(day),subtasks:(i.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);nw.push(t)}nw.forEach(t=>{if(typeof aiWatch==='function')aiWatch(t)});save();render();toast(`« ${tp.name} » : ${tp.items.length} tâche${tp.items.length>1?'s':''} ajoutée${tp.items.length>1?'s':''} ${day?'au '+fmtDay(day,{weekday:'long',day:'numeric'}):'au backlog'}`);emit('template:apply',{tpl:tp,day})}
+function applyTpl(id,day){const tp=(S.templates||[]).find(x=>x.id===id);if(!tp)return;const nw=[];for(const i of tp.items){if(!i.channel)i.channel=catGuess(i.title);const t=newTask({title:i.title,est:i.est,channel:i.channel,day,order:nextOrder(day),subtasks:(i.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);nw.push(t)}nw.forEach(t=>{if(typeof aiWatch==='function')aiWatch(t)});save();render();toast(`« ${tp.name} » : ${tp.items.length} tâche${tp.items.length>1?'s':''} ajoutée${tp.items.length>1?'s':''} ${day?'au '+fmtDay(day,{weekday:'long',day:'numeric'}):'au backlog'}`);emit('template:apply',{tpl:tp,day})}
 function tplSuggestions(){
  if(!(S.archive||[]).length)return [];const by={};
  for(const a of S.archive){if(!a.c)continue;const k=a.c;by[k]=by[k]||{};const t=a.t.trim();by[k][t]=by[k][t]||{n:0,s:0};by[k][t].n++;by[k][t].s+=a.a||0}

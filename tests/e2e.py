@@ -3056,6 +3056,36 @@ def _(c):
     assert not errs, errs; ctx.close()
 
 
+@test('Création : aucune tâche sans catégorie ni durée proposées, quel que soit le point d’entrée (une seule porte : newTask)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    # une seule porte : plus aucun appel direct à mk( en dehors de newTask
+    import glob, re as _re
+    direct = [f + ':' + str(i + 1) for f in glob.glob(ROOT + '/js/*.js') for i, l in enumerate(open(f, encoding='utf-8')) if _re.search(r'(?<![\w.$])mk\(', l) and 'function newTask' not in l]
+    assert not direct, direct
+    r = pg.evaluate("""async()=>{
+      const out={},seen=new Set(S.tasks.map(t=>t.id)),fresh=()=>{const n=S.tasks.filter(t=>!seen.has(t.id));n.forEach(t=>seen.add(t.id));return n};
+      const ok=k=>{const n=fresh();out[k]=n.length?n.every(t=>t.channel&&t.est>0):'aucune tâche'};
+      addTask('Zorglub quelque chose');ok('saisie');
+      addTask('nouveau projet Bidule, sous-tâches : truc, machin');ok('projet');
+      S.recurring.push({id:'R0',title:'Rangement du grenier',rule:'daily',from:today(),skip:[],kind:'pack',subs:['Cartons']});genRecurring();ok('routine');
+      S.recurring.push({id:'R1',title:'Relevé compteur',rule:'daily',from:today(),skip:[],kind:'task'});genRecurring();ok('tâche récurrente');
+      S.habits.push({id:'H0',name:'Gratitude',kind:'build',freq:'daily',days:[],n:1,channel:null,icon:'spark',est:0,toDay:false,paused:false,log:{},skip:[],created:Date.now(),order:9});hbAdd('H0',addDays(today(),1));ok('habitude');
+      const m={role:'assistant',text:'',prop:{new_tasks:[{title:'Appeler le plombier'}]}};S.chat.push(m);applyItem(m,'n0');ok('Génie');
+      ixTask({title:'Réserver le train'});ok('boîte Claude');
+      S.dump='Acheter des ampoules';dumpToTasks();ok('braindump');
+      const p=S.tasks.find(t=>!t.done&&t.day===today());p.subtasks.push({id:'s9',t:'Petit bout',d:false});subToTask(p.id,'s9');ok('sous-tâche → tâche');
+      const q=newTask({title:'Gros chantier',day:today(),subtasks:[{id:'a',t:'Étape une',d:false}]});S.tasks.push(q);fresh();taskToProject(q);ok('tâche → projet');
+      gEvents={x:[{id:'ev1',summary:'Dentiste',start:{dateTime:today()+'T15:00:00'},end:{dateTime:today()+'T15:30:00'}}]};evToTask('ev1');ok('rendez-vous');
+      return out}""")
+    assert all(v is True for v in r.values()), r
+    # durée : apprise si possible, sinon celle de la routine, sinon 15 min ; catégorie marquée comme proposée par Diem
+    r = pg.evaluate("""()=>{const a=newTask({title:'Tâche inédite'}),b=newTask({title:'X',recurId:'R1'});S.recurring.find(x=>x.id==='R1').est=25;const c=newTask({title:'Y',recurId:'R1'});
+      return [a.est,a.catAuto,b.est,c.est]}""")
+    assert r == [15, 1, 15, 25], r
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

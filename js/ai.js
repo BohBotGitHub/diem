@@ -111,13 +111,13 @@ function applyItem(m,k){
   if(u.at&&/^\d{1,2}:\d{2}$/.test(u.at)&&typeof setBlock==='function'){const d=t.day||cur;if(!t.day)moveTask(t.id,d,true);const[hh,mm]=u.at.split(':').map(Number),dt=parseYmd(d);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
   if(typeof u.done==='boolean'&&u.done!==!!t.done)toggleDone(t.id);
   t.aiSug=null}}
- else if(k[0]==='j'){const n=p.new_projects[+k.slice(1)];if(n){S.projects=S.projects||[];const pj={id:uid(),name:n.name,end:/^\d{4}-\d{2}-\d{2}$/.test(n.end||'')?n.end:null,done:false};S.projects.push(pj);(n.tasks||[]).forEach(tt=>{if(tt)S.tasks.push(mk({title:tt,est:0,day:null,order:nextOrder(null),proj:pj.id}))})}}
+ else if(k[0]==='j'){const n=p.new_projects[+k.slice(1)];if(n){S.projects=S.projects||[];const pj={id:uid(),name:n.name,end:/^\d{4}-\d{2}-\d{2}$/.test(n.end||'')?n.end:null,done:false};S.projects.push(pj);(n.tasks||[]).forEach(tt=>{if(tt)S.tasks.push(newTask({title:tt,est:0,day:null,order:nextOrder(null),proj:pj.id}))})}}
  else if(k[0]==='y'){const it=p.new_items[+k.slice(1)];if(it){ixApplyOne(it,uid());genRecurring()}}
  else if(k[0]==='h'){const c=p.habit_checks[+k.slice(1)],h=c&&hbByName(c.habit);if(h)hbSet(h,/^\d{4}-\d{2}-\d{2}$/.test(c.day||'')?c.day:today(),c.done===false?0:1)}
  else if(k==='dh'){const v=x=>{const[a,b]=String(x||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60},hs=v(p.day_hours.start),he=v(p.day_hours.end);S.days[cur]=Object.assign(S.days[cur]||{},{hs:hs!=null?hs:dayHours(cur).s,he:he!=null?he:dayHours(cur).end});if(flowOn())reflow(cur)}
  else if(k==='f'){const t=T(p.focus);if(t){m.applied[k]=true;save();openFocus(t.id);return}}
  else if(k[0]==='x'){const it=p.cx[+k.slice(1)];if(it){ixApplyOne(it,(p.cxBase||'cx')+'-'+k.slice(1));genRecurring()}}
- else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(autoCat(mk({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)})))}}
+ else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(autoCat(newTask({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)})))}}
  m.applied[k]=true;save();render();
 }
 async function aiAsk(text,force,sendText){

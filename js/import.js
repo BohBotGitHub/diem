@@ -49,7 +49,7 @@ function importSunsama(txt){
   if(done&&day&&day<stale){const a={id,t:r.text,c:chId,d:day,e:est,a:actual};if(r.objective)a.o=r.objective;S.archive.push(a);st.archive++;continue}
   if(!done&&day&&day<stale)day=null;
   const subs=jparse(r.subtasks,[]).map(x=>({id:uid(),t:x.title||'',d:!!x.completedDate})).filter(x=>x.t);
-  const t=mk({id,title:r.text,notes:htmlText(r.notes),channel:chId,est,actual,day,done,doneAt:done?Date.parse(r.completedDate):null,subtasks:subs,order:r.createdAt?Date.parse(r.createdAt)/1e12:0,
+  const t=newTask({id,title:r.text,notes:htmlText(r.notes),channel:chId,est,actual,day,done,doneAt:done?Date.parse(r.completedDate):null,subtasks:subs,order:r.createdAt?Date.parse(r.createdAt)/1e12:0,
    proj:projOf(r),prio:{Urgent:'urgent',Priority:'high','Low Priority':'low'}[r.latestDailyPriority]||'',recurId:recMap[r.text+'|'+r.sequenceRule]||null});
   const sch=jparse(r.scheduledTime,[])[0];if(!done&&day&&day>=t0&&sch&&sch.startDate&&sch.endDate)t.block={start:sch.startDate,end:sch.endDate,gcalId:null,title:t.title};
   if(r.objective&&day&&day>=stale){const w=monday(day),k=w+'|'+r.objective;if(!objMap[k]){let o=S.objectives.find(o=>o.week===w&&o.title===r.objective);if(!o){o={id:'sun-o-'+uid(),week:w,title:r.objective,done:false};S.objectives.push(o);st.objectives++}objMap[k]=o}t.objId=objMap[k].id}

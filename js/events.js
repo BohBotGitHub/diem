@@ -154,11 +154,11 @@ document.addEventListener('click',async e=>{
   case'tplapply':applyTpl(id,b.dataset.day||null);break;
   case'tplfromday':{const ts=dayTasks(cur).filter(t=>!t.recurId);if(!ts.length){toast('Aucune tâche ce jour-là');break}S.templates=S.templates||[];const tp={id:uid(),name:'Journée type du '+fmtDay(cur,{day:'numeric',month:'short'}),items:ts.map(t=>({title:t.title,est:t.est,channel:t.channel,subs:t.subtasks.map(x=>x.t)}))};S.templates.push(tp);save();editTpl(tp.id);break}
   case'tplsug':{const x=tplSuggestions().find(z=>z.c===b.dataset.c);if(x){S.templates=S.templates||[];S.templates.push({id:uid(),name:'Routine '+ch(x.c).name,items:x.items});save();render();toast('Routine créée')}break}
-  case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(mk({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
+  case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(newTask({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
-  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(mk({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
+  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(newTask({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
   case'ssugadd':{const m=structSugApply(b.dataset.k);if(m){save();render();toast(m+' · ⌘/Ctrl Z pour annuler')}break}
   case'ssugno':{S.settings.structNo=[...(S.settings.structNo||[]),b.dataset.k];save();render();break}
   case'sugno':{const d=b.dataset.d;S.days[d]=Object.assign(S.days[d]||{},{sugNo:[...((S.days[d]||{}).sugNo||[]),b.dataset.k]});save();render();break}
@@ -641,7 +641,7 @@ function kbList(e){if(!['today','week','backlog','projects'].includes(view))retu
  if(K==='w'){e.preventDefault();const b=card.querySelector('[data-act="estmenu"]');if(b)b.click();return true}
  if(k==='!'){return act(()=>{t.prio=t.prio==='high'?'':t.prio===''?'low':'high'},'Priorité '+({high:'normale','':'basse',low:'haute'})[t.prio||'']);}
  if(K==='e'||k==='@'||K==='v'){e.preventDefault();openTask(t.id);setTimeout(()=>{const sel=K==='e'?'[data-f="actual"],[data-f="act"]':k==='@'?'[data-f="day"]':'[data-keep="sub"],form[data-form="sub"] input';const el=document.querySelector('#modal '+sel);if(el){const d=el.closest('details');if(d)d.open=true;el.focus();if(el.showPicker&&k==='@')try{el.showPicker()}catch(x){}}},60);return true}
- if(K==='d'&&(e.metaKey||e.ctrlKey))return act(()=>{const c=mk(Object.assign({},t,{id:uid(),done:false,doneAt:null,actual:0,block:null,pinned:false,recurId:null,habitId:null,subtasks:(t.subtasks||[]).map(x=>({id:uid(),t:x.t,d:false}))}));c.order=t.order+.5;S.tasks.push(c);if(c.day)renorm(c.day)},'Dupliquée');
+ if(K==='d'&&(e.metaKey||e.ctrlKey))return act(()=>{const c=newTask(Object.assign({},t,{id:uid(),done:false,doneAt:null,actual:0,block:null,pinned:false,recurId:null,habitId:null,subtasks:(t.subtasks||[]).map(x=>({id:uid(),t:x.t,d:false}))}));c.order=t.order+.5;S.tasks.push(c);if(c.day)renorm(c.day)},'Dupliquée');
  if(K==='g'){e.preventDefault();genieAsk('task','',t.id);return true}
  if(e.key==='Enter'){e.preventDefault();openTask(kbSel);return true}
  if(e.key==='Escape'){kbSel=null;kbShow();return true}

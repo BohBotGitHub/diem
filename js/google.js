@@ -84,7 +84,7 @@ function evToTask(id){
  const e=Object.values(gEvents).flat().find(x=>x.id===id);if(!e||!e.start||!e.start.dateTime)return null;
  const ex=evTask(e);if(ex)return ex;
  const st=new Date(e.start.dateTime),en=new Date(e.end.dateTime),title=(e.summary||'Rendez-vous').trim(),d=ymd(st);
- const t=mk({title,est:Math.max(5,Math.round((en-st)/60000)),day:d,order:nextOrder(d),channel:typeof catGuess==='function'?catGuess(title):null,catAuto:1,notes:'Rendez-vous de ton agenda Google'+(e._cal?' ('+e._cal+')':'')});
+ const t=newTask({title,est:Math.max(5,Math.round((en-st)/60000)),day:d,order:nextOrder(d),channel:typeof catGuess==='function'?catGuess(title):null,catAuto:1,notes:'Rendez-vous de ton agenda Google'+(e._cal?' ('+e._cal+')':'')});
  t.evId=e.id;t.evCal=e._cid||null;t.pinned=true;t.block={start:st.toISOString(),end:en.toISOString(),gcalId:null,cal:null,title};
  S.tasks.push(t);if(typeof syncOrder==='function')syncOrder(d);save();render();if(typeof queueFlow==='function')queueFlow();if(typeof emit==='function')emit('task:add',{task:t});return t;
 }
