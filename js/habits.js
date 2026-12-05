@@ -37,16 +37,16 @@ const hbForce=h=>{const s=hbForceSeries(h);return s.length?s[s.length-1][1]:0};
 
 // cocher / décocher une habitude un jour donné (et la tâche liée, s'il y en a une)
 function hbSet(h,d,v){h.log=Object.assign({},h.log||{});if(v)h.log[d]=1;else delete h.log[d];
- const t=S.tasks.find(x=>x.habitId===h.id&&x.day===d);if(t&&t.done!==!!v){t.done=!!v;t.doneAt=v?Date.now():null}}
+ for(const t of S.tasks)if(t.day===d&&t.done!==!!v&&habitOfTask(t)===h){t.done=!!v;t.doneAt=v?Date.now():null}}
 function hbToggle(id,d){const h=H(id);if(!h)return;const v=!hbDone(h,d);hbSet(h,d,v);save();render();if(v){chime(784);emit('habit:done',{habit:h,day:d})}}
 
 // clic sur une pastille sous « Ajouter » : l'habitude devient une tâche de ce jour (déjà faite : la décocher)
 function hbAdd(id,d){const h=H(id);if(!h)return;
  if(hbDone(h,d)){hbToggle(id,d);return}
- const ex=S.tasks.find(t=>t.habitId===h.id&&t.day===d);
+ const ex=S.tasks.find(t=>t.day===d&&habitOfTask(t)===h);
  if(ex){toast('« '+h.name+' » est déjà dans ta journée');const c=document.querySelector(`#main .card[data-id="${ex.id}"]`);if(c){c.scrollIntoView({block:'nearest'});c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),900)}return}
  const pre=undoSnap();h.skip=(h.skip||[]).filter(x=>x!==d);
- const t=autoCat(mk({title:h.name,est:h.est||15,channel:h.channel||null,day:d,habitId:h.id,hbManual:1,subtasks:(h.subs||[]).map(x=>({id:uid(),t:x,d:false})),order:nextOrder(d)}));
+ const t=autoCat(tplTask(h,d,{est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
  S.tasks.push(t);placeNew(t);undoCommit(pre,'hbadd');save();render();toast('« '+h.name+' » ajoutée à ta journée · ⌘/Ctrl Z pour annuler')}
 // tâches des habitudes « placées dans ma journée » (jours prévus, à partir d'aujourd'hui, sur 7 jours)
 function genHabitTasks(){
@@ -54,16 +54,18 @@ function genHabitTasks(){
  // « X fois par semaine » : proposée seulement aujourd'hui, tant que l'objectif de la semaine n'est pas atteint
  const wkOpen=h=>hbWeekCount(h,t0)<(h.n||1);
  const live=h=>h&&h.toDay&&h.est>0&&!h.paused;
+ // déjà une tâche ce jour-là : la sienne, ou celle d'une routine rattachée à cette habitude
+ const has=(h,d)=>S.tasks.some(t=>t.day===d&&habitOfTask(t)===h),viaRec=t=>S.tasks.some(x=>x!==t&&x.day===t.day&&x.recurId&&habitOfTask(x)&&habitOfTask(x).id===t.habitId);
  for(const h of S.habits||[]){if(!live(h))continue;
   if(h.freq==='week'){
-   if(wkOpen(h)&&!hbDone(h,t0)&&!(h.skip||[]).includes(t0)&&!S.tasks.some(t=>t.habitId===h.id&&t.day===t0)){
-    S.tasks.push(mk({title:h.name,est:h.est,channel:h.channel||null,day:t0,habitId:h.id,subtasks:(h.subs||[]).map(x=>({id:uid(),t:x,d:false})),done:false,order:nextOrder(t0)}));ch=true}
+   if(wkOpen(h)&&!hbDone(h,t0)&&!(h.skip||[]).includes(t0)&&!has(h,t0)){
+    S.tasks.push(tplTask(h,t0,{habitId:h.id,done:false,order:nextOrder(t0)}));ch=true}
    continue}
   for(let i=0;i<7;i++){const d=addDays(t0,i);if(!hbDue(h,d)||(h.skip||[]).includes(d))continue;
-   if(S.tasks.some(t=>t.habitId===h.id&&t.day===d))continue;
-   S.tasks.push(mk({title:h.name,est:h.est,channel:h.channel||null,day:d,habitId:h.id,subtasks:(h.subs||[]).map(x=>({id:uid(),t:x,d:false})),done:hbDone(h,d),order:nextOrder(d)}));ch=true}}
+   if(has(h,d))continue;
+   S.tasks.push(tplTask(h,d,{habitId:h.id,done:hbDone(h,d),order:nextOrder(d)}));ch=true}}
  // une habitude qu'on ne place plus dans la journée : ses tâches à venir (non faites) disparaissent
- const keep=t=>{if(!t.habitId||t.hbManual)return true;if(t.done||(t.day&&t.day<t0))return true;const h=H(t.habitId);if(!live(h))return false;
+ const keep=t=>{if(!t.habitId||t.hbManual)return true;if(t.done||(t.day&&t.day<t0))return true;const h=H(t.habitId);if(!live(h)||viaRec(t))return false;
   return h.freq==='week'?(t.day===t0&&wkOpen(h)):hbDue(h,t.day)};
  const n0=S.tasks.length;S.tasks=S.tasks.filter(keep);if(S.tasks.length!==n0)ch=true;
  return ch}
@@ -99,7 +101,7 @@ function viewHabits(){
 function recRowHtml(r){return `<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="${recIsPack(r)?'Modifier la routine':'Modifier la tâche récurrente'}">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`}
 // routines (paquets de tâches qui reviennent) puis, en dessous, les tâches récurrentes isolées
 function recListHtml(){const all=S.recurring||[],rs=all.filter(recIsPack),ts=all.filter(r=>!recIsPack(r)),sg=structSugHtml(['routine'],4);
- return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">des listes de tâches qui reviennent ensemble</span><span class="sp"></span><button class="sm pri" data-act="recnew">${ico('plus')} Nouvelle routine</button></div>${sg?`<div class="sugrow"><span class="mute">Suggestions</span>${sg}</div>`:''}${rs.length?'':'<p class="mute">Aucune routine pour l’instant.</p>'}<div class="reclist" data-sort="rec">${rs.map(recRowHtml).join('')}</div>
+ return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">des listes de tâches qui reviennent ensemble</span><span class="sp"></span><button class="sm" data-act="recnew">${ico('plus')} Nouvelle routine</button></div>${sg?`<div class="sugrow"><span class="mute">Suggestions</span>${sg}</div>`:''}${rs.length?'':'<p class="mute">Aucune routine pour l’instant.</p>'}<div class="reclist" data-sort="rec">${rs.map(recRowHtml).join('')}</div>
  <div class="row recsec rectasks"><h2 class="prsec">Tâches récurrentes</h2><span class="mute recsub">une seule tâche qui revient à son rythme</span><span class="sp"></span><button class="sm" data-act="recnew" data-kind="task">${ico('plus')} Nouvelle tâche récurrente</button></div>${ts.length?'':'<p class="mute">Aucune pour l’instant. Ex. : « Actualiser France Travail le 28 du mois », ou « Changer les draps 10 jours après les avoir changés ».</p>'}<div class="reclist" data-sort="rec" data-reckind="task">${ts.map(recRowHtml).join('')}</div>`}
 // le rythme d'une répétition : les mêmes champs dans la fiche d'une tâche et dans celle d'une routine
 function recRhythmHtml(r,at){if(!r)return '';const n=recN(r);
@@ -118,32 +120,32 @@ let hbDraft=null;
 function hbEdit(id){
  const h=id?H(id):null;hbDraft=h?JSON.parse(JSON.stringify(h)):{id:null,name:'',kind:'build',freq:'daily',days:[1,2,3,4,5],n:3,channel:null,icon:'spark',est:0,toDay:false,paused:false};hbEditRender()}
 function hbEditRender(){
- const h=hbDraft;
- showModal(`<div class="rit hbed"><div class="mhead"><h2>${h.id?'Modifier l’habitude':'Nouvelle habitude'}</h2><button class="x" data-act="close" aria-label="Fermer">×</button></div>${h.id?sortRow('hab',h.id):''}
- <label class="full">Nom<input data-hbf="name" value="${esc(h.name)}" placeholder="Ex. : 5 min de piano" autocomplete="off"></label>
- <div class="seg" role="radiogroup" aria-label="Type"><button class="${h.kind!=='quit'?'on':''}" data-act="hbset" data-k="kind" data-v="build">À prendre</button><button class="${h.kind==='quit'?'on':''}" data-act="hbset" data-k="kind" data-v="quit">À arrêter</button></div>
+ const h=hbDraft,quit=h.kind==='quit';
+ const top=`${h.id?sortRow('hab',h.id):''}
+ <div class="seg" role="radiogroup" aria-label="Type"><button class="${!quit?'on':''}" data-act="hbset" data-k="kind" data-v="build">À prendre</button><button class="${quit?'on':''}" data-act="hbset" data-k="kind" data-v="quit">À arrêter</button></div>
  <h4>Fréquence</h4>
  <div class="seg"><button class="${h.freq==='daily'?'on':''}" data-act="hbset" data-k="freq" data-v="daily">Tous les jours</button><button class="${h.freq==='days'?'on':''}" data-act="hbset" data-k="freq" data-v="days">Certains jours</button><button class="${h.freq==='week'?'on':''}" data-act="hbset" data-k="freq" data-v="week">X fois par semaine</button></div>
  ${h.freq==='days'?`<div class="hbdays">${[1,2,3,4,5,6,0].map(x=>`<button class="${(h.days||[]).includes(x)?'on':''}" data-act="hbday" data-v="${x}">${DOW[x]}</button>`).join('')}</div>`:''}
  ${h.freq==='week'?`<label>Combien de fois par semaine<input type="number" min="1" max="7" data-hbf="n" value="${h.n||1}"></label>`:''}
- <h4>Catégorie et icône</h4>
- <button type="button" class="catbtn" data-act="hbcat" style="--c:${esc(h.channel&&ch(h.channel)?ch(h.channel).color:'var(--line)')}">${h.channel&&ch(h.channel)?`<span class="chip">${esc(nodeLabel(h.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button>
+ <h4>Icône</h4>
  <div class="hbicons">${HB_ICONS.map(([k,l])=>`<button class="${h.icon===k?'on':''}" data-act="hbset" data-k="icon" data-v="${k}" title="${l}" aria-label="${l}">${ico('hb-'+k)}</button>`).join('')}</div>
- ${h.kind==='quit'?'':`<h4>Dans ma journée</h4>
- <label class="chkrow"><input type="checkbox" data-hbf="toDay" ${h.toDay?'checked':''}> ${h.freq==='week'?'La proposer chaque jour comme une tâche, jusqu’à atteindre l’objectif de la semaine':'La placer comme une tâche les jours prévus'}</label>
- ${h.toDay?`<label>Durée<select data-hbf="est">${[5,10,15,20,30,45,60,90].map(v=>`<option value="${v}" ${v===(h.est||15)?'selected':''}>${fmtMin(v)}</option>`).join('')}</select></label>`:''}`}
- <div class="mfoot">${h.id?`<button class="danger" data-act="hbdel">Supprimer</button><button class="ghost" data-act="hbpause">${h.paused?'Reprendre':'Mettre en pause'}</button><button class="ghost" data-act="selmany" data-k="hab" data-id="${esc(h.id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="hbsave">${h.id?'Enregistrer':'Créer'}</button></div></div>`);
- setTimeout(()=>{const i=document.querySelector('[data-hbf="name"]');if(i&&!h.name)i.focus()},30)}
+ ${quit?'':`<h4>Dans ma journée</h4>
+ <label class="chkrow"><input type="checkbox" data-hbf="toDay" ${h.toDay?'checked':''}> ${h.freq==='week'?'La proposer chaque jour comme une tâche, jusqu’à atteindre l’objectif de la semaine':'La placer comme une tâche les jours prévus'}</label>`}`;
+ // la tâche de l'habitude : la fiche commune (une habitude à arrêter n'a pas de tâche, seulement sa catégorie)
+ showModal(ficheHtml(h.toDay&&!(h.est>0)?Object.assign({},h,{est:15}):h,'hab',{cls:'hbed',kicker:h.id?'Habitude':'Nouvelle habitude',ph:'Ex. : 5 min de piano',top,only:quit?['cat']:null,open:!!h.where,
+  foot:`<div class="mfoot">${h.id?`<button class="danger" data-act="hbdel">Supprimer</button><button class="ghost" data-act="hbpause">${h.paused?'Reprendre':'Mettre en pause'}</button><button class="ghost" data-act="selmany" data-k="hab" data-id="${esc(h.id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="hbsave">${h.id?'Enregistrer':'Créer'}</button></div>`}));
+ setTimeout(()=>{const i=document.querySelector('#sheet textarea.mtitle');if(i&&!h.name)i.focus()},30)}
 function hbSave(){
  const h=hbDraft;if(!h)return;h.name=(h.name||'').trim();if(!h.name){toast('Donne un nom à ton habitude');return}
  if(h.freq==='days'&&!(h.days||[]).length){toast('Choisis au moins un jour');return}
  if(h.kind==='quit'){h.toDay=false}
  if(h.toDay&&!(h.est>0))h.est=15;
  S.habits=S.habits||[];
- if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0)S.habits[i]=Object.assign({},S.habits[i],h)}
+ let old=null,cur=h;
+ if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0){old=S.habits[i];cur=S.habits[i]=Object.assign({},old,h)}}
  else{h.id=uid();h.created=Date.now();h.log={};h.skip=[];h.order=Math.max(0,...S.habits.map(x=>x.order||0))+1;if(!h.channel&&typeof catGuess==='function')h.channel=catGuess(h.name);S.habits.push(h)}
- // les tâches à venir suivent le nouveau nom, la durée et la catégorie
- S.tasks.filter(t=>t.habitId===h.id&&!t.done&&t.day>=today()).forEach(t=>{t.title=h.name;t.est=h.est||t.est;t.channel=h.channel||t.channel});
+ // les tâches à venir suivent les réglages changés (les mêmes que dans la fiche d'une tâche)
+ if(old){const ks=['title',...TPL_KEYS].filter(k=>{const f=k==='title'?'name':k;return JSON.stringify(old[f]??null)!==JSON.stringify(cur[f]??null)});if(ks.length)tplPush(cur,ks,old)}
  hbDraft=null;genHabitTasks();save();closeModal();render();toast('Habitude enregistrée')}
 function hbDelete(){const h=hbDraft;if(!h||!h.id)return;const pre=undoSnap();S.habits=(S.habits||[]).filter(x=>x.id!==h.id);S.tasks=S.tasks.filter(t=>!(t.habitId===h.id&&!t.done&&t.day>=today()));undoCommit(pre,'hbdel');hbDraft=null;save();closeModal();render();toast('Habitude supprimée · ⌘/Ctrl Z pour annuler')}
 
@@ -172,31 +174,34 @@ function hbStatsHtml(){
   const n=s.length,pts=s.map(([,v],i)=>`${(n>1?i/(n-1):1)*W},${Hh-v/100*Hh}`).join(' ');
   return `<div class="hbsrow" style="--hc:${esc(hbColor(h))}">${hbIcon(h.icon)}<span class="hbsn">${esc(h.name)}</span><svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" preserveAspectRatio="none" aria-label="Force de ${esc(h.name)}"><polyline points="0,${Hh} ${pts} ${W},${Hh}" class="area"/><polyline points="${pts}" class="ln"/></svg><b>${hbForce(h)} %</b><small>série ${hbStreakLabel(h)}</small></div>`}).join('')}</div>`}
 
-// routine : modifier, en faire une habitude (tâche avec sous-tâches), supprimer
+// routine ou tâche récurrente : la fiche commune (ficheHtml), avec son rythme, sa place et son habitude ; puis ses actions
 function recSheet(id){const r=(S.recurring||[]).find(x=>x.id===id);if(!r)return;
- const pk=recIsPack(r);
- showModal(`<div class="rit recsheet"><button class="sheetx" data-act="close" aria-label="Fermer">×</button><h2>${pk?'Routine':'Tâche récurrente'}</h2>${sortRow('rec',r.id)}
- <label>Titre<input data-rf="title" data-rid="${r.id}" value="${esc(r.title)}"></label>
- <div class="grid2"><label>Répéter<select data-rf="rule" data-rid="${r.id}">${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>
- ${recRhythmHtml(r,k=>`data-rf="${k}" data-rid="${r.id}"`)}
- <label>Durée (min)<input type="number" min="0" max="600" step="5" data-rf="est" data-rid="${r.id}" value="${r.est||0}"></label>
- <label>Place dans la journée<select data-rf="pos" data-rid="${r.id}">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
- <label>${pk?'Tâches de la routine':'Sous-tâches'} (une par ligne)<textarea rows="3" data-rf="subs" data-rid="${r.id}">${esc((r.subs||[]).join('\n'))}</textarea></label>
- <div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button><button data-act="reckind" data-id="${r.id}">${pk?'En faire une tâche récurrente isolée <small class="mute">sans liste</small>':'En faire une routine <small class="mute">une liste de tâches qui reviennent ensemble</small>'}</button>${selManyBtn('rec',r.id)}<button class="danger" data-act="recdel" data-id="${r.id}">Supprimer ${pk?'la routine':'la tâche récurrente'}</button></div></div>`)}
+ const pk=recIsPack(r),A=k=>`data-rf="${k}" data-rid="${r.id}"`,hs=habits().filter(h=>h.kind!=='quit');
+ const recur=`<label>${tfl('recur')}<select ${A('rule')}>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>
+ ${recRhythmHtml(r,A)}
+ <label>Place dans la journée<select ${A('pos')}>${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>
+ ${hs.length||r.habit?`<label title="La cocher coche aussi l’habitude ce jour-là">Habitude<select data-f="habit"><option value="">Aucune</option>${hs.map(h=>`<option value="${esc(h.id)}" ${r.habit===h.id?'selected':''}>${esc(h.name)}</option>`).join('')}</select></label>`:''}`;
+ showModal(ficheHtml(r,'rec:'+r.id,{cls:'recsheet',kicker:pk?'Routine':'Tâche récurrente',top:sortRow('rec',r.id),recur,open:true,
+  subsLabel:pk?'Tâches de la routine':'Sous-tâches',subsPh:pk?'Ajouter une tâche à la routine':'Ajouter une sous-tâche',
+  foot:`<div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button><button data-act="reckind" data-id="${r.id}">${pk?'En faire une tâche récurrente isolée <small class="mute">sans liste</small>':'En faire une routine <small class="mute">une liste de tâches qui reviennent ensemble</small>'}</button>${selManyBtn('rec',r.id)}<button class="danger" data-act="recdel" data-id="${r.id}">Supprimer ${pk?'la routine':'la tâche récurrente'}</button></div>`}))}
+// changer une routine : un paramètre de tâche (le même que dans la fiche d'une tâche) ou son rythme ; les tâches à venir suivent
 function recUpdate(r,k,v){
  if(!r.kind)r.kind=recIsPack(r)?'pack':'task'; // sa section ne change pas parce qu'on lui ajoute des sous-tâches
- if(k==='title')r.title=v.trim()||r.title;else if(k==='est')r.est=Math.max(0,+v||0);else if(k==='dow')r.dow=+v;else if(k==='pos')r.pos=v;else if(k==='subs')r.subs=v.split('\n').map(x=>x.trim()).filter(Boolean);else if(k==='n')r.n=recN({rule:r.rule,n:+v});else if(k==='dom')r.dom=Math.max(1,Math.min(31,+v||1));
+ const old=Object.assign({},r),rhythm=['rule','dow','dom','n'].includes(k);
+ if(k==='title'||k==='habit'||TPL_KEYS.includes(k))tplPut(r,k,v);
+ else if(k==='dow')r.dow=+v;else if(k==='pos')r.pos=v;else if(k==='n')r.n=recN({rule:r.rule,n:+v});else if(k==='dom')r.dom=Math.max(1,Math.min(31,+v||1));
  else if(k==='rule'){const was=r.rule;r.rule=v;if(v==='weekly'&&r.dow==null)r.dow=parseYmd(today()).getDay();if(v==='monthly'&&!r.dom)r.dom=parseYmd(today()).getDate();if(RECN[v])r.n=recN(r);if(was!==v&&(v==='everyN'||v==='nweek'))r.from=today()}
- // les occurrences à venir suivent la routine
- const t0=today();S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0&&!matches(r,t.day)));
- S.tasks.filter(t=>t.recurId===r.id&&!t.done&&t.day&&t.day>=t0).forEach(t=>{t.title=r.title;t.est=r.est;if(k==='subs')t.subtasks=(r.subs||[]).map(x=>({id:uid(),t:x,d:false}))});
+ // les occurrences à venir suivent la routine : nouveau rythme (celles qui ne tombent plus un jour prévu disparaissent), nouveaux réglages
+ if(rhythm){const t0=today();S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0&&!matches(r,t.day)))}
+ if(k==='title'||TPL_KEYS.includes(k))tplPush(r,[k],old);
  genRecurring();
 }
 function recToHabit(r){
  S.habits=S.habits||[];const days=r.rule==='weekdays'?[1,2,3,4,5]:r.rule==='weekly'?[r.dow||0]:[0,1,2,3,4,5,6];
- const h={id:uid(),name:r.title,kind:'build',freq:r.rule==='daily'?'daily':r.rule==='nweek'?'week':'days',days,n:r.rule==='nweek'?recN(r):1,channel:r.channel||null,icon:'spark',est:r.est||15,toDay:true,subs:r.subs||[],paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1};
+ const h=Object.assign({id:uid(),name:r.title,kind:'build',freq:r.rule==='daily'?'daily':r.rule==='nweek'?'week':'days',days,n:r.rule==='nweek'?recN(r):1,icon:'spark'},tplFrom(r),{est:r.est||15,toDay:true,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1});
  S.habits.push(h);const t0=today();
  S.tasks.filter(t=>t.recurId===r.id&&!t.done&&t.day&&t.day>=t0).forEach(t=>{t.recurId=null;t.habitId=h.id});
  S.tasks=S.tasks.filter(t=>!(t.habitId===h.id&&!t.done&&t.day>t0));
+ S.recurring.filter(x=>x.habit===r.id).forEach(x=>delete x.habit);
  S.recurring=S.recurring.filter(x=>x!==r);genRecurring();return h;
 }

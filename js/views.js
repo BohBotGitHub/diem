@@ -87,11 +87,11 @@ function taskSheet(arg){
  </div></div>`);
 }
 // choisir le projet d'une ou plusieurs tâches
-function projPick(ids){ids=ids.filter(x=>T(x)&&!T(x).habitId);if(!ids.length){toast('Une habitude ne va pas dans un projet');return}const cur0=ids.every(x=>T(x).proj===T(ids[0]).proj)?T(ids[0]).proj:undefined;
+function projPick(ids){ids=ids.filter(x=>canProj(T(x)));if(!ids.length){toast(NOPROJ_MSG);return}const cur0=ids.every(x=>T(x).proj===T(ids[0]).proj)?T(ids[0]).proj:undefined;
  showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${tfl('proj')}${ids.length>1?' de '+ids.length+' tâches':' de « '+esc(T(ids[0]).title)+' »'}</h2><div class="menu">
   ${(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(p=>`<button class="hasic${cur0===p.id?' on':''}" data-act="setproj" data-v="${esc(p.id)}" data-ids="${ids.join(',')}" style="--c:${esc(projColor(p))}">${PROJ_MARK}${esc(p.name)}</button>`).join('')||'<p class="mute">Aucun projet en cours.</p>'}
   <button class="hasic${cur0===null?' on':''}" data-act="setproj" data-v="" data-ids="${ids.join(',')}">Aucun</button></div></div>`)}
-function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!t||t.habitId)return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;else delete t.po;autoCat(t)})}
+function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!canProj(t))return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=projPo(t.proj);else delete t.po;autoCat(t)})}
 function swapTask(id,dir){const t=T(id);if(!t)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t),j=i+dir;if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o;renorm(d);if(!flowOn())reflow(d);save();render()}
 document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id]');if(c&&isMobile()){e.preventDefault()}});
 let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<720)!==(lastW<720)){lastW=innerWidth;render()}else lastW=innerWidth});

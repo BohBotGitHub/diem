@@ -88,30 +88,57 @@ function closeModal(fromBack){{const ae=document.activeElement;if(ae&&ae!==docum
  $('#modal').classList.add('hidden');modalTask=null;ritual=null;render();
 }
 let focusEdit=null;
-function subsHtml(t){return (t.subtasks||[]).map(s=>`<div class="sub${s.d?' d':''}${focusOn===t.id&&focusSub===s.id?' cur':''}" data-drag="sub|${t.id}|${s.id}"><span class="tgrip sgrip" data-tgrip aria-hidden="true" title="Glisse pour déplacer"><svg viewBox="0 0 12 20" width="10" height="18"><g fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></g></svg></span><button class="chk" data-act="subt" data-tid="${t.id}" data-s="${s.id}" aria-label="Cocher">${s.d?'✓':''}</button><span>${esc(s.t)}</span>${s.d?'':`<button class="play" data-act="focussub" data-tid="${t.id}" data-s="${s.id}" aria-label="Focus sur cette sous-tâche">▶</button>`}<button class="x" data-act="subd" data-tid="${t.id}" data-s="${s.id}" aria-label="Supprimer">×</button></div>`).join('')}
+function subsHtml(t,tg){
+ // sous-tâches d'un modèle (routine, tâche récurrente, habitude) : de simples lignes, cochées dans chaque tâche créée
+ if(tg)return (t.subs||[]).map((x,i)=>`<div class="sub tplsub"><span>${esc(x)}</span><button class="x" data-act="tplsubd" data-tg="${tg}" data-i="${i}" aria-label="Supprimer">×</button></div>`).join('');
+ return (t.subtasks||[]).map(s=>`<div class="sub${s.d?' d':''}${focusOn===t.id&&focusSub===s.id?' cur':''}" data-drag="sub|${t.id}|${s.id}"><span class="tgrip sgrip" data-tgrip aria-hidden="true" title="Glisse pour déplacer"><svg viewBox="0 0 12 20" width="10" height="18"><g fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></g></svg></span><button class="chk" data-act="subt" data-tid="${t.id}" data-s="${s.id}" aria-label="Cocher">${s.d?'✓':''}</button><span>${esc(s.t)}</span>${s.d?'':`<button class="play" data-act="focussub" data-tid="${t.id}" data-s="${s.id}" aria-label="Focus sur cette sous-tâche">▶</button>`}<button class="x" data-act="subd" data-tid="${t.id}" data-s="${s.id}" aria-label="Supprimer">×</button></div>`).join('')}
+
+/* ---------- la fiche : un seul code pour une tâche et pour le modèle d'une routine, d'une tâche récurrente ou d'une habitude ----------
+   Mêmes champs, mêmes libellés et même ordre (TFIELDS) partout ; chacun n'ajoute que ce qui lui est propre (x) :
+   kicker (petit titre), top (sous le titre), when (jour et heure d'une tâche), recur (répétition), actual (temps passé), foot (pied), only (champs montrés).
+   tg = la cible : 'task:<id>', 'rec:<id>' (routine ou tâche récurrente, modifiée en direct), 'hab' (habitude en cours, enregistrée par « Enregistrer »). */
+const DUEINS=[['','Aucune'],[0,'Le jour même'],[1,'Le lendemain'],[2,'2 jours après'],[3,'3 jours après'],[7,'1 semaine après'],[14,'2 semaines après']];
+function ficheSrc(tg){if(tg==='hab')return typeof hbDraft!=='undefined'?hbDraft:null;if(tg&&tg.startsWith('rec:'))return (S.recurring||[]).find(r=>r.id===tg.slice(4))||null;return null}
+// un champ de la fiche d'un modèle a changé (live = pendant la frappe : on enregistre sans redessiner)
+function ficheSet(tg,k,v,live){const src=ficheSrc(tg);if(!src)return;
+ if(tg==='hab'){tplPut(src,k,v);if(!live)hbEditRender();return} // habitude : enregistrée par « Enregistrer »
+ recUpdate(src,k,v);save();if(!live){render();recSheet(src.id)}}
+function ficheHtml(v,tg,x){
+ const isT=tg.startsWith('task:'),A=isT?`data-id="${tg.slice(5)}"`:`data-tg="${tg}"`,on=k=>!x.only||x.only.includes(k),c=ch(v.channel);
+ const ests=[0,...durOpts(v.est||0)],dIn=v.dueIn==null?'':+v.dueIn,dues=DUEINS.some(d=>d[0]===dIn)?DUEINS:DUEINS.concat([[dIn,dIn+' jours après']]);
+ const showProj=isT&&on('proj')&&canProj(v),more=[showProj&&'proj',x.recur&&'recur',on('where')&&'where',x.actual&&'actual'].filter(Boolean);
+ const mbar=[on('est')&&`<label class="mpill" title="${tfl('est')}">${ico(TFIELDS.est[1])}<select data-f="est" aria-label="${tfl('est')}">${ests.map(n=>`<option value="${n}" ${n===(v.est||0)?'selected':''}>${n?fmtMin(n):'—'}</option>`).join('')}</select></label>`,
+  x.when||'',
+  on('due')&&(isT?`<label class="mpill" title="${tfl('due')}">${ico(TFIELDS.due[1])}<input type="date" data-f="due" value="${v.due||''}">${v.due?'<button class="sm ghost" data-act="nodue">Aucune</button>':''}</label>`
+   :`<label class="mpill" title="${tfl('due')} : combien de jours après le jour prévu">${ico(TFIELDS.due[1])}<select data-f="dueIn" aria-label="${tfl('due')}">${dues.map(([n,l])=>`<option value="${n}" ${n===dIn?'selected':''}>${n===''?tfl('due')+' : aucune':l}</option>`).join('')}</select></label>`),
+  on('prio')&&`<span class="mpill" title="${tfl('prio')}"><span class="prow" role="radiogroup" aria-label="${tfl('prio')}">${PRIOS.map(([p,l])=>`<button type="button" class="pbtn${(v.prio||'')===p?' on':''}" role="radio" aria-checked="${(v.prio||'')===p}" data-act="setprio" ${A} data-p="${p}" aria-label="${l}" title="${l}">${flagSvg(p)}</button>`).join('')}</span></span>`].filter(Boolean).join('');
+ return `<div class="fiche${x.cls?' '+x.cls:''}" data-tg="${tg}">${x.kicker?`<div class="fkick">${x.kicker}</div>`:''}<div class="mhead"><textarea class="mtitle" data-f="title" rows="1" aria-label="Titre"${x.ph?` placeholder="${esc(x.ph)}"`:''}>${esc(v.title||'')}</textarea>${x.genie||''}<button class="x" data-act="close" aria-label="Fermer">×</button></div>
+ ${x.top||''}
+ ${mbar?`<div class="mbar">${mbar}</div>`:''}
+ ${on('cat')?`<div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" ${A} style="--c:${esc(c?c.color:'var(--line)')}">${c?`<span class="chip">${esc(nodeLabel(v.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>`:''}
+ ${more.length?`<details class="mmore"${x.open?' open':''}><summary>Plus : ${more.map(k=>tfl(k).toLowerCase()).join(', ')}</summary><div class="grid2">
+ ${showProj?`<label>${tfl('proj')}<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===v.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===v.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
+ ${x.recur||''}
+ ${on('where')?`<label>${tfl('where')}<span class="prow" role="radiogroup" aria-label="Lieu">${WHERES.map(([w,l])=>`<button type="button" class="pbtn${(v.where||'')===w?' on':''}" role="radio" aria-checked="${(v.where||'')===w}" data-act="setwhere" ${A} data-v="${w}" aria-label="${w?l:'Auto'}" title="${w?l:'Auto : selon la catégorie'}">${ico({'':'auto',any:'laptop',home:'home',out:'walk'}[w])}</button>`).join('')}<small class="mute wnow">${v.where?WHERES.find(y=>y[0]===v.where)[1]:'Auto · '+WHERES.find(y=>y[0]===catWhere(v.channel))[1].toLowerCase()}</small></span></label>`:''}
+ ${x.actual||''}
+ </div></details>`:''}
+ ${on('subs')?`<div class="subs"><h4>${x.subsLabel||'Sous-tâches'}</h4><div>${isT?subsHtml(v):subsHtml(v,tg)}</div><form data-form="sub" ${isT?`data-tid="${v.id}"`:`data-tg="${tg}"`}><input name="t" data-keep="sub" placeholder="${x.subsPh||'Ajouter une sous-tâche'}" autocomplete="off"></form>${x.subsExtra||''}</div>`:''}
+ ${on('notes')?`<label class="full">Notes<textarea data-f="notes" rows="3">${esc(v.notes||'')}</textarea></label>`:''}
+ ${x.foot||''}</div>`}
+// le lien vers le modèle d'une tâche répétée (routine, tâche récurrente, habitude)
+function modelLinkHtml(t){const m=tplOf(t);if(!m)return '';const k=isHabit(m)?'l’habitude':recIsPack(m)?'la routine':'la tâche récurrente';
+ return `<button type="button" class="sm ghost fmodel" data-act="openmodel" data-id="${t.id}" title="Ses réglages passent à toutes les prochaines">${ico('edit')} Modifier ${k}</button>`}
 function openTask(id){
  const t=T(id);if(!t)return;if(modalAI&&modalAI.tid!==id)modalAI=null;modalTask=id;ritual=null;
- const objs=weekObjs(monday(t.day||today())),r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
- const ests=[0,...durOpts(t.est)];
- showModal(`<div class="mhead"><textarea class="mtitle" data-f="title" rows="1" aria-label="Titre">${esc(t.title)}</textarea>${genieBtn('task',t.id,'Préparer')}<button class="x" data-act="close" aria-label="Fermer">×</button></div>
- <!-- fiche compacte (v2.1, façon Sunsama) : une barre de méta-données, le reste replié -->
- <div class="mbar">
-  <label class="mpill" title="${tfl('est')}">${ico(TFIELDS.est[1])}<select data-f="est">${ests.map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${v?fmtMin(v):'—'}</option>`).join('')}</select></label>
-  <label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Backlog</button>`:'<span class="mute" style="font-size:13px">Dans le backlog</span>'}</label>
-  <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>
-  <label class="mpill" title="${tfl('due')}">${ico(TFIELDS.due[1])}<input type="date" data-f="due" value="${t.due||''}">${t.due?'<button class="sm ghost" data-act="nodue">Aucune</button>':''}</label>
-  <span class="mpill" title="${tfl('prio')}"><span class="prow" role="radiogroup" aria-label="${tfl('prio')}">${PRIOS.map(([v,l])=>`<button type="button" class="pbtn${(t.prio||'')===v?' on':''}" role="radio" aria-checked="${(t.prio||'')===v}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('')}</span></span>
- </div>
- <div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" data-id="${t.id}" style="--c:${esc(ch(t.channel)?ch(t.channel).color:'var(--line)')}">${ch(t.channel)?`<span class="chip">${esc(nodeLabel(t.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>
- <details class="mmore"${t.proj||r||t.where||actualSec(t)?' open':''}><summary>Plus : ${['proj','recur','where','actual'].map(k=>tfl(k).toLowerCase()).join(', ')}</summary><div class="grid2">
- ${t.habitId?'':`<label>${tfl('proj')}<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===t.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===t.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`}
- <label>${tfl('recur')}<select data-f="recur"><option value="">Jamais</option>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r&&r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>${recRhythmHtml(r,k=>`data-f="rec${k}"`)}${r?`<label>Place dans la journée<select data-f="recpos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
- <label>${tfl('where')}<span class="prow" role="radiogroup" aria-label="Lieu">${WHERES.map(([v,l])=>`<button type="button" class="pbtn${(t.where||'')===v?' on':''}" role="radio" aria-checked="${(t.where||'')===v}" data-act="setwhere" data-id="${t.id}" data-v="${v}" aria-label="${v?l:'Auto'}" title="${v?l:'Auto : selon la catégorie'}">${ico({'':'auto',any:'laptop',home:'home',out:'walk'}[v])}</button>`).join('')}<small class="mute wnow">${t.where?WHERES.find(x=>x[0]===t.where)[1]:'Auto · '+WHERES.find(x=>x[0]===catWhere(t.channel))[1].toLowerCase()}</small></span></label>
- <label>${tfl('actual')} (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>
- </div></details>
- <div class="subs"><h4>Sous-tâches</h4><div>${subsHtml(t)}</div><form data-form="sub" data-tid="${t.id}"><input name="t" data-keep="sub" placeholder="Ajouter une sous-tâche" autocomplete="off"></form>${aiOn()?modalAIHtml(t):''}</div>
- <label class="full">Notes<textarea data-f="notes" rows="4">${esc(t.notes)}</textarea></label>
- <div class="mfoot"><button class="danger" data-act="del" data-id="${t.id}">Supprimer</button>${t.src?'<span class="src">Liée à Microsoft To Do</span>':msOn()?`<button class="ghost sm" data-act="pushtodo" data-id="${t.id}">Créer dans To Do</button>`:''}<span class="sp"></span><button class="ghost" data-act="play" data-id="${t.id}">Focus</button><button class="pri" data-act="close">OK</button></div>`);
+ const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId),hb=!r&&tplOf(t);
+ const recur=hb?`<label>${tfl('recur')}${modelLinkHtml(t)}</label>`:`<label>${tfl('recur')}<select data-f="recur"><option value="">Jamais</option>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r&&r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>${recRhythmHtml(r,k=>`data-f="rec${k}"`)}${r?`<label>Place dans la journée<select data-f="recpos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>${modelLinkHtml(t)}</label>`:''}`;
+ showModal(ficheHtml(t,'task:'+t.id,{
+  genie:genieBtn('task',t.id,'Préparer'),
+  when:`<label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Backlog</button>`:'<span class="mute" style="font-size:13px">Dans le backlog</span>'}</label>
+  <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>`,
+  recur,actual:`<label>${tfl('actual')} (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>`,
+  open:!!(t.proj||r||hb||t.where||actualSec(t)),subsExtra:aiOn()?modalAIHtml(t):'',
+  foot:`<div class="mfoot"><button class="danger" data-act="del" data-id="${t.id}">Supprimer</button>${t.src?'<span class="src">Liée à Microsoft To Do</span>':msOn()?`<button class="ghost sm" data-act="pushtodo" data-id="${t.id}">Créer dans To Do</button>`:''}<span class="sp"></span><button class="ghost" data-act="play" data-id="${t.id}">Focus</button><button class="pri" data-act="close">OK</button></div>`}));
 }
 
 function modalAIHtml(t){

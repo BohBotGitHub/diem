@@ -106,7 +106,7 @@ function applyItem(m,k){
  else if(k[0]==='u'&&p.updates[+k.slice(1)]&&p.updates[+k.slice(1)].drop){const t=T(p.updates[+k.slice(1)].id);if(t)moveTask(t.id,'backlog',true)}
  else if(k[0]==='u'){const u=p.updates[+k.slice(1)],t=u&&T(u.id);if(t){if(u.subtasks)u.subtasks.forEach(x=>t.subtasks.push({id:uid(),t:x,d:false}));subShow(t.id);const c=chByName(u.channel);if(c)t.channel=c.id;if(u.est)t.est=u.est;if(u.day){moveTask(t.id,u.day==='backlog'?'backlog':u.day,true)}
   if(u.title)t.title=u.title;if(u.prio)t.prio=u.prio==='none'?'':u.prio;if(u.due)t.due=u.due==='none'?null:(/^\d{4}-\d{2}-\d{2}$/.test(u.due)?u.due:t.due);
-  if(u.project){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null;autoCat(t)}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
+  if(u.project&&canProj(t)){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null;autoCat(t)}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
   if(u.repeat){setRecur(t,u.repeat==='none'?'':u.repeat,{n:u.repeat_n})}if(u.phare&&t.day)S.days[t.day]=Object.assign(S.days[t.day]||{},{phare:t.id});
   if(u.at&&/^\d{1,2}:\d{2}$/.test(u.at)&&typeof setBlock==='function'){const d=t.day||cur;if(!t.day)moveTask(t.id,d,true);const[hh,mm]=u.at.split(':').map(Number),dt=parseYmd(d);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
   if(typeof u.done==='boolean'&&u.done!==!!t.done)toggleDone(t.id);

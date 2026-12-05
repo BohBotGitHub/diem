@@ -1772,7 +1772,7 @@ def _(c):
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)
-    pg.fill('[data-hbf="name"]', 'Piano'); pg.click('#sheet [data-act="hbset"][data-k="icon"][data-v="piano"]'); tick(pg, 100)
+    pg.fill('#sheet textarea.mtitle', 'Piano'); pg.click('#sheet [data-act="hbset"][data-k="icon"][data-v="piano"]'); tick(pg, 100)
     pg.check('[data-hbf="toDay"]'); tick(pg, 100)
     pg.click('#sheet [data-act="hbsave"]'); tick(pg, 200)
     h = st(pg, "S.habits.find(h=>h.name==='Piano')"); assert h and h['toDay'] and h['est'] == 15, h
@@ -1809,7 +1809,7 @@ def _(c):
     assert r[0] == 1 and r[1], r
     assert r[3] == (0 if r[2] >= 2 else 1), r
     pg.evaluate("()=>{view='habits';render();hbEdit('sw')}"); tick(pg, 150)
-    assert 'objectif de la semaine' in pg.inner_text('#sheet') and pg.locator('#sheet [data-hbf="est"]').count() == 1
+    assert 'objectif de la semaine' in pg.inner_text('#sheet') and pg.locator('#sheet [data-tg="hab"] [data-f="est"]').count() == 1
     assert not errs, errs; ctx.close()
 
 @test('Génie : réponse vide ou coupée, nouvel essai, jamais « Voici mes propositions. » vide')
@@ -2266,7 +2266,8 @@ def _(c):
     tick(pg, 200)
     pg.click('#main .recrow[data-sid="RR"] b'); tick(pg, 150)
     assert pg.locator('#modal .recsheet').count() == 1
-    pg.fill('#modal [data-rf="subs"]', 'Balcon\nSalon'); pg.locator('#modal [data-rf="subs"]').blur(); tick(pg, 150)
+    for x in ['Balcon', 'Salon']:
+        pg.fill('#modal [data-keep="sub"]', x); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
     assert st(pg, "S.recurring.find(r=>r.id==='RR').subs.join(',')") == 'Balcon,Salon'
     assert st(pg, "S.tasks.find(t=>t.recurId==='RR'&&t.day===today()).subtasks.map(x=>x.t).join(',')") == 'Balcon,Salon'
     pg.keyboard.press('Escape'); tick(pg, 150)
@@ -2951,6 +2952,73 @@ def _(c):
     pg.click('#phonebar [data-t=ai]')
     assert pg.evaluate('sideTab') == 'ai'
     ctx.close()
+
+@test('Fiche unique : routine, tâche récurrente et habitude ont les champs d’une tâche, transmis aux tâches créées ; un seul parent ; routine liée à une habitude')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Emploi',end:null,done:false}];
+      S.recurring.push({id:'RF',title:'France Travail',rule:'daily',from:today(),skip:[],est:10,kind:'task'});
+      S.habits.push({id:'HS',name:'Sport',kind:'build',freq:'daily',days:[],n:1,channel:null,icon:'run',est:20,toDay:true,paused:false,log:{},skip:[],created:Date.now(),order:1});
+      genRecurring();save();go('habits')}""")
+    tick(pg, 200)
+    # la fiche d'une tâche récurrente = la fiche d'une tâche : mêmes champs, sans projet
+    pg.click('#main .recrow[data-sid="RF"] b'); tick(pg, 150)
+    sh = '#modal .fiche[data-tg="rec:RF"]'
+    assert pg.locator(sh).count() == 1 and pg.locator(sh + ' textarea.mtitle').count() == 1
+    assert pg.locator(sh + ' [data-f="proj"]').count() == 0
+    pg.click(sh + ' [data-act="setprio"][data-p="high"]'); tick(pg, 150)
+    pg.click('#modal [data-tg="rec:RF"] [data-act="setwhere"][data-v="out"]'); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RF"] [data-f="dueIn"]', '1'); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RF"] [data-f="est"]', '30'); tick(pg, 150)
+    pg.fill('#modal [data-tg="rec:RF"] [data-f="notes"]', 'Se connecter'); tick(pg, 150)
+    pg.fill('#modal [data-keep="sub"]', 'Ouvrir le site'); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
+    r = st(pg, "S.recurring.find(r=>r.id==='RF')")
+    assert r['prio'] == 'high' and r['where'] == 'out' and r['dueIn'] == 1 and r['est'] == 30 and r['notes'] == 'Se connecter' and r['subs'] == ['Ouvrir le site'], r
+    # la tâche du jour suit, celle de demain aussi (créée avec ces réglages)
+    t = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today())")
+    assert t['prio'] == 'high' and t['where'] == 'out' and t['due'] == st(pg, "addDays(today(),1)") and t['est'] == 30 and t['notes'] == 'Se connecter' and [x['t'] for x in t['subtasks']] == ['Ouvrir le site'], t
+    t2 = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===addDays(today(),1))")
+    assert t2 and t2['prio'] == 'high' and t2['due'] == st(pg, "addDays(today(),2)"), t2
+    # une sous-tâche cochée le reste quand la liste change
+    pg.evaluate("()=>{S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).subtasks[0].d=true;save()}")
+    pg.fill('#modal [data-keep="sub"]', 'Valider'); pg.press('#modal [data-keep="sub"]', 'Enter'); tick(pg, 150)
+    assert st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).subtasks.map(s=>s.t+(s.d?'✓':'')).join(',')") == 'Ouvrir le site✓,Valider'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    # un seul parent : une tâche répétée ne va pas dans un projet ; une tâche de projet qui devient répétée en sort
+    tid = st(pg, "S.tasks.find(t=>t.recurId==='RF'&&t.day===today()).id")
+    pg.evaluate(f"()=>{{setProj(['{tid}'],'P1');projPick(['{tid}'])}}"); tick(pg, 150)
+    assert st(pg, f"T('{tid}').proj") is None
+    pg.evaluate(f"()=>{{closeModal();openTask('{tid}')}}"); tick(pg, 150)
+    assert pg.locator('#modal [data-f="proj"]').count() == 0 and pg.locator('#modal [data-act="openmodel"]').count() == 1
+    pg.click('#modal [data-act="openmodel"]'); tick(pg, 150)
+    assert pg.locator('#modal .fiche[data-tg="rec:RF"]').count() == 1
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    pid = st(pg, "(()=>{const t=mk({title:'Mettre à jour le CV',day:today(),proj:'P1'});S.tasks.push(t);setRecur(t,'weekly');return t.id})()")
+    assert st(pg, f"T('{pid}').proj") is None and st(pg, f"S.recurring.find(r=>r.id===T('{pid}').recurId).proj") is None
+    # l'habitude : même fiche (sans projet), ses réglages passent à sa tâche
+    pg.evaluate("()=>hbEdit('HS')"); tick(pg, 150)
+    hs = '#modal .fiche[data-tg="hab"]'
+    assert pg.locator(hs + ' [data-f="proj"]').count() == 0 and pg.locator(hs + ' [data-f="est"]').count() == 1
+    pg.click(hs + ' [data-act="setprio"][data-p="low"]'); tick(pg, 100)
+    pg.click(hs + ' details.mmore>summary'); tick(pg, 100)
+    pg.click('#modal [data-tg="hab"] [data-act="setwhere"][data-v="home"]'); tick(pg, 100)
+    pg.click('#sheet [data-act="hbsave"]'); tick(pg, 200)
+    t = st(pg, "S.tasks.find(t=>t.habitId==='HS'&&t.day===today())")
+    assert t['prio'] == 'low' and t['where'] == 'home', t
+    # routine rattachée à l'habitude : plus de tâche d'habitude en double, cocher la routine coche l'habitude
+    pg.evaluate("()=>{S.recurring.push({id:'RS',title:'Séance muscu',rule:'daily',from:today(),skip:[],est:45,kind:'pack',subs:['Pompes']});genRecurring();save();recSheet('RS')}"); tick(pg, 150)
+    pg.select_option('#modal [data-tg="rec:RS"] [data-f="habit"]', 'HS'); tick(pg, 150)
+    assert st(pg, "S.recurring.find(r=>r.id==='RS').habit") == 'HS'
+    assert st(pg, "S.tasks.filter(t=>t.habitId==='HS'&&t.day===today()&&!t.done).length") == 0
+    pg.evaluate("async()=>{await toggleDone(S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).id)}"); tick(pg, 150)
+    assert st(pg, "!!S.habits.find(h=>h.id==='HS').log[today()]")
+    pg.evaluate("()=>hbToggle('HS',today())"); tick(pg, 100)
+    assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
+    # boutons de l'écran : même style
+    pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm|sm'
+    assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""

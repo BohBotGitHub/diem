@@ -114,7 +114,9 @@ document.addEventListener('click',async e=>{
   case'pkup':{if(pick){pick.path=(pick.path||[]).slice(0,+b.dataset.i);renderPicker()}break}
   case'pkok':{if(pick&&pick.sel!==undefined){const f=pick.onPick,v=pick.sel;f(v)}break}
   case'pickcat':e.stopPropagation&&e.stopPropagation();pickTaskCat(id,false);break;
-  case'pickcatm':pickTaskCat(id,true);break;
+  case'pickcatm':if(b.dataset.tg){const tg=b.dataset.tg,src=ficheSrc(tg);if(src)openPicker({title:'Catégorie de « '+(tplTitle(src)||'la tâche')+' »',current:src.channel,suggest:[ruleFor(tplTitle(src)||'')].filter(Boolean),noneLabel:'Sans catégorie',onPick:to=>ficheSet(tg,'channel',to)});break}pickTaskCat(id,true);break;
+  case'tplsubd':{const src=ficheSrc(b.dataset.tg);if(src)ficheSet(b.dataset.tg,'subs',(src.subs||[]).filter((_,i)=>i!==+b.dataset.i));break}
+  case'openmodel':{const m=tplOf(T(id));if(!m)break;closeModal();if(isHabit(m))hbEdit(m.id);else recSheet(m.id);break}
   case'nodeadd':{const n=nodeAdd(id);closeModal();if(n){treeSel=n.id;if(treeFocus===null&&view==='tree'&&treeMode!=='list'){}}render();if(n)setTimeout(()=>{const i=document.querySelector(`[data-nn="${n.id}"]`);if(i){i.focus();i.select()}},50);break}
   case'nodedel':closeModal();nodeDelAsk(id);break;
   case'nodeup':nodeShift(id,-1);render();break;
@@ -166,7 +168,7 @@ document.addEventListener('click',async e=>{
   case'timeradj':{const t=T(id);if(!t)break;const nv=Math.max(0,Math.round(actualSec(t)+(+b.dataset.v)*60));if(S.running&&S.running.taskId===id)S.running.start=Date.now();t.actual=nv;save();renderFocus();break}
   case'timeredit':{focusEdit=focusEdit===id?null:id;renderFocus();const i=document.querySelector('[data-fedit]');if(i){i.focus();i.select()}break}
   case'toastact':{const f=toastFn;toastFn=null;$('#toast').classList.remove('show');if(f){f();save();render();if(modalTask)openTask(modalTask)}break}
-  case'setprio':{const t=T(id);if(t){const was=t.prio||'';t.prio=b.dataset.p;if(was!==(t.prio||''))placeByPrio(t);save();render();if(modalTask===id)openTask(id);else if(!$('#modal').classList.contains('hidden'))taskSheet(id)}break}
+  case'setprio':if(b.dataset.tg){ficheSet(b.dataset.tg,'prio',b.dataset.p);break}{const t=T(id);if(t){const was=t.prio||'';t.prio=b.dataset.p;if(was!==(t.prio||''))placeByPrio(t);save();render();if(modalTask===id)openTask(id);else if(!$('#modal').classList.contains('hidden'))taskSheet(id)}break}
   case'hardrefresh':{b.classList.add('spin');try{save();await Promise.race([driveSync(),new Promise(r=>setTimeout(r,4000))])}catch(err){}
    try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg){await reg.update().catch(()=>{});if(reg.waiting)reg.waiting.postMessage('skip')}}catch(err){}
    try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(err){}
@@ -177,7 +179,7 @@ document.addEventListener('click',async e=>{
   case'rolldrop':deleteTask(id);closeModal();render();toast('Tâche supprimée');break;
   case'energy':{const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
   case'setjob':{const dd=b.dataset.d;S.days[dd]=S.days[dd]||{};if(b.dataset.v==='auto'){delete S.days[dd].job;delete S.days[dd].js;delete S.days[dd].je}else{const j0=jobOf(dd);S.days[dd].job=b.dataset.v||'';if(b.dataset.v&&j0&&j0.auto){S.days[dd].js=j0.s;S.days[dd].je=j0.e}}save();render();queueFlow();if(ritual)renderRitual();break}
-  case'setwhere':{const t=T(id);if(t){t.where=b.dataset.v||'';save();render();openTask(id)}break}
+  case'setwhere':if(b.dataset.tg){ficheSet(b.dataset.tg,'where',b.dataset.v||'');break}{const t=T(id);if(t){t.where=b.dataset.v||'';save();render();openTask(id)}break}
   case'addposcycle':{const o=['bottom','top','auto'],k=o[(o.indexOf(S.settings.addPos||'bottom')+1)%3];S.settings.addPos=k;save();if(ad){adKeep();renderAdd()}else dayMenu();break}
   case'navtog':paneTog('nav');break;
   case'sidetog':paneTog('side');break;
@@ -261,11 +263,13 @@ document.addEventListener('submit',e=>{
  if(k==='add'){addTask(v,f.dataset.day||null,{proj:f.dataset.proj||null});const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n)n.value='';if(ritual)renderRitual()}
  else if(k==='obj'){S.objectives.push({id:uid(),week:monday(ritual?ritual.day:cur),title:v,done:false});save();render();if(ritual)renderRitual()}
  else if(k==='ai'){inp.value='';aiAsk(v,false);return}
+ else if(k==='sub'&&f.dataset.tg){const src=ficheSrc(f.dataset.tg);if(src)ficheSet(f.dataset.tg,'subs',[...(src.subs||[]),v])}
  else if(k==='sub'){const t=T(f.dataset.tid);if(t){t.subtasks.push({id:uid(),t:v,d:false});subShow(t.id);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}}
  const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n){n.value='';n.focus()}
 });
 document.addEventListener('input',e=>{
  const el=e.target;
+ {const fw=el.dataset.f&&el.closest('[data-tg]');if(fw&&!fw.dataset.tg.startsWith('task:')){if(el.dataset.f==='title'||el.dataset.f==='notes')ficheSet(fw.dataset.tg,el.dataset.f,el.value,true);return}}
  if(el.dataset.f&&modalTask){const t=T(modalTask);if(!t)return;
   if(el.dataset.f==='title'){t.title=el.value;if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r)r.title=t.title}save()}
   if(el.dataset.f==='notes'){t.notes=el.value;save()}}
@@ -287,17 +291,18 @@ document.addEventListener('change',async e=>{
  if(el.dataset.jobcal){S.settings.jobCals=Object.assign({},S.settings.jobCals||{},{[el.dataset.jobcal]:el.value});save();render();return}
  if(el.dataset.jh){const dd=el.dataset.d,[a,b2]=String(el.value||'').split(':').map(Number);if(!isNaN(a)){S.days[dd]=Object.assign(S.days[dd]||{},{[el.dataset.jh==='s'?'js':'je']:a+(b2||0)/60});save();render();if(ritual)renderRitual()}return}
  if(el.hasAttribute('data-fedit')){const t=T(el.dataset.fedit);const m=String(el.value).trim().match(/^(?:(\d+)\s*[h:]\s*)?(\d+)?\s*(?:min)?$/i);if(t&&m&&(m[1]||m[2])){const sec=((+m[1]||0)*60+(+m[2]||0))*60;if(S.running&&S.running.taskId===t.id)S.running.start=Date.now();t.actual=sec;save()}focusEdit=null;renderFocus();render();return}
+ {const fw=f&&el.closest('[data-tg]');if(fw&&!fw.dataset.tg.startsWith('task:')){if(f!=='title'&&f!=='notes')ficheSet(fw.dataset.tg,f,el.value);return}}
  if(f&&modalTask){const t=T(modalTask);if(!t)return;const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
   switch(f){
    case'channel':catManual(t,el.value);t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
-   case'proj':if(el.value&&t.habitId){toast('Une habitude ne va pas dans un projet');break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;autoCat(t);break;
+   case'proj':if(el.value&&!canProj(t)){toast(NOPROJ_MSG);break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=projPo(t.proj);autoCat(t);break;
    case'est':setEst(t,+el.value);break;
    case'day':{const nd=allowedDay(t,el.value||null);if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;if(nd)t.order=nextOrder(nd);break}
    case'time':if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day)}else{t.pinned=false;if(!flowOn())clearBlock(t,true)}break;
    case'obj':t.objId=el.value||null;break;
    case'due':{t.due=el.value||null;if(t.due&&t.day&&t.day>t.due){const nd=t.due<today()?today():t.due;if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;t.order=nextOrder(nd);toast('Date prévue avancée au '+fmtDay(nd,{weekday:'long',day:'numeric'})+' pour tenir l’échéance')}break}
    case'prio':if((t.prio||'')!==(el.value||'')){t.prio=el.value;placeByPrio(t)}break;
-   case'recur':setRecur(t,el.value);break;
+   case'recur':{const wasP=t.proj&&el.value&&!t.recurId;setRecur(t,el.value);if(wasP)toast('Une tâche répétée ne va pas dans un projet : elle en est sortie');break}
    case'recn':case'recdom':case'recdow':{const r=recOf(t);if(r)recUpdate(r,f.slice(3),el.value);break}
    case'recpos':{const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);if(r){r.pos=el.value;save();toast(el.value==='genie'?'Le Génie la placera là où tu as l’habitude de la mettre':'Les prochaines fois : '+RECPOS[el.value].toLowerCase())}break}
    case'actual':if(S.running&&S.running.taskId===t.id)S.running.start=Date.now();t.actual=Math.max(0,+el.value||0)*60;break;
@@ -424,7 +429,7 @@ document.addEventListener('drop',async e=>{
 // carte la plus proche du pointeur dans une liste (dépôt dans un interstice ou sous la dernière)
 function nearCard(z,y){const cs=[...z.querySelectorAll('.card[data-id]')].filter(c=>!c.classList.contains('dragging')&&c.offsetParent&&!c.closest('.donegrp'));if(!cs.length)return null;for(const c of cs){const r=c.getBoundingClientRect();if(y<r.top+r.height/2)return{c,cls:'dropbefore'}}return{c:cs[cs.length-1],cls:'dropafter'}}
 // dépôt dans la liste d'un projet : même geste que dans une journée (la tâche rejoint le projet à l'endroit du trait)
-function projDrop(ts,z,pid,e){if(!proj(pid))return;const nc=nearCard(z,e.clientY),hit=z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));
+function projDrop(ts,z,pid,e){if(!proj(pid))return;{const no=ts.filter(t=>!canProj(t));if(no.length){toast(NOPROJ_MSG);ts=ts.filter(canProj);if(!ts.length){render();return}}}const nc=nearCard(z,e.clientY),hit=z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));
  document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
  const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>{t.proj=pid;autoCat(t)});
  const xs=projTasks(pid).filter(x=>!ts.includes(x)),b=hit&&T(hit.dataset.id);let i=b&&!ts.includes(b)?xs.indexOf(b)+(after?1:0):xs.length;if(i<0)i=xs.length;
@@ -761,14 +766,13 @@ function subDrop(e){const row=e.target.closest('.csub,.sub');if(!row||!row.datas
 // titre d'une tâche : sur plusieurs lignes si besoin (téléphone), Entrée valide au lieu d'aller à la ligne
 function fitTitle(el){el.style.height='auto';el.style.height=el.scrollHeight+'px'}
 document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.mtitle'))fitTitle(e.target)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('textarea.mtitle')){e.preventDefault();e.target.blur()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('textarea.mtitle')){e.preventDefault();if(e.target.closest('[data-tg="hab"]')&&hbDraft){hbDraft.name=e.target.value;hbSave();return}e.target.blur()}});
 new MutationObserver(()=>{const t=document.querySelector('#sheet textarea.mtitle');if(t&&!t.dataset.fit){t.dataset.fit=1;requestAnimationFrame(()=>fitTitle(t))}}).observe(document.getElementById('sheet'),{childList:true,subtree:true});
 document.addEventListener('pointercancel',()=>{if(adz){adz.el.classList.remove('moving');adz=null;render()}});
 
 // éditeur d'habitude : les champs mettent à jour le brouillon
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.hbf;if(!f||!hbDraft)return;const el=e.target;hbDraft[f]=el.type==='checkbox'?el.checked:el.type==='number'||f==='est'?+el.value:el.value;if(el.type==='checkbox')hbEditRender()});
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.hbf;if(!f||!hbDraft||e.target.type==='checkbox')return;hbDraft[f]=e.target.type==='number'||f==='est'?+e.target.value:e.target.value});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.hbf==='name'&&hbDraft){e.preventDefault();hbDraft.name=e.target.value;hbSave()}});
 
 
 // zoom de l'agenda : ⌘/Ctrl + molette, ou pincer sur le trackpad (qui envoie une molette avec Ctrl)

@@ -1765,7 +1765,9 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .projdel{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:0 6px}
 .projdel svg{width:17px;height:17px;flex:none}
 .projmeta .chip.nocat{opacity:1}
-.recsheet>label,.recsheet .grid2 label{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+/* fiche commune (tâche, routine, tâche récurrente, habitude) : petit titre au-dessus du nom pour les modèles */
+.fkick{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 4px}
+.fmodel{margin-top:4px;align-self:flex-start}
 .recsheet .menu{margin-top:16px}
 /* volet de gauche : Actualiser rejoint le groupe du bas (Raccourcis, Réglages) */
 #nav button.navrefresh{margin-top:auto!important}
