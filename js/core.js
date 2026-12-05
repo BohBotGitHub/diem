@@ -36,8 +36,9 @@ S.settings=Object.assign(defaults().settings,S.settings||{});
 (S.tasks||[]).forEach(t=>{if(t.prio==='urgent')t.prio='high'});
 // l'historique (tâches anciennes, import Sunsama) vit à part (v3.3) : il ne pèse plus sur chaque enregistrement ni sur le fichier de synchro
 const AKEY='diem.archive';let archSig='';
-const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'');
-const archUnion=(a,b)=>{const ids=new Set((a||[]).map(x=>x.id));return [...(a||[]),...(b||[]).filter(x=>x&&!ids.has(x.id))]};
+const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'')+':'+(a||[]).reduce((n,x)=>n+(x&&x.c?1:0),0); // le 3e nombre change quand des lignes sont classées
+// même id des deux côtés : on garde la ligne qui a une catégorie
+const archUnion=(a,b)=>{const out=[...(a||[])],ix=new Map(out.map((x,i)=>[x.id,i]));for(const x of b||[]){if(!x)continue;const i=ix.get(x.id);if(i===undefined){ix.set(x.id,out.length);out.push(x)}else if(!out[i].c&&x.c)out[i]=x}return out};
 try{const a=JSON.parse(lsGet(AKEY)||'null');if(Array.isArray(a))S.archive=archUnion(a,S.archive)}catch(e){}
 // enregistre l'état sur cet appareil : l'historique seulement s'il a changé
 function persist(){const {archive,...r}=S;lsSet(KEY,JSON.stringify(r));const sg=archSigOf(S.archive);if(sg!==archSig){lsSet(AKEY,JSON.stringify(S.archive||[]));archSig=sg}}
@@ -72,7 +73,7 @@ function mergeState(L,R){
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
  for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);if(!r)m.set(x.id,x);else{const xu=x.uu||0,ru=r.uu||0,lw=xu!==ru?xu>ru:(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);if(lw!==stale)m.set(x.id,x)}}out[c]=[...m.values()].filter(x=>!((del[c+':'+x.id]||0)>(x.uu||x.u||0)))}
  for(const c of MAPS){out[c]=Object.assign({},R[c]||{});for(const [k,v] of Object.entries(L[c]||{})){const r=out[c][k];if(!r||((v&&v.u)||0)>=((r&&r.u)||0))out[c][k]=v}}
- const ids=new Set((L.archive||[]).map(a=>a.id));out.archive=[...(L.archive||[]),...(R.archive||[]).filter(a=>!ids.has(a.id))];
+ out.archive=archUnion(L.archive,R.archive);
  out.su=Object.assign({},L.su||{});
  for(const k of SCAL){const lu=(L.su||{})[k]||0,ru=(R.su||{})[k]||0;if(ru>lu){out[k]=R[k];out.su[k]=ru}}
  // réglages fusionnés réglage par réglage, le plus récent gagne

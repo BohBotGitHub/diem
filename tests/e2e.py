@@ -3020,6 +3020,42 @@ def _(c):
     assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm|sm'
     assert not errs, errs; ctx.close()
 
+
+
+@test('v3.6 : recatégorisation unique — projet, même titre, mots-clés ; copie, annuler, liste « à classer »')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false}}));localStorage.setItem('diem.recat.test','1');")
+    pg.evaluate("""()=>{const S=window.diem.state;S.settings.recatAt=0;S.projects=[{id:'pr1',name:'Maison',channel:'c-bricolage'}];
+     S.tasks=[{id:'x1',title:'Truc du projet',channel:null,proj:'pr1',day:null,subtasks:[]},{id:'x2',title:'Passer la serpillère',channel:'c-menage',day:null,subtasks:[]},
+      {id:'x3',title:'Passer la serpillère',channel:null,day:null,subtasks:[]},{id:'x4',title:'Courses au supermarché',channel:null,day:null,subtasks:[]},
+      {id:'x5',title:'Machin xyzzy',channel:null,day:null,subtasks:[]},{id:'x6',title:'Machin xyzzy',channel:'vieux-disparu',day:null,subtasks:[]}];
+     S.archive=[{id:'a1',t:'Lessive du dimanche',c:null,d:'2025-01-01',a:600},{id:'a2',t:'Machin xyzzy',c:null,d:'2025-01-02',a:60},{id:'a3',t:'Natation',c:'d-corps',d:'2025-01-03',a:60}]}""")
+    pg.evaluate("recatCheck()"); pg.wait_for_timeout(300)
+    ch = lambda i: st(pg, f"S.tasks.find(t=>t.id==='{i}').channel")
+    assert ch('x1') == 'c-bricolage' and ch('x3') == 'c-menage' and ch('x4') == 'c-courses', [ch(x) for x in ['x1','x3','x4']]
+    assert ch('x5') is None and ch('x6') == 'vieux-disparu'
+    assert st(pg, "S.tasks.find(t=>t.id==='x1').catAuto") == 1
+    assert st(pg, "S.archive.find(a=>a.id==='a1').c") == 'c-menage' and st(pg, "S.archive.find(a=>a.id==='a2').c") is None
+    assert 'Tâches classées' in pg.inner_text('#modal') and 'reste' in pg.inner_text('#modal'), pg.inner_text('#modal')
+    assert st(pg, "S.settings.recatAt") > 0
+    pg.evaluate("()=>{const S=window.diem.state;S.tasks.find(t=>t.id==='x4').channel=null}"); pg.evaluate("recatCheck()")
+    assert ch('x4') is None, 'ne doit pas se relancer'
+    pg.evaluate("()=>{window.diem.state.tasks.find(t=>t.id==='x4').channel='c-cuisine'}")  # retouchée à la main : l'annulation n'y touche pas
+    pg.click('[data-act="recatundo"]'); pg.wait_for_timeout(200)
+    assert ch('x1') is None and ch('x3') is None and st(pg, "S.archive.find(a=>a.id==='a1').c") is None and ch('x4') == 'c-cuisine'
+    pg.evaluate("()=>{window.diem.state.settings.recatAt=0}"); pg.evaluate("recatCheck()"); pg.wait_for_timeout(200)
+    pg.click('[data-act="recatlist"]'); pg.wait_for_timeout(200)
+    assert 'Machin xyzzy' in pg.inner_text('#sheet') and '× 3' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    pg.click('[data-act="recatpick"]'); pg.wait_for_selector('#pickov')
+    for _ in range(4):
+        if pg.locator('#pickov').count():
+            pg.locator('#pickov [data-act="pkpick"]').first.click(); pg.wait_for_timeout(100)
+    assert pg.locator('#pickov').count() == 0
+    r = st(pg, "[S.tasks.find(t=>t.id==='x5').channel,S.tasks.find(t=>t.id==='x6').channel,S.archive.find(a=>a.id==='a2').c].join('|')")
+    assert 'vieux' not in r and not any(not x for x in r.split('|')), r
+    assert not errs, errs; ctx.close()
+
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
