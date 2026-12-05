@@ -704,6 +704,7 @@ code{white-space:nowrap}
 .jobseg em{font-style:normal;color:var(--mute)}
 .jobcals{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 .jobcal{display:grid;grid-template-columns:1fr minmax(0,320px);gap:10px;align-items:center}
+@media (max-width:520px){.jobcal{grid-template-columns:minmax(0,1fr);gap:4px}}
 .rsteps .rtab{font-size:12.5px;padding:3px 10px;min-height:0;border-radius:99px;background:var(--panel2);color:var(--mute);border:0;font-weight:500}
 .rsteps .rtab:hover{color:var(--ink);background:color-mix(in srgb,var(--acc) 12%,var(--panel2))}
 .rsteps .rtab.past{color:var(--ink)}
