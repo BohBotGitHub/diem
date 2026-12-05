@@ -74,6 +74,9 @@ const isMine=e=>!!(e.extendedProperties&&e.extendedProperties.private&&e.extende
 const UA_DAYS=[['1','L'],['2','M'],['3','M'],['4','J'],['5','V'],['6','S'],['0','D']];
 function uaEvents(d){const L=S.unavail||[];if(!L.length)return[];const wd=String(parseYmd(d).getDay()),at=hm=>{const[h,m]=(hm||'0:0').split(':').map(Number),x=parseYmd(d);x.setHours(h||0,m||0,0,0);return x.toISOString()};
  return L.filter(u=>(u.days||[]).includes(wd)&&u.s&&u.e&&u.e>u.s&&!(S.uaSkip||{})[u.id+'|'+d]).map(u=>({id:'ua-'+u.id+'-'+d,recurringEventId:'ua-'+u.id,summary:u.label||'Indisponible',start:{dateTime:at(u.s)},end:{dateTime:at(u.e)},_cid:'diem-ua',_cal:'Indisponibilités',_ua:u.id}))}
+// premier début libre à partir de « start » pour une durée « dur » (ms), hors indisponibilités (sauf celles passées en « disponible »)
+function uaClear(start,dur){let ns=+start,hit=null;const L=uaEvents(ymd(new Date(ns))).filter(e=>!evFree(e)).map(e=>[+new Date(e.start.dateTime),+new Date(e.end.dateTime),e.summary]);
+ for(let g=0;g<20;g++){const h=L.find(([a,b])=>ns<b&&ns+dur>a);if(!h)break;ns=h[1];hit=h[2]}return{at:ns,hit}}
 // rendez-vous Google ajoutés comme tâches : la tâche prend la place du rendez-vous (même créneau, fixe), le rendez-vous n'est jamais modifié dans Google
 const evTaskIds=()=>new Set(S.tasks.filter(t=>t.evId).map(t=>t.evId));
 const evTask=e=>e&&e.id&&S.tasks.find(t=>t.evId===e.id);
@@ -112,19 +115,21 @@ function setRange(t,start,end,noRender){
 }
 function setBlock(t,start,noRender){
  if(!t.est)t.est=30;
+ // une indisponibilité bloque vraiment le créneau : une tâche posée dessus (à la main, « à 11 h », décalage) passe juste après
+ if(!t.evId){const r=uaClear(start,t.est*60000);if(r.at!==+start){start=new Date(r.at);if(!(typeof inFlow!=='undefined'&&inFlow))toast((r.hit||'Indisponible')+' : « '+t.title+' » placée à '+hm(start))}}
  return setRange(t,start,new Date(start.getTime()+t.est*60000),noRender);
 }
 
 // ---------- agendas de boulot : chaque événement dit si tu es au boulot, et comment ----------
-// réglage par agenda : 'busy' (toujours sans pause, par défaut) · 'phases' (au choix : Exploitation = en veille, autres phases = sans pause) · 'off'
-function jobCalMode(id,name){const m=(S.settings.jobCals||{})[id];if(m)return m;const n=(name||'')+' '+(id||'');if(/diesesoftware|villette/i.test(n))return 'busy';if(/^(travail|boulot|work)$/i.test((name||'').trim()))return 'busy';return 'off'} // Exploitation comprise : occupé par défaut ; « Prestations » la met en veille sur demande
+// réglage par agenda : 'busy' (occupé : aucune tâche) · 'watch' (en veille : seulement ce qui se fait n'importe où) · 'off' (pas du boulot)
+// une période de boulot est soit occupée, soit en veille ; l'ancien réglage par phases (« phases ») compte comme occupé
+function jobCalMode(id,name){const m=(S.settings.jobCals||{})[id];if(m)return m==='phases'?'busy':m;const n=(name||'')+' '+(id||'');if(/diesesoftware|villette/i.test(n))return 'busy';if(/^(travail|boulot|work)$/i.test((name||'').trim()))return 'busy';return 'off'}
 function classifyEv(e){
  if(!e||isMine(e)||!e._cid)return null;const m=jobCalMode(e._cid,e._cal);if(m==='off')return null;
  const t=(e.summary||'').trim();if(/^(autre|vacances|cong[ée]s?)\b/i.test(t))return 'ignore';
  if(!e.start.dateTime)return 'allday';
  if(new Date(e.end.dateTime)-new Date(e.start.dateTime)>20*3600e3)return 'ignore';
- if(m==='busy')return 'busy';
- const ph=t.includes(' / ')?t.split(' / ').pop():'';return /exploitation/i.test(ph)?'watch':'busy';
+ return m==='watch'?'watch':'busy';
 }
 // segments de boulot d'un jour (heures décimales), déduits de l'agenda
 function jobSegs(d,all){const base=+parseYmd(d),out=[],adFree=!!(S.days[d]&&S.days[d].adFree);
