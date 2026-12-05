@@ -25,6 +25,8 @@ function itemAt(el){
 // le menu d'un élément (clic droit, appui long, bouton ⋯)
 function itemMenu(it){
  if(!it)return false;
+ // sur un élément de la sélection : le même menu, pour toute la sélection
+ if(typeof msel!=='undefined'&&msel.size>1&&msel.has(it.id)&&it.kind===mselKind){if(it.kind==='task')taskSheet(mselOrdered([...msel]));else selSheet();return true}
  if(it.kind==='task')taskSheet(it.id);
  else if(it.kind==='rec')recSheet(it.id);
  else if(it.kind==='hab')hbEdit(it.id);
@@ -60,14 +62,17 @@ function projSheet(id){const p=proj(id);if(!p)return;
   <button data-act="projfold" data-id="${esc(p.id)}">${p.fold?'Déplier le projet':'Replier le projet'}</button>
   <button data-act="projcat" data-id="${esc(p.id)}">Catégorie…</button>
   <button data-act="projdone" data-id="${esc(p.id)}">${p.done?'Reprendre le projet':'Marquer terminé'}</button>
+  ${selManyBtn('proj',p.id)}
   <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button></div></div>`)}
+// « Sélectionner plusieurs » : même bouton dans tous les menus (au doigt, on touche ensuite les autres éléments)
+const selManyBtn=(k,id)=>`<button data-act="selmany" data-k="${k}" data-id="${esc(id)}">Sélectionner plusieurs</button>`;
 
 // menu d'une sous-tâche : la cocher, la lancer, en faire une tâche, la supprimer
 function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;
  showModal(`<div class="rit tsheet subsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(s.t)}</h2><p class="mute sheetsub">Sous-tâche de « ${esc(t.title)} »</p><div class="menu">
   <button data-act="subt" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">${s.d?'Décocher':'Cocher'}</button>
   ${s.d?'':`<button data-act="focussub" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Focus</button>`}
-  <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après « ${esc(t.title)} »</small></button>
+  <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après sa tâche</small></button>
   <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button></div></div>`)}
 
 /* ---------- clic droit = appui long ---------- */

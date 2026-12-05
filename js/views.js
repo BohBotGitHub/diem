@@ -51,20 +51,47 @@ let sheetTid=null;
 // même jeu de destinations partout (menu d'une tâche, tâche reportée, sélection, rituel) : une seule ligne
 const DAYMOVES=(d=today())=>[[today(),'Aujourd’hui'],[addDays(d,1),'Demain'],[addDays(d,3),'Dans 3 jours'],[addDays(monday(d),7),'Semaine prochaine'],['backlog','Backlog']];
 const dayMovesRow=(t,roll)=>`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().filter(([to])=>to!==(t.day||'backlog')).map(([to,l])=>`<button data-act="${roll&&to===addDays(today(),1)?'rolltomorrow':'sheetmv'}" data-id="${t.id}" data-to="${to}" title="${to==='backlog'?'Sans date':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}</div>`;
-function taskSheet(id){
- const t=T(id);if(!t)return;sheetTid=id;const inP=view==='projects'&&t.proj&&proj(t.proj),d=t.day||cur,ts=inP?projTasks(t.proj):dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t);
- showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(t.title)}</h2><div class="menu">
-  ${mvRowHtml(i,ts.length,`data-id="${t.id}"`,{top:'mvtop',up:'mvup',down:'mvdown',bottom:'mvbottom'},{top:'Tout en haut (⌘⇧↑)',up:'Monter d’un cran (⌘↑)',bottom:'Tout en bas (⌘⇧↓)'})}
-  <div class="mvrow">${PRIOS.map(([v,l])=>`<button class="mvico pbtn${(t.prio||'')===v?' on':''}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="Priorité ${l.toLowerCase()}" title="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</div>
-  <button data-act="play" data-id="${t.id}">Focus<kbd>Espace</kbd></button>
-  ${dayMovesRow(t)}
-  <label class="full">Fixer l’heure<input type="time" step="900" data-sheettime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}"></label>
-  <button data-act="open" data-id="${t.id}">Détail</button>
-  ${!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
-  ${['today','week','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
-  <button class="danger" data-act="rmsheet" data-id="${t.id}">Supprimer</button>
+// menu rapide d'une tâche (clic droit, appui long, ⋯) ; avec plusieurs tâches (la sélection) : le même menu, mêmes lignes et mêmes libellés, appliqué à toutes
+let sheetIds=null;
+function taskSheet(arg){
+ const ids=(Array.isArray(arg)?arg:[arg]).filter(x=>T(x));if(!ids.length)return;const one=ids.length===1,t=T(ids[0]),n=ids.length,ts0=ids.map(T);
+ sheetTid=one?t.id:null;sheetIds=one?null:ids;
+ const R=(k,body)=>`<div class="srow" role="group" aria-label="${tfl(k)}"><span class="slbl">${ico(TFIELDS[k][1])}${tfl(k)}</span>${body}</div>`;
+ const M=v=>`data-act="mselact" data-v="${v}"`;
+ let mv,dur,days,prio,cat,pj;
+ if(one){const inP=view==='projects'&&t.proj&&proj(t.proj),ts=inP?projTasks(t.proj):dayTasks(t.day||cur).filter(x=>!x.done),i=ts.indexOf(t);
+  mv=mvRowHtml(i,ts.length,`data-id="${t.id}"`,{top:'mvtop',up:'mvup',down:'mvdown',bottom:'mvbottom'},{top:'Tout en haut (⌘⇧↑)',up:'Monter d’un cran (⌘↑)',bottom:'Tout en bas (⌘⇧↓)'});
+  dur=durSelect(t,'sdur');days=dayMovesRow(t);
+  prio=PRIOS.map(([v,l])=>`<button class="mvico pbtn${(t.prio||'')===v?' on':''}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('');
+  cat=`data-act="pickcat" data-id="${t.id}"`;pj=`data-act="projpick" data-id="${t.id}"`}
+ else{const same=f=>ts0.every(x=>f(x)===f(ts0[0]))?f(ts0[0]):undefined,e0=same(x=>x.est||0),p0=same(x=>x.prio||'');
+  mv=`<div class="mvrow">${['top','bottom'].map(w=>`<button class="mvico" ${M(w)} aria-label="${MVLAB[w]}" title="${MVLAB[w]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MVICO[w]}</svg></button>`).join('')}</div>`;
+  dur=`<select class="dursel sdur" data-mselest aria-label="${tfl('est')}"><option value="" ${e0===undefined?'selected':''}>—</option>${durOpts(e0||0).map(v=>`<option value="${v}" ${v===e0?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
+  days=`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().map(([to,l],k)=>`<button ${M(['today','tomorrow','d3','nextw','backlog'][k])} title="${to==='backlog'?'Sans date':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}</div>`;
+  prio=PRIOS.map(([v,l])=>`<button class="mvico pbtn${p0===v?' on':''}" ${M('p:'+v)} aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('');
+  cat=M('cat');pj=M('proj')}
+ const c1=one&&ch(t.channel),p1=one&&t.proj&&proj(t.proj);
+ showModal(`<div class="rit tsheet${one?'':' mselsheet'}"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${one?esc(t.title):n+' tâches sélectionnées'}</h2><div class="menu">
+  ${mv}
+  ${R('est',dur)}
+  ${R('day',days)}
+  ${one?R('time',`<input type="time" step="900" data-sheettime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" aria-label="${tfl('time')}">`):''}
+  ${R('prio',`<div class="mvrow">${prio}</div>`)}
+  <div class="spair"><button class="hasic" ${cat}>${ico(TFIELDS.cat[1])}${tfl('cat')}…<small class="mute">${one?(c1?esc(nodeLabel(t.channel)):'Aucune'):''}</small></button>
+  <button class="hasic" ${pj}>${ico(TFIELDS.proj[1])}${tfl('proj')}…<small class="mute">${one?(p1?esc(p1.name):'Aucun'):''}</small></button></div>
+  ${one?'':`<button class="hasic" ${M('done')}>${ico('check')}Cocher</button>`}
+  ${one?`<div class="spair"><button data-act="play" data-id="${t.id}">Focus<kbd>Espace</kbd></button><button data-act="open" data-id="${t.id}">Ouvrir la fiche</button></div>`:''}
+  ${one&&!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
+  ${one&&['today','week','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
+  <button class="danger" ${one?`data-act="rmsheet" data-id="${t.id}"`:M('del')}>Supprimer</button>
  </div></div>`);
 }
+// choisir le projet d'une ou plusieurs tâches
+function projPick(ids){ids=ids.filter(x=>T(x)&&!T(x).habitId);if(!ids.length){toast('Une habitude ne va pas dans un projet');return}const cur0=ids.every(x=>T(x).proj===T(ids[0]).proj)?T(ids[0]).proj:undefined;
+ showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${tfl('proj')}${ids.length>1?' de '+ids.length+' tâches':' de « '+esc(T(ids[0]).title)+' »'}</h2><div class="menu">
+  ${(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(p=>`<button class="hasic${cur0===p.id?' on':''}" data-act="setproj" data-v="${esc(p.id)}" data-ids="${ids.join(',')}" style="--c:${esc(projColor(p))}">${PROJ_MARK}${esc(p.name)}</button>`).join('')||'<p class="mute">Aucun projet en cours.</p>'}
+  <button class="hasic${cur0===null?' on':''}" data-act="setproj" data-v="" data-ids="${ids.join(',')}">Aucun</button></div></div>`)}
+function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!t||t.habitId)return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;else delete t.po;autoCat(t)})}
 function swapTask(id,dir){const t=T(id);if(!t)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t),j=i+dir;if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o;renorm(d);if(!flowOn())reflow(d);save();render()}
 document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id]');if(c&&isMobile()){e.preventDefault()}});
 let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<720)!==(lastW<720)){lastW=innerWidth;render()}else lastW=innerWidth});
@@ -210,7 +237,7 @@ function editTpl(id){
  const tp=id?(S.templates||[]).find(x=>x.id===id):{id:'',name:'',items:[]};if(!tp)return;modalTask=null;ritual=null;
  showModal(`<div class="mhead"><input class="mtitle" data-tplname value="${esc(tp.name)}" placeholder="Nom du modèle (ex. Routine du matin)" aria-label="Nom du modèle"><button class="x" data-act="close" aria-label="Fermer">×</button></div>
  <label class="full">Une tâche par ligne · « 15m », « #catégorie » compris · une ligne qui commence par « - » devient une sous-tâche de la précédente<textarea data-tpltext rows="10" placeholder="Vaisselle 15m #ménage&#10;Lessive 10m&#10;Préparer le sac 10m&#10;- Gourde&#10;- Affaires de sport">${esc(tplText(tp))}</textarea></label>
- <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
+ <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button><button class="ghost" data-act="selmany" data-k="tpl" data-id="${esc(id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
 }
 function tplHtml(){
  const tps=S.templates||[],sug=tplSuggestions();

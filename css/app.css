@@ -1921,3 +1921,17 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .proj.folded.over{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--acc)}
 .proj.folded .projhead>.projend,.proj.folded .projhead>.projdone,.proj.folded .projhead>.genie,.proj.folded .projhead>.projdel{display:none}
 .tsheet .sheetsub{margin:-4px 40px 10px 0;font-size:13px}
+/* v3.4 : sélection multiple hors tâches, lignes du menu rapide (mêmes libellés que la fiche) */
+section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--acc);outline-offset:2px;background:var(--tint)}
+.tsheet .srow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tsheet .srow .slbl{display:inline-flex;align-items:center;gap:6px;min-width:96px;font-size:13px;color:var(--mute)}
+.tsheet .srow .slbl .ic,.tsheet .srow .slbl svg{width:16px;height:16px}
+.tsheet .srow>.dayrow,.tsheet .srow>.mvrow,.tsheet .srow>select,.tsheet .srow>input{flex:1 1 220px;min-width:0}
+.tsheet .srow>select,.tsheet .srow>input{min-height:40px}
+.menu button.hasic small{margin-left:auto}
+.menu button.hasic.on{border-color:var(--acc)}
+.tsheet .spair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tsheet .spair button{min-width:0}
+.tsheet .spair small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (pointer:fine){.tsheet .menu button,.tsheet .menu .mvico{min-height:38px}.tsheet .srow>select,.tsheet .srow>input{min-height:36px}}
+@media (max-width:520px){.tsheet .spair small,.tsheet .spair kbd{display:none}}

@@ -2582,6 +2582,71 @@ def _(c):
     assert st(pg, f"S.tasks.find(t=>t.id==='{t0}').subtasks.length") == 2, 'annuler rend la sous-tâche'
     assert not errs, errs; ctx.close()
 
+@test('v3.4 : sélection multiple — clic droit sur la sélection = le même menu que pour une tâche, appliqué à toutes (projet, priorité, durée)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Déménagement',done:false,channel:S.channels[1].id,order:0}];S.tasks.push(mk({id:'m1',title:'Un',day:today(),order:-2}),mk({id:'m2',title:'Deux',day:today(),order:-1}));save();render()}"""); tick(pg, 150)
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    assert set(st(pg, "[...msel]")) == {'m1', 'm2'}
+    pg.click('#main .card[data-id="m2"] .ctitle', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .mselsheet').count() == 1
+    # mêmes lignes, même ordre que le menu d’une tâche
+    labs = pg.eval_on_selector_all('#modal .srow .slbl', 'xs=>xs.map(x=>x.textContent.trim())')
+    assert labs == ['Durée', 'Jour', 'Priorité'], labs
+    pg.click('#modal [data-act="mselact"][data-v="p:high"]'); tick(pg, 150)
+    assert st(pg, "['m1','m2'].map(i=>S.tasks.find(t=>t.id===i).prio)") == ['high', 'high']
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    pg.select_option('#modal [data-mselest]', '45'); tick(pg, 150)
+    assert st(pg, "['m1','m2'].map(i=>S.tasks.find(t=>t.id===i).est)") == [45, 45]
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="mselact"][data-v="proj"]'); tick(pg, 150)
+    pg.click('#modal [data-act="setproj"][data-v="P1"]'); tick(pg, 150)
+    r = st(pg, "['m1','m2'].map(i=>{const t=S.tasks.find(t=>t.id===i);return [t.proj,t.channel===S.channels[1].id]})")
+    assert r == [['P1', True], ['P1', True]], r
+    # une seule tâche : le même menu, les mêmes libellés (avec l’heure en plus)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    labs = pg.eval_on_selector_all('#modal .srow .slbl', 'xs=>xs.map(x=>x.textContent.trim())')
+    assert labs == ['Durée', 'Jour', 'Heure', 'Priorité'], labs
+    assert pg.locator('#modal [data-act="projpick"]').count() == 1 and pg.locator('#modal [data-act="pickcat"]').count() == 1
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : sélection multiple hors tâches — projets, routines, habitudes : ⌘/Ctrl-clic, barre et clic droit avec les actions de leur menu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Un',done:false,order:0},{id:'P2',name:'Deux',done:false,order:1},{id:'P3',name:'Trois',done:false,order:2}];save();go('projects')}"""); tick(pg, 200)
+    pg.click('#main section.proj[data-sid="P2"] .projbar', modifiers=['Control']); pg.click('#main section.proj[data-sid="P3"] .projbar', modifiers=['Control']); tick(pg, 100)
+    assert st(pg, "mselKind") == 'proj' and set(st(pg, "[...msel]")) == {'P2', 'P3'}
+    assert pg.locator('#mselbar [data-v="done"]').count() == 1
+    pg.click('#mselbar [data-v="top"]'); tick(pg, 150)
+    assert st(pg, "S.projects.slice().sort((a,b)=>a.order-b.order).map(p=>p.id)") == ['P2', 'P3', 'P1']
+    pg.click('#main section.proj[data-sid="P1"] .projbar', modifiers=['Control']); pg.click('#main section.proj[data-sid="P3"] .projbar', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main section.proj[data-sid="P1"] .projbar', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .mselsheet').count() == 1
+    pg.click('#modal [data-v="done"]'); tick(pg, 150)
+    assert st(pg, "S.projects.filter(p=>p.done).map(p=>p.id).sort()") == ['P1', 'P3']
+    pg.keyboard.press('Control+z'); tick(pg, 150)
+    assert st(pg, "S.projects.filter(p=>p.done).length") == 0, 'annuler'
+    # routines : « Sélectionner plusieurs » depuis le menu, puis supprimer
+    pg.evaluate("""()=>{S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5},{id:'R3',title:'Garder',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}"""); tick(pg, 200)
+    pg.click('#main .recrow[data-sid="R1"] b', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="selmany"]'); tick(pg, 150)
+    pg.wait_for_timeout(950); pg.click('#main .recrow[data-sid="R2"] b'); tick(pg, 100)
+    assert st(pg, "mselKind") == 'rec' and set(st(pg, "[...msel]")) == {'R1', 'R2'}
+    pg.click('#mselbar [data-v="del"]'); tick(pg, 150)
+    assert st(pg, "S.recurring.map(r=>r.id).filter(i=>/^R\\d$/.test(i))") == ['R3']
+    assert st(pg, "S.tasks.filter(t=>t.recurId==='R1'&&!t.done&&t.day>today()).length") == 0
+    # habitudes : ⌘/Ctrl-clic puis pause
+    pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];save();render()}"""); tick(pg, 150)
+    pg.click('#main .hbcard[data-hb="h1"] .hbname', modifiers=['Control']); pg.click('#main .hbcard[data-hb="h2"] .hbname', modifiers=['Control']); tick(pg, 100)
+    assert st(pg, "mselKind") == 'hab' and st(pg, "msel.size") == 2
+    pg.click('#mselbar [data-v="pause"]'); tick(pg, 150)
+    assert st(pg, "S.habits.every(h=>h.paused)")
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

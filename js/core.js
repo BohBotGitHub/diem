@@ -385,6 +385,9 @@ function quickPreview(txt){const q=parseQuick(txt||'');if(!q.title)return '';con
 // durées proposées : de 5 en 5 min jusqu'à 1 h, de 15 en 15 min jusqu'à 2 h 30, puis de 30 en 30 min jusqu'à 8 h
 const DUR_OPTS=[...Array.from({length:12},(_,i)=>5*(i+1)),...Array.from({length:6},(_,i)=>75+15*i),...Array.from({length:11},(_,i)=>180+30*i)];
 const durOpts=v=>{const a=DUR_OPTS.slice();if(v&&!a.includes(v)){a.push(v);a.sort((x,y)=>x-y)}return a};
+// les champs d'une tâche : mêmes libellés, mêmes icônes et même ordre dans le menu rapide (clic droit), le menu de la sélection et la fiche
+const TFIELDS={est:['Durée','clock'],day:['Jour','cal'],time:['Heure','calendar'],due:['Échéance','bell'],prio:['Priorité','tag'],cat:['Catégorie','tree'],proj:['Projet','folder'],recur:['Répéter','next'],where:['Lieu','home'],actual:['Temps passé','clock']};
+const tfl=k=>TFIELDS[k][0];
 const durSelect=(t,cls)=>`<select class="dursel ${cls||''}" data-durset="${t.id}" aria-label="Durée estimée"><option value="0" ${t.est?'':'selected'}>${t.est?'—':'Durée…'}</option>${durOpts(t.est).map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
 
 // où va une nouvelle tâche : en haut, en bas, ou à la place choisie par le Génie (priorité et échéance)

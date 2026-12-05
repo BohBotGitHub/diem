@@ -114,7 +114,7 @@ function hbEditRender(){
  ${h.kind==='quit'?'':`<h4>Dans ma journée</h4>
  <label class="chkrow"><input type="checkbox" data-hbf="toDay" ${h.toDay?'checked':''}> ${h.freq==='week'?'La proposer chaque jour comme une tâche, jusqu’à atteindre l’objectif de la semaine':'La placer comme une tâche les jours prévus'}</label>
  ${h.toDay?`<label>Durée<select data-hbf="est">${[5,10,15,20,30,45,60,90].map(v=>`<option value="${v}" ${v===(h.est||15)?'selected':''}>${fmtMin(v)}</option>`).join('')}</select></label>`:''}`}
- <div class="mfoot">${h.id?`<button class="danger" data-act="hbdel">Supprimer</button><button class="ghost" data-act="hbpause">${h.paused?'Reprendre':'Mettre en pause'}</button>`:''}<span class="sp"></span><button class="pri" data-act="hbsave">${h.id?'Enregistrer':'Créer'}</button></div></div>`);
+ <div class="mfoot">${h.id?`<button class="danger" data-act="hbdel">Supprimer</button><button class="ghost" data-act="hbpause">${h.paused?'Reprendre':'Mettre en pause'}</button><button class="ghost" data-act="selmany" data-k="hab" data-id="${esc(h.id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="hbsave">${h.id?'Enregistrer':'Créer'}</button></div></div>`);
  setTimeout(()=>{const i=document.querySelector('[data-hbf="name"]');if(i&&!h.name)i.focus()},30)}
 function hbSave(){
  const h=hbDraft;if(!h)return;h.name=(h.name||'').trim();if(!h.name){toast('Donne un nom à ton habitude');return}
@@ -163,7 +163,7 @@ function recSheet(id){const r=(S.recurring||[]).find(x=>x.id===id);if(!r)return;
  <label>Durée (min)<input type="number" min="0" max="600" step="5" data-rf="est" data-rid="${r.id}" value="${r.est||0}"></label>
  <label>Place dans la journée<select data-rf="pos" data-rid="${r.id}">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
  <label>Sous-tâches (une par ligne)<textarea rows="3" data-rf="subs" data-rid="${r.id}">${esc((r.subs||[]).join('\n'))}</textarea></label>
- <div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button><button class="danger" data-act="recdel" data-id="${r.id}">Supprimer la routine</button></div></div>`)}
+ <div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button>${selManyBtn('rec',r.id)}<button class="danger" data-act="recdel" data-id="${r.id}">Supprimer la routine</button></div></div>`)}
 function recUpdate(r,k,v){
  if(k==='title')r.title=v.trim()||r.title;else if(k==='est')r.est=Math.max(0,+v||0);else if(k==='dow')r.dow=+v;else if(k==='pos')r.pos=v;else if(k==='subs')r.subs=v.split('\n').map(x=>x.trim()).filter(Boolean);else if(k==='rule'){r.rule=v;if(v==='weekly'&&r.dow==null)r.dow=parseYmd(today()).getDay()}
  // les occurrences à venir suivent la routine
