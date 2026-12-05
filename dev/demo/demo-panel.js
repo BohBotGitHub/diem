@@ -1,15 +1,15 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
-  ['v3.5 · Tâches récurrentes isolées','Page Habitudes & routines : sous les routines, les tâches qui reviennent seules (« le 28 du mois », « 7 jours après l’avoir cochée »). Ouvre-en une : 4 nouveaux rythmes au choix.','habits'],
-  ['v3.5 · Récurrence en phrase','Ajoute « Arroser le ficus tous les 3 jours » ou « Payer le loyer le 5 du mois » : la tâche revient toute seule.','add'],
-  ['v3.5 · Habitude sous « Ajouter »','Clique sur une habitude proposée sous « Ajouter une tâche » : elle devient une tâche du jour (elle n’est plus cochée).','today'],
-  ['v3.5 · Balayer pour changer de jour','Sur téléphone : balaie à gauche ou à droite dans la journée pour passer au jour suivant ou précédent.','today'],
-  ['v3.5 · Statistiques par projet','Statistiques : la partie « Par projet » montre le temps passé sur Déménagement ; change la période en haut (7 jours, 30 jours…).','stats'],
-  ['v3.5 · Échéance avancée une seule fois','« Renvoyer le formulaire de la CAF » (échéance hier) a été mise sur aujourd’hui avec un message. Remets-la dans Plus tard : elle y reste, sans nouveau message.','today'],
-  ['v3.5 · Rappel avant une heure fixe','Réglages › Notifications : choisis combien de minutes avant un rendez-vous ou une tâche à heure fixe Diem te prévient.','settings'],
-  ['v3.5 · Hors ligne visible','Pas testable ici (la démo n’est pas reliée à Google). Dans la vraie appli : sans réseau, un bandeau discret dit si des modifications attendent d’être envoyées.','today']];
- const K='diem.demo35.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  ['v3.6 · À classer','Les tâches sans catégorie sont regroupées par titre : « Classer » une ligne range d’un coup toutes les tâches du même titre.','recat'],
+  ['v3.6 · Fiche unique','Habitudes & routines : ouvre une routine, une tâche récurrente ou une habitude. C’est la même fiche qu’une tâche (durée, échéance, priorité, catégorie, puis le rythme).','fiche'],
+  ['v3.6 · Mantra du jour','En haut d’Aujourd’hui, une phrase du jour, à l’essai : Garder ou Refuser (Réglages › Apparence).','today'],
+  ['v3.6 · Rendez-vous dans les statistiques','Statistiques : le temps des rendez-vous passés où tu étais occupé compte aussi.','stats'],
+  ['v3.6 · Une seule tuile','Les tâches ont la même allure dans la liste, l’agenda et la Semaine ; dans l’agenda, même une tâche de 5 min se coche.','week'],
+  ['v3.6 · Icônes','Lance un focus : ▶ / ⏸ qui bascule. « Aujourd’hui » = soleil, « Modifier » = crayon ; la même icône pour la même action dans tous les menus.','today'],
+  ['v3.6 · Réglages allégés','Réglages : un réglage par ligne ; la Journée type tient en 5 lignes. Tout en bas de la liste des sections : « Les mots de Diem ».','settings'],
+  ['v3.6 · Pages harmonisées','Même en-tête et mêmes espacements sur toutes les pages (compare Projets, Habitudes et Statistiques).','projects']];
+ const K='diem.demo36.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
@@ -36,6 +36,8 @@
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
   if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
+  if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
+  if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='plan')startRitual('plan',today());
@@ -53,6 +55,6 @@
   if(d==='tog'){min=!min;draw()}
   if(d==='show')show(b.dataset.k);
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['diem.v1','diem.demo','diem.demo35.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo','diem.demo36.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();

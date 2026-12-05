@@ -573,10 +573,10 @@ form.add:focus-within .addhint{display:block}
 .dayrow{display:flex;gap:8px;align-items:center}
 .dayrow input{flex:1;min-width:0}
 .dayrow button,.dayrow span{flex:none;white-space:nowrap}
-.menu .mvrow,.rit>.mvrow{display:flex;gap:8px}
-.menu .mvico,.rit>.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
-.menu .mvico svg,.rit>.mvrow .mvico svg{width:22px;height:22px}
-.menu .mvico:disabled,.rit>.mvrow .mvico:disabled{opacity:.35;cursor:default}
+.mvrow{display:flex;gap:8px}
+.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
+.mvrow .mvico svg{width:22px;height:22px}
+.mvrow .mvico:disabled{opacity:.35;cursor:default}
 /* priorité : drapeaux */
 .flag{width:16px;height:16px;flex:none;vertical-align:-2px}
 .flag.high{color:#c0392b}
@@ -1413,7 +1413,9 @@ body.hidenav #nav .navsec{opacity:0}
 .mpill input[type=date]{width:128px}
 .mpill input[type=time]{width:84px}
 .mpill .sm{height:24px;min-height:0;padding:0 8px;font-size:12px}
-.mpill .prow{display:inline-flex;gap:2px}
+.mpill .prow{display:inline-flex;gap:2px;margin:0 -6px}
+.mpill .pbtn{border:0;width:34px;min-height:28px;height:28px;border-radius:7px}
+.mpill .pbtn.on{box-shadow:none;background:var(--acc2,var(--panel2))}
 .mcat{margin:0 0 8px}
 .mcat .catbtn{width:100%}
 details.mmore{margin:4px 0 10px;border-top:1px solid var(--line);padding-top:8px}
@@ -2012,8 +2014,8 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 @media (max-width:760px){#main .head{flex-wrap:wrap}#main .head>.acts{width:100%;margin-left:0}}
 /* ===== Design c2 · menus et fiches : la fenêtre prend la hauteur de son contenu (seuls les rituels gardent une hauteur fixe) ===== */
 .sheet:has(>.rit):not(:has(.ritbody)){height:auto;max-height:calc(100vh - 8vh - 14px);overflow:auto}
-.rit>.mvrow{margin:4px 0 12px}
-@media (pointer:fine){.rit>.mvrow .mvico{min-height:38px}}
+.rit>.mvrow,.fiche .mvrow{margin:4px 0 12px}
+@media (pointer:fine){.mvrow .mvico{min-height:38px}}
 /* ===== Design · coche présente sur toutes les tuiles de l'agenda, même les plus courtes (une seule règle) ===== */
 .tlin .blk .bchk{display:block}
 .tlin .blk.short .bchk,.tlin .blk.tiny .bchk{top:50%;margin-top:0;transform:translateY(-50%)}
