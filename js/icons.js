@@ -66,6 +66,9 @@ const IC={
  send:'<path d="M4 12l16-8-6 16-2-6z"/>',
  zoom:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+ fold:'<path d="M7 9l5 5 5-5"/>',
+ select:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M15 6h6M3 18h6"/>',
+ bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
  today:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 const ico=n=>IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
@@ -76,7 +79,8 @@ function icoFor(b){
  return ({play:'play',focusnext:'play',tobacklog:'tray',rolltomorrow:'next',mvday:'next',mvall:'next',rm:'trash',rmsheet:'trash',del:'trash',rolldrop:'trash',nodedelask:'trash',nodedelgo:'trash',open:'open',
   plan:'sunrise',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',keep:'pin',phare:'star',ritback:'left',ritnext:'right',ritauto:'wand',ritunblock:'x',
   pushtodo:'send',refine:'spark',aisplit:'cut',ritai:'spark',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
-  tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check'})[a]||'';
+  tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check',
+  projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',tpledit:'edit',recsheet:'edit'})[a]||'';
 }
 // charte : actions dont l'icône suffit ; le libellé passe en info-bulle (et reste lu par les lecteurs d'écran)
 const ICON_ONLY={hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
@@ -91,6 +95,8 @@ function iconize(root){
   if(b.querySelector('svg')||b.classList.contains('more')||b.classList.contains('mvico')||b.classList.contains('layoutbtn'))return;
   let n=icoFor(b);if(!n&&b.dataset.act==='close'&&b.textContent.trim()==='Plus tard')n='clock';
   if(n){const f=b.firstChild;if(f&&f.nodeType===3)f.nodeValue=f.nodeValue.replace(/^\s*[✓✔+★▶↻×→←⋯]\s*/,'');b.insertAdjacentHTML('afterbegin',ico(n));b.classList.add('hasic')}
+  // pied de fiche : les actions secondaires en icône seule, l'action principale garde son libellé
+  if(n&&b.closest('.mfoot')&&!b.classList.contains('pri')&&!b.classList.contains('ionly')){const t=b.textContent.trim();b.title=b.title||t;b.setAttribute('aria-label',t);b.innerHTML=ico(n);b.classList.add('ionly')}
  });
 }
 

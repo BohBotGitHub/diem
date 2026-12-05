@@ -2038,3 +2038,6 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 button.ionly{display:inline-flex;align-items:center;justify-content:center;padding:0;width:30px;min-width:30px;height:30px;min-height:30px}
 button.ionly .ic{width:16px;height:16px}
 @media (pointer:coarse){button.ionly{width:40px;min-width:40px;height:40px;min-height:40px}}
+.mfoot .pri{margin-left:auto}
+.mfoot button.ionly{width:36px;min-width:36px;height:36px;min-height:36px}
+.mfoot button.ionly.danger{color:var(--warn);border:1px solid var(--line);background:var(--panel)}
