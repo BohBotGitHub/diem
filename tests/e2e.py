@@ -2283,15 +2283,28 @@ def _(c):
     # Chromium fournit la vraie fenêtre image dans l'image ; sinon on la simule
     pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return {document:d,close(){},addEventListener(){}}}}})}""")
     id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
-    pg.evaluate(f"()=>openFocus('{id}')"); tick(pg, 200)
-    pg.click('#focus [data-act="focuspip"]'); tick(pg, 300)
+    pg.evaluate("()=>{window._pipSize=null;const r=documentPictureInPicture.requestWindow.bind(documentPictureInPicture);documentPictureInPicture.requestWindow=o=>{window._pipSize=o;return r(o)}}")
+    # sans clic (ex. depuis le Génie) : pas d'ouverture forcée, pas d'erreur
+    # avec un vrai clic qui lance le focus : la fenêtre flottante s'ouvre toute seule, en petit, sans bouton « Flottant »
+    pg.evaluate(f"""()=>{{const b=document.createElement('button');b.id='tfocus';b.dataset.act='openfocus';b.dataset.id='{id}';b.textContent='go';document.body.appendChild(b)}}""")
+    pg.click('#tfocus'); tick(pg, 300)
+    assert st(pg, "!!pipWin"), 'fenêtre flottante pas ouverte au lancement du focus'
+    assert st(pg, "_pipSize.width<=260&&_pipSize.height<=100"), st(pg, "JSON.stringify(_pipSize)")
+    assert st(pg, "!document.querySelector('#focus [data-act=focuspip]')")
     P = "pipWin.document"
     assert st(pg, f"{P}.querySelector('.piptitle').textContent") == st(pg, f"T('{id}').title")
     assert st(pg, "!!S.running")
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
-    assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').textContent") == 'Reprendre'
+    assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').getAttribute('aria-label')") == 'Reprendre'
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
     assert st(pg, f"T('{id}').done") and st(pg, "!pipWin")
+    # « Quitter » le focus ferme aussi la fenêtre flottante
+    id2 = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
+    pg.evaluate(f"()=>document.getElementById('tfocus').dataset.id='{id2}'")
+    pg.click('#tfocus'); tick(pg, 300)
+    assert st(pg, "!!pipWin")
+    pg.click('#focus [data-act="focusclose"]'); tick(pg, 200)
+    assert st(pg, "!pipWin")
     assert not errs, errs; ctx.close()
 
 @test('v3.2.1 : rituel express en un écran (⇧P) : heures, tâches, phrase, journée planifiée')

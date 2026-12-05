@@ -20,7 +20,7 @@ document.addEventListener('click',async e=>{
   case'play':openFocus(id);break;
   case'openfocus':openFocus(id);break;
   case'focusnext':{if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();const t=dayTasks(cur).find(t=>!t.done);t?openFocus(t.id):toast('Aucune tâche à faire ce jour-là');break}
-  case'focusclose':focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
+  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
   case'focusmin':{focusMin=focusOn;focusOn=null;renderFocus();render();break}
   case'focusmax':{const fid=id||focusMin;focusMin=null;if(fid)openFocus(fid);break}
   case'focusdone':{genieWish();await toggleDone(id);const nx=dayTasks(cur).find(t=>!t.done);focusOn=null;renderFocus();toast(nx?'Bravo ! Prochaine : '+nx.title:'Bravo ! Tout est fait.');break}

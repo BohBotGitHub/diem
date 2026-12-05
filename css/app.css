@@ -1873,14 +1873,16 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .stabs button{white-space:nowrap}
 /* focus flottant (fenêtre image dans l'image) */
 .pipbody{margin:0;background:#141418}
-.focus.pip{position:static;inset:auto;min-height:100vh;box-sizing:border-box;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg);color:var(--ink);overflow:hidden}
-.pip .piptitle{font:600 14px/1.3 Figtree,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pip .pipmain{display:flex;align-items:center;gap:14px;flex:1}
-.pip .fchk{width:52px;height:52px;min-height:52px}
-.pip .pipclock{font-size:44px;font-weight:400;color:var(--gold2);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.focus.pip{position:static;inset:auto;min-height:100vh;box-sizing:border-box;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;gap:4px;background:var(--bg);color:var(--ink);overflow:hidden}
+.pip .piptitle{font:600 12px/1.3 Figtree,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2,var(--ink))}
+.pip .pipmain{display:flex;align-items:center;gap:8px}
+.pip .fchk{width:36px;height:36px;min-height:36px;flex:none}
+.pip .fchk svg{width:18px;height:18px}
+.pip .pipclock{flex:1;font-size:30px;font-weight:400;color:var(--gold2);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
 .pip .pipclock.over{color:#E8896B}
-.pip .pipbtns{display:flex;gap:8px}
-.pip .pipbtns button{flex:1;min-height:34px;font-size:13px}
+.pip .pipb{flex:none;width:34px;height:34px;min-height:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;border:1px solid var(--line,#333);color:var(--ink)}
+.pip .pipb.pri{background:var(--gold2);border-color:var(--gold2);color:#141418}
+.pip .pipb svg{width:16px;height:16px}
 .xcap{margin:10px 0 6px}
 .xcap.over{color:#C0563B}
 .xlist .rrow{grid-template-columns:1fr auto}
