@@ -106,7 +106,7 @@ function applyItem(m,k){
  else if(k[0]==='u'&&p.updates[+k.slice(1)]&&p.updates[+k.slice(1)].drop){const t=T(p.updates[+k.slice(1)].id);if(t)moveTask(t.id,'backlog',true)}
  else if(k[0]==='u'){const u=p.updates[+k.slice(1)],t=u&&T(u.id);if(t){if(u.subtasks)u.subtasks.forEach(x=>t.subtasks.push({id:uid(),t:x,d:false}));subShow(t.id);const c=chByName(u.channel);if(c)t.channel=c.id;if(u.est)t.est=u.est;if(u.day){moveTask(t.id,u.day==='backlog'?'backlog':u.day,true)}
   if(u.title)t.title=u.title;if(u.prio)t.prio=u.prio==='none'?'':u.prio;if(u.due)t.due=u.due==='none'?null:(/^\d{4}-\d{2}-\d{2}$/.test(u.due)?u.due:t.due);
-  if(u.project){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
+  if(u.project){const pj=u.project==='none'?null:findProject(u.project);t.proj=pj?pj.id:null;autoCat(t)}if(u.where)t.where=u.where;if(u.notes)t.notes=(t.notes?t.notes+'\n':'')+u.notes;
   if(u.repeat){setRecur(t,u.repeat==='none'?'':u.repeat)}if(u.phare&&t.day)S.days[t.day]=Object.assign(S.days[t.day]||{},{phare:t.id});
   if(u.at&&/^\d{1,2}:\d{2}$/.test(u.at)&&typeof setBlock==='function'){const d=t.day||cur;if(!t.day)moveTask(t.id,d,true);const[hh,mm]=u.at.split(':').map(Number),dt=parseYmd(d);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
   if(typeof u.done==='boolean'&&u.done!==!!t.done)toggleDone(t.id);
@@ -117,7 +117,7 @@ function applyItem(m,k){
  else if(k==='dh'){const v=x=>{const[a,b]=String(x||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60},hs=v(p.day_hours.start),he=v(p.day_hours.end);S.days[cur]=Object.assign(S.days[cur]||{},{hs:hs!=null?hs:dayHours(cur).s,he:he!=null?he:dayHours(cur).end});if(flowOn())reflow(cur)}
  else if(k==='f'){const t=T(p.focus);if(t){m.applied[k]=true;save();openFocus(t.id);return}}
  else if(k[0]==='x'){const it=p.cx[+k.slice(1)];if(it){ixApplyOne(it,(p.cxBase||'cx')+'-'+k.slice(1));genRecurring()}}
- else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(mk({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)}))}}
+ else if(k[0]==='n'){const n=p.new_tasks[+k.slice(1)];if(n){const day=n.day==='backlog'?null:(n.day||cur);const c=chByName(n.channel);S.tasks.push(autoCat(mk({title:n.title,est:n.est||0,channel:c?c.id:null,day,order:nextOrder(day)})))}}
  m.applied[k]=true;save();render();
 }
 async function aiAsk(text,force,sendText){

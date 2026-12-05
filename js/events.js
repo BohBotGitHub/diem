@@ -8,8 +8,9 @@ document.addEventListener('click',async e=>{
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
  // multi-sélection : ⌘/Ctrl-clic ajoute ou retire une tâche, Maj-clic prend toute la plage
- {const tc=msel.size&&lpMode&&e.target.closest('#main .card[data-id]');if(tc&&!e.target.closest('.chk,input,textarea,select')){e.preventDefault();mselClick(tc.dataset.id,false);if(!msel.size)lpMode=false;return}}
- {const mc=(e.metaKey||e.ctrlKey||e.shiftKey)&&e.target.closest('#main .card[data-id]');if(mc&&!e.target.closest('input,textarea,select')){e.preventDefault();mselClick(mc.dataset.id,e.shiftKey);return}}
+ // (tâches, projets, routines, habitudes, listes : une sélection à la fois, d'une seule sorte)
+ {const it=msel.size&&lpMode&&e.target.closest('#main')&&mselItem(e.target);if(it&&it.kind===mselKind&&!e.target.closest('.chk,input,textarea,select')){e.preventDefault();mselClick(it.id,false,it.kind);if(!msel.size)lpMode=false;return}}
+ {const it=(e.metaKey||e.ctrlKey||e.shiftKey)&&e.target.closest('#main')&&mselItem(e.target);if(it&&!e.target.closest('input,textarea,select')){e.preventDefault();mselClick(it.id,e.shiftKey,it.kind);return}}
  const b=e.target.closest('[data-act]');if(!b)return;
  const a=b.dataset.act,id=b.dataset.id;
  const pre=UNDO_ACTS.has(a)?undoSnap():null;
@@ -19,7 +20,7 @@ document.addEventListener('click',async e=>{
   case'play':openFocus(id);break;
   case'openfocus':openFocus(id);break;
   case'focusnext':{if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();const t=dayTasks(cur).find(t=>!t.done);t?openFocus(t.id):toast('Aucune tâche à faire ce jour-là');break}
-  case'focusclose':focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
+  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
   case'focusmin':{focusMin=focusOn;focusOn=null;renderFocus();render();break}
   case'focusmax':{const fid=id||focusMin;focusMin=null;if(fid)openFocus(fid);break}
   case'focusdone':{genieWish();await toggleDone(id);const nx=dayTasks(cur).find(t=>!t.done);focusOn=null;renderFocus();toast(nx?'Bravo ! Prochaine : '+nx.title:'Bravo ! Tout est fait.');break}
@@ -70,7 +71,8 @@ document.addEventListener('click',async e=>{
   case'del':deleteTask(id);closeModal();toast('Tâche supprimée');break;
   case'unblock':{const t=T(modalTask);if(t){clearBlock(t);openTask(t.id)}break}
   case'pushtodo':{const t=T(id);if(t)pushTodo(t);break}
-  case'subt':case'subd':{const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
+  case'subtotask':{closeModal();const t=subToTask(b.dataset.tid,b.dataset.s);if(t){save();render();toast('« '+t.title+' » est devenue une tâche · ⌘/Ctrl Z pour annuler')}break}
+  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
   case'objtoggle':{const o=S.objectives.find(o=>o.id===id);if(o){o.done=!o.done;save();render();if(ritual)renderRitual()}break}
   case'objdel':S.objectives=S.objectives.filter(o=>o.id!==id);S.tasks.forEach(t=>{if(t.objId===id)t.objId=null});save();render();if(ritual)renderRitual();break;
   case'objcarry':{const o=S.objectives.find(o=>o.id===id);if(o){S.objectives.push({id:uid(),week:monday(ritual.day),title:o.title,done:false});save();renderRitual()}break}
@@ -133,7 +135,7 @@ document.addEventListener('click',async e=>{
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
-  case'focussub':{const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
+  case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
   case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null;save();render();renderFocus();toast(nx?'Suivante : '+nx.t:'Toutes les sous-tâches sont faites')}break}
   case'nodue':{const t=T(modalTask);if(t){t.due=null;save();openTask(t.id)}break}
   case'tplnew':editTpl('');break;
@@ -147,7 +149,7 @@ document.addEventListener('click',async e=>{
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
-  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=mk({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)});S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
+  case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(mk({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
   case'ssugadd':{const m=structSugApply(b.dataset.k);if(m){save();render();toast(m+' · ⌘/Ctrl Z pour annuler')}break}
   case'ssugno':{S.settings.structNo=[...(S.settings.structNo||[]),b.dataset.k];save();render();break}
   case'sugno':{const d=b.dataset.d;S.days[d]=Object.assign(S.days[d]||{},{sugNo:[...((S.days[d]||{}).sugNo||[]),b.dataset.k]});save();render();break}
@@ -182,6 +184,9 @@ document.addEventListener('click',async e=>{
   case'tvclose':treeSel=null;render();break;
   case'blsort':lsSet('diem.blsort',b.dataset.v);render();break;
   case'mselact':mselAct(b.dataset.v);break;
+  case'projpick':projPick([id]);break;
+  case'selmany':closeModal();mselReset(b.dataset.k);lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres éléments pour les ajouter à la sélection');break;
+  case'setproj':{const ids=(b.dataset.ids||'').split(',').filter(Boolean);closeModal();setProj(ids,b.dataset.v||null);msel.clear();lpMode=false;save();render();renderMsel();toast((b.dataset.v?'Projet « '+proj(b.dataset.v).name+' »':'Sans projet')+' · ⌘/Ctrl Z pour annuler');break}
   case'addopen':openAdd(b.dataset.d||cur);break;
   case'adok':adKeep();addSubmit();break;
   case'adprio':adKeep();ad.prio=b.dataset.v;renderAdd();break;
@@ -193,9 +198,9 @@ document.addEventListener('click',async e=>{
   case'phare':{const dd=ritual?ritual.day:cur,info=S.days[dd]=S.days[dd]||{},t=T(id);if(!t)break;if(info.phare===id){info.phare=null}else{info.phare=id;t.prio='high';t.order=0;renorm(dd)}save();render();if(ritual)renderRitual();break}
   case'home':document.body.classList.remove('side-open');closeModal();cur=today();go('today');break;
   case'go':document.body.classList.remove('side-open');go(b.dataset.v);break;
-  case'goproj':{closeModal();go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
+  case'goproj':{closeModal();{const p=proj(b.dataset.id);if(p&&p.fold){delete p.fold;save()}}go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}
-  case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel)t.channel=to});save();render()}});break}
+  case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel||t.catAuto){if(to){t.channel=to;t.catAuto=1}else autoCat(t)}});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
   case'recnew':{S.recurring=S.recurring||[];const r={id:uid(),title:'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'rectoday':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);closeModal();if(!r)break;routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui · ⌘/Ctrl Z pour annuler');break}
@@ -208,6 +213,8 @@ document.addEventListener('click',async e=>{
   case'mvtop':case'mvbottom':{closeModal();const t=T(id);if(t&&view==='projects'&&t.proj){projMove(t,a==='mvtop'?'top':'bottom');save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}if(!t||!t.day)break;const ts=dayTasks(t.day).filter(x=>!x.done&&x!==t);if(!ts.length)break;t.order=a==='mvtop'?ts[0].order-1:ts[ts.length-1].order+1;renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day);save();render();toast(a==='mvtop'?'Tout en haut':'Tout en bas');break}
   case'tsheet':taskSheet(id);break;
   case'srtmv':closeModal();if(sortMove(b.dataset.k,id,b.dataset.d))toast(MVLAB[b.dataset.d]);break;
+  case'projfold':{closeModal();const p=proj(id);if(p){if(p.fold)delete p.fold;else p.fold=true;save();render()}break}
+  case'projfoldall':{const on=!!b.dataset.v;(S.projects||[]).filter(p=>!p.done).forEach(p=>{if(on)p.fold=true;else delete p.fold});save();render();break}
   case'projdone':{closeModal();const p=proj(id);if(p){p.done=!p.done;save();render();toast(p.done?'Projet terminé':'Projet repris')}break}
   case'sheetsel':closeModal();lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres tâches pour les ajouter à la sélection');break;
   case'mvdown':closeModal();if(view==='projects'&&T(id)&&T(id).proj){projMove(T(id),'down');save();render();break}swapTask(id,1);break;
@@ -229,7 +236,7 @@ document.addEventListener('click',async e=>{
   case'aiq':sideTab='ai';document.body.classList.add('side-open');aiAsk(b.dataset.q,true);break;
   case'aiapply':{const m=S.chat[+b.dataset.m];if(m)applyItem(m,b.dataset.k);break}
   case'aiapplyall':{const m=S.chat[+b.dataset.m];if(m)propItems(m.prop).forEach(it=>applyItem(m,it.k));toast('Propositions appliquées');break}
-  case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)t.channel=t.aiSug.channel;if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
+  case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)catManual(t,t.aiSug.channel);if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
   case'aino':{const t=T(id);if(t){t.aiSug=null;save();render()}break}
   case'aikey':aiKeyOpen=true;render();setTimeout(()=>{const i=document.querySelector('[data-set="aiKey"]');if(i)i.focus()},30);break;
   case'aiclear':S.chat=[];save();renderSide();toast('Conversation effacée');break;
@@ -244,7 +251,7 @@ document.addEventListener('submit',e=>{
  if(f.dataset.form==='hours'){const h=x=>{const [a,b]=String(x||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60};const hs=h(f.s.value),he=h(f.e.value);if(hs===null||he===null||he<=hs){toast('L’heure de fin doit être après le début');return}const d=today();S.days[d]=Object.assign(S.days[d]||{},{hs,he});save();render();return}
  const inp=f.querySelector('input,textarea'),v=inp.value.trim();if(!v)return;
  const k=f.dataset.form;
- if(k==='add'){const nt=addTask(v,f.dataset.day||null);if(nt&&f.dataset.proj&&!nt.proj){nt.proj=f.dataset.proj;save();render()}const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n)n.value='';if(ritual)renderRitual()}
+ if(k==='add'){addTask(v,f.dataset.day||null,{proj:f.dataset.proj||null});const n=document.querySelector(`[data-keep="${inp.dataset.keep}"]`);if(n)n.value='';if(ritual)renderRitual()}
  else if(k==='obj'){S.objectives.push({id:uid(),week:monday(ritual?ritual.day:cur),title:v,done:false});save();render();if(ritual)renderRitual()}
  else if(k==='ai'){inp.value='';aiAsk(v,false);return}
  else if(k==='sub'){const t=T(f.dataset.tid);if(t){t.subtasks.push({id:uid(),t:v,d:false});subShow(t.id);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}}
@@ -268,14 +275,15 @@ document.addEventListener('change',async e=>{
  if(el.hasAttribute('data-ua')){const r=el.closest('[data-uaid]'),u=r&&(S.unavail||[]).find(x=>x.id===r.dataset.uaid);if(u){u[el.dataset.ua]=el.value;save();if(el.dataset.ua!=='label')render()}return}
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
+ if(el.matches('[data-mselest]')){if(el.value!==''){const pre=undoSnap();mselAct('est:'+el.value);undoCommit(pre,'mselact')}return}
  if(el.dataset.durset){const t=T(el.dataset.durset);if(t){setEst(t,+el.value||0);if(ritual)renderRitual();render()}return}
  if(el.dataset.jobcal){S.settings.jobCals=Object.assign({},S.settings.jobCals||{},{[el.dataset.jobcal]:el.value});save();render();return}
  if(el.dataset.jh){const dd=el.dataset.d,[a,b2]=String(el.value||'').split(':').map(Number);if(!isNaN(a)){S.days[dd]=Object.assign(S.days[dd]||{},{[el.dataset.jh==='s'?'js':'je']:a+(b2||0)/60});save();render();if(ritual)renderRitual()}return}
  if(el.hasAttribute('data-fedit')){const t=T(el.dataset.fedit);const m=String(el.value).trim().match(/^(?:(\d+)\s*[h:]\s*)?(\d+)?\s*(?:min)?$/i);if(t&&m&&(m[1]||m[2])){const sec=((+m[1]||0)*60+(+m[2]||0))*60;if(S.running&&S.running.taskId===t.id)S.running.start=Date.now();t.actual=sec;save()}focusEdit=null;renderFocus();render();return}
  if(f&&modalTask){const t=T(modalTask);if(!t)return;const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
   switch(f){
-   case'channel':t.channel=el.value||null;t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
-   case'proj':if(el.value&&t.habitId){toast('Une habitude ne va pas dans un projet');break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;break;
+   case'channel':catManual(t,el.value);t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
+   case'proj':if(el.value&&t.habitId){toast('Une habitude ne va pas dans un projet');break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;autoCat(t);break;
    case'est':setEst(t,+el.value);break;
    case'day':{const nd=allowedDay(t,el.value||null);if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;if(nd)t.order=nextOrder(nd);break}
    case'time':if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day)}else{t.pinned=false;if(!flowOn())clearBlock(t,true)}break;
@@ -385,7 +393,7 @@ document.addEventListener('drop',async e=>{
   // sur une autre tâche (moitié droite) : elle y devient sous-tâche
   const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs){const q=T(hs.dataset.id);hs.classList.remove('dropsub');if(q&&q!==p){p.subtasks=p.subtasks.filter(x=>x!==s);q.subtasks=q.subtasks||[];q.subtasks.push(s);subShow(q.id);save();render();toast('Sous-tâche déplacée dans « '+q.title+' »');return}}
   // ailleurs : elle devient une tâche à part entière, à l'endroit du dépôt
-  p.subtasks=p.subtasks.filter(x=>x!==s);t=mk({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,proj:p.proj||null,day:null});S.tasks.push(t);src[0]='task';src[1]=t.id;toast('« '+s.t+' » est devenue une tâche')}
+  t=subToTask(p.id,s.id,true);src[0]='task';src[1]=t.id;toast('« '+s.t+' » est devenue une tâche')}
  else t=T(src[1]);
  if(!t)return;
  {const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs&&src[0]==='task'&&hs.dataset.id!==t.id){const p=T(hs.dataset.id);hs.classList.remove('dropsub');if(p){if(t.subtasks&&t.subtasks.length){toast('Cette tâche a déjà des sous-tâches : impossible d’en faire une sous-tâche');render();return}p.subtasks=p.subtasks||[];p.subtasks.push({id:uid(),t:t.title,d:!!t.done});subShow(p.id);deleteTask(t.id);save();render();toast('Devenue sous-tâche de « '+p.title+' » · ⌘/Ctrl Z pour annuler');return}}}
@@ -410,7 +418,7 @@ function nearCard(z,y){const cs=[...z.querySelectorAll('.card[data-id]')].filter
 // dépôt dans la liste d'un projet : même geste que dans une journée (la tâche rejoint le projet à l'endroit du trait)
 function projDrop(ts,z,pid,e){if(!proj(pid))return;const nc=nearCard(z,e.clientY),hit=z.querySelector('.card.dropbefore,.card.dropafter')||(nc&&nc.c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&nc&&nc.c===hit&&nc.cls==='dropafter'));
  document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
- const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>t.proj=pid);
+ const n0=ts.filter(t=>t.proj!==pid).length;ts.forEach(t=>{t.proj=pid;autoCat(t)});
  const xs=projTasks(pid).filter(x=>!ts.includes(x)),b=hit&&T(hit.dataset.id);let i=b&&!ts.includes(b)?xs.indexOf(b)+(after?1:0):xs.length;if(i<0)i=xs.length;
  xs.splice(i,0,...ts);xs.forEach((x,k)=>x.po=k);save();render();if(n0)toast((ts.length>1?ts.length+' tâches ajoutées':'Ajoutée')+' au projet « '+proj(pid).name+' »')}
 // glisser plusieurs tâches sélectionnées d'un coup
@@ -529,8 +537,8 @@ document.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn)return;
  if(!['today','week','backlog','projects'].includes(view))return;
  const cs=kbCards(),ids=cs.map(c=>c.dataset.id);if(!ids.length)return;
- if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
- if(e.shiftKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();const i=ids.indexOf(kbSel),j=i<0?0:Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));if(i>=0)msel.add(ids[i]);msel.add(ids[j]);kbSel=ids[j];mselAnchor=mselAnchor||ids[i<0?j:i];renderMsel();kbShow();return}
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();mselReset('task');ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
+ if(e.shiftKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();mselReset('task');const i=ids.indexOf(kbSel),j=i<0?0:Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));if(i>=0)msel.add(ids[i]);msel.add(ids[j]);kbSel=ids[j];mselAnchor=mselAnchor||ids[i<0?j:i];renderMsel();kbShow();return}
  if((e.altKey||e.metaKey||e.ctrlKey)&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&kbSel){e.preventDefault();const t=T(kbSel);if(!t)return;const sib=ids.map(T).filter(x=>x&&x.day===t.day&&!x.done),i=sib.indexOf(t);let j=i+(e.key==='ArrowDown'?1:-1);if(e.shiftKey&&!e.altKey)j=e.key==='ArrowDown'?sib.length-1:0;if(i<0||j<0||j>=sib.length||j===i)return;if(e.shiftKey&&!e.altKey){const pre=undoSnap();t.order=e.key==='ArrowDown'?sib[sib.length-1].order+1:sib[0].order-1;if(t.day){renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day)}undoCommit(pre,'kbmove');save();render();return}const pre=undoSnap();const o=sib[j].order;sib[j].order=t.order;t.order=o;if(t.day){renorm(t.day);recLearn(t);if(!flowOn())reflow(t.day)}undoCommit(pre,'kbmove');save();render();return}
  if((e.key==='Delete'||e.key==='Backspace')&&msel.size&&!e.metaKey){e.preventDefault();const pre=undoSnap();mselAct('del');undoCommit(pre,'mselact');return}
 });
@@ -587,11 +595,11 @@ function keepUnder(b){
 }
 
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
-const UNDO_ACTS=new Set(['rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
+const UNDO_ACTS=new Set(['setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
 const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
-const UNDO_LBL={ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
+const UNDO_LBL={subtotask:'sous-tâche devenue tâche',ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
 function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
 // ---------- clavier sur la liste : ↑↓ pour choisir, X ou Espace pour cocher, Entrée pour ouvrir, F pour le focus ----------
 let kbSel=null;
@@ -632,27 +640,37 @@ function adKeep(){const i=document.querySelector('[data-adtitle]');if(ad&&i)ad.t
 document.addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('[data-adtitle]')&&e.key==='Enter'&&!e.altKey){e.preventDefault();adKeep();addSubmit(e.shiftKey)}},true);
 let adT=null;document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-adtitle]'))return;adKeep();const p=e.target.parentElement.querySelector('.qprev');if(p)p.innerHTML=quickPreview(e.target.value);clearTimeout(adT);adT=setTimeout(()=>{if(ad&&document.activeElement&&document.activeElement.matches('[data-adtitle]'))renderAdd()},350)});
 // ---------- volets : un bouton en haut à gauche (menu) et un en haut à droite (agenda) ----------
-function paneTog(which){if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}
+// un clic sur un bouton de volet ne lui laisse pas le focus : sinon la touche suivante (« > ») le rend visible à la place du logo
+function paneTog(which){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('paneltog')&&!a.matches(':focus-visible'))a.blur();if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}
  const hidden=document.body.classList.contains(which==='nav'?'hidenav':'hideside');lsSet('diem.p'+which,hidden?'show':'hide');applyPanes();scrolledBig=false;render()}
 
 // fermer en cliquant à côté seulement si le clic a aussi COMMENCÉ à côté (une sélection de texte qui déborde ne ferme plus la fenêtre)
 let downOnBackdrop=false;document.addEventListener('mousedown',e=>{downOnBackdrop=e.target.id==='modal'},true);
 
 // ---------- multi-sélection : agir sur plusieurs tâches d'un coup ----------
-let msel=new Set(),mselAnchor=null,lpMode=false;
-function mselClick(id,range){
- const ids=[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id);
+let msel=new Set(),mselAnchor=null,lpMode=false,mselKind='task';
+// les éléments qu'on peut sélectionner à plusieurs, par sorte : où les trouver à l'écran, s'ils existent encore
+const MSELK={task:{sel:'#main .card[data-id]',id:c=>c.dataset.id,ok:id=>!!T(id)},
+ proj:{sel:'#main section.proj[data-sid]',id:c=>c.dataset.sid,ok:id=>!!proj(id)},
+ rec:{sel:'#main .recrow[data-sid]',id:c=>c.dataset.sid,ok:id=>(S.recurring||[]).some(r=>r.id===id)},
+ hab:{sel:'#main .hbcard[data-hb]',id:c=>c.dataset.hb,ok:id=>!!H(id)},
+ tpl:{sel:'#main .tpl[data-sid]',id:c=>c.dataset.sid,ok:id=>(S.templates||[]).some(x=>x.id===id)}};
+const mselItem=el=>{const it=itemAt(el);return it&&MSELK[it.kind]&&(it.kind!=='task'||it.el.matches('.card'))?it:null};
+function mselReset(kind){if(kind!==mselKind){msel.clear();mselKind=kind;mselAnchor=null}}
+function mselClick(id,range,kind){mselReset(kind||'task');
+ const K=MSELK[mselKind],ids=[...document.querySelectorAll(K.sel)].map(K.id);
  if(range&&mselAnchor&&ids.includes(mselAnchor)){const a=ids.indexOf(mselAnchor),b=ids.indexOf(id);ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>msel.add(x))}
  else{if(msel.has(id))msel.delete(id);else msel.add(id);mselAnchor=id}
  renderMsel()}
 function renderMsel(){
- [...msel].forEach(id=>{if(!T(id))msel.delete(id)});
- document.querySelectorAll('#main .card.msel').forEach(c=>c.classList.remove('msel'));
- msel.forEach(id=>{const c=document.querySelector(`#main .card[data-id="${id}"]`);if(c)c.classList.add('msel')});
+ const K=MSELK[mselKind];[...msel].forEach(id=>{if(!K.ok(id))msel.delete(id)});
+ document.querySelectorAll('#main .msel').forEach(c=>c.classList.remove('msel'));
+ document.querySelectorAll(K.sel).forEach(c=>{if(msel.has(K.id(c)))c.classList.add('msel')});
  let bar=$('#mselbar');if(!bar){bar=document.createElement('div');bar.id='mselbar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Actions sur la sélection');document.body.appendChild(bar)}
  if(!msel.size){bar.className='hidden';bar.innerHTML='';return}
  const B=(v,i,l,sh)=>`<button data-act="mselact" data-v="${v}" title="${l}" aria-label="${l}">${sh?'':ico(i)}<span class="ml">${l}</span>${sh?`<span class="ms">${sh}</span>`:''}</button>`;
  bar.className='';
+ if(mselKind!=='task'){bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionné${msel.size>1?'s':''}</span></b>${selActs(mselKind).map(([v,l,i])=>B(v,i,l)).join('')}<button class="mselx" data-act="mselact" data-v="clear" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner">×</button>`;return}
  const tot=[...msel].map(T).filter(Boolean).reduce((x,t)=>x+(t.done?0:(t.est||0)),0);bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionnée${msel.size>1?'s':''}</span>${tot?` <small>· ${fmtMin(tot)}</small>`:''}</b>${B('done','check','Cocher')}${B('today','sunrise','Aujourd’hui','Auj.')}${B('tomorrow','next','Demain','Demain')}${B('d3','next','Dans 3 jours','+3 j')}${B('nextw','calendar','Semaine prochaine','Sem. pro.')}${B('backlog','tray','Backlog','Backlog')}${B('top','addtop','En haut')}${B('bottom','addbottom','En bas')}<span class="mselprio">${PRIOS.map(([v,l])=>`<button data-act="mselact" data-v="p:${v}" title="Priorité ${l.toLowerCase()}" aria-label="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</span>${B('del','trash','Supprimer')}<button class="mselx" data-act="mselact" data-v="clear" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner">×</button>`}
 function mselOrdered(ids){const pos=[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id);return ids.filter(id=>T(id)).sort((a,b)=>{const x=pos.indexOf(a),y=pos.indexOf(b);return (x<0?1e9:x)-(y<0?1e9:y)||(T(a).order||0)-(T(b).order||0)})}
 function mselMove(ids,top){
@@ -663,7 +681,12 @@ function mselMove(ids,top){
   if(day!=null){renorm(day);if(!flowOn()&&reflow(day)){}}});
 }
 function mselAct(v){
- const ids=[...msel].filter(id=>T(id));if(v==='clear'||!ids.length){msel.clear();lpMode=false;renderMsel();return}
+ const ids=[...msel].filter(MSELK[mselKind].ok);if(v==='clear'||!ids.length){msel.clear();lpMode=false;renderMsel();return}
+ if(!$('#modal').classList.contains('hidden')&&$('#modal .mselsheet'))closeModal();
+ if(mselKind!=='task'){selAct(mselKind,v,[...msel].filter(MSELK[mselKind].ok));return}
+ // catégorie, projet : on choisit d'abord, la sélection reste jusqu'au choix
+ if(v==='cat'){openPicker({title:tfl('cat')+' de '+ids.length+' tâche'+(ids.length>1?'s':''),current:null,noneLabel:'Sans catégorie',onPick:to=>{const pre=undoSnap();ids.forEach(id=>{const t=T(id);if(t){catManual(t,to);t.aiCat=false;if(t.block)pushBlock(t)}});undoCommit(pre,'mselact');msel.clear();lpMode=false;save();render();renderMsel();toast(tfl('cat')+' changée · ⌘/Ctrl Z pour annuler')}});return}
+ if(v==='proj'){projPick(ids);return}
  const n=ids.length;let msg='';
  if(v==='done'){ids.forEach(id=>{const t=T(id);if(!t.done){t.done=true;t.doneAt=Date.now()}});msg=n+' cochée'+(n>1?'s':'')}
  else if(v==='today'){ids.forEach(id=>moveTask(id,today(),true));msg='Pour aujourd’hui'}
@@ -672,9 +695,38 @@ function mselAct(v){
  else if(v==='backlog'){ids.forEach(id=>{T(id).roll=0;moveTask(id,'backlog',true)});msg='Au backlog'}
  else if(v==='top'||v==='bottom'){mselMove(ids,v==='top');save();render();renderMsel();toast((v==='top'?'En haut':'En bas')+' · ⌘/Ctrl Z pour annuler');return}
  else if(v.startsWith('p:')){ids.forEach(id=>{T(id).prio=v.slice(2)});msg='Priorité changée'}
+ else if(v.startsWith('est:')){ids.forEach(id=>setEst(T(id),+v.slice(4)||0));msg=tfl('est')+' : '+fmtMin(+v.slice(4)||0)}
  else if(v==='del'){ids.forEach(id=>deleteTask(id));msg=n+' supprimée'+(n>1?'s':'')}
  msel.clear();save();render();renderMsel();toast(msg+' · ⌘/Ctrl Z pour annuler')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&msel.size&&$('#modal').classList.contains('hidden')){msel.clear();renderMsel()}});
+/* sélection de projets, routines, habitudes ou listes : les actions de leur menu (clic droit) qui ont un sens à plusieurs */
+function selActs(k){const lst=k==='proj'?(S.projects||[]).filter(p=>msel.has(p.id)):[],hs=k==='hab'?(S.habits||[]).filter(h=>msel.has(h.id)):[];
+ return [['top',MVLAB.top,'addtop'],['bottom',MVLAB.bottom,'addbottom'],
+  ...(k==='proj'?[['cat','Catégorie…','tree'],['done',lst.length&&lst.every(p=>p.done)?'Reprendre le projet':'Marquer terminé','check']]:[]),
+  ...(k==='rec'?[['today','Ajouter à aujourd’hui','sunrise']]:[]),
+  ...(k==='hab'?[['cat','Catégorie…','tree'],['pause',hs.length&&hs.every(h=>h.paused)?'Reprendre':'Mettre en pause','pause']]:[]),
+  ['del','Supprimer','trash']]}
+function selSheet(){const k=mselKind,n=msel.size,W={proj:'projets',rec:'routines',hab:'habitudes',tpl:'listes'}[k];
+ showModal(`<div class="rit tsheet mselsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${n} ${W} sélectionnés</h2><div class="menu">
+  <div class="mvrow">${['top','bottom'].map(w=>`<button class="mvico" data-act="mselact" data-v="${w}" aria-label="${MVLAB[w]}" title="${MVLAB[w]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MVICO[w]}</svg></button>`).join('')}</div>
+  ${selActs(k).slice(2).map(([v,l])=>`<button${v==='del'?' class="danger"':''} data-act="mselact" data-v="${v}">${l}</button>`).join('')}</div></div>`)}
+function selAct(k,v,ids){const done=msg=>{msel.clear();lpMode=false;save();render();renderMsel();if(msg)toast(msg+' · ⌘/Ctrl Z pour annuler')};
+ if(v==='top'||v==='bottom'){const all=sortIds(k,ids[0]);if(!all.length)return done();const sel=all.filter(x=>ids.includes(x)),rest=all.filter(x=>!ids.includes(x));sortApply(k,v==='top'?[...sel,...rest]:[...rest,...sel]);return done(MVLAB[v])}
+ if(v==='cat'){openPicker({title:'Catégorie de '+ids.length+' '+(k==='proj'?'projets':'habitudes'),current:null,noneLabel:'Sans catégorie',onPick:to=>{const pre=undoSnap();
+   if(k==='proj')ids.forEach(id=>{const p=proj(id);if(!p)return;p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel||t.catAuto){if(to){t.channel=to;t.catAuto=1}else autoCat(t)}})});
+   else ids.forEach(id=>{const h=H(id);if(h){h.channel=to;S.tasks.filter(t=>t.habitId===h.id&&!t.done&&t.day>=today()).forEach(t=>{t.channel=to||t.channel})}});
+   undoCommit(pre,'mselact');done('Catégorie changée')}});return}
+ if(k==='proj'){const ps=ids.map(proj).filter(Boolean);
+  if(v==='done'){const to=!ps.every(p=>p.done);ps.forEach(p=>p.done=to);return done(to?'Projets terminés':'Projets repris')}
+  if(v==='del'){ps.forEach(p=>projDelete(p.id,false));return done(ps.length+' projet'+(ps.length>1?'s':'')+' supprimé'+(ps.length>1?'s':'')+' (tâches gardées)')}}
+ if(k==='rec'){const rs=(S.recurring||[]).filter(r=>ids.includes(r.id));
+  if(v==='today'){rs.forEach(r=>routineToday(r));return done(rs.length+' routine'+(rs.length>1?'s':'')+' ajoutée'+(rs.length>1?'s':'')+' à aujourd’hui')}
+  if(v==='del'){const t0=today();rs.forEach(r=>{S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0));S.tasks.filter(t=>t.recurId===r.id).forEach(t=>t.recurId=null)});return done(rs.length+' routine'+(rs.length>1?'s':'')+' supprimée'+(rs.length>1?'s':''))}}
+ if(k==='hab'){const hs=ids.map(H).filter(Boolean);
+  if(v==='pause'){const to=!hs.every(h=>h.paused);hs.forEach(h=>h.paused=to);if(typeof genHabitTasks==='function')genHabitTasks();return done(to?'En pause':'Reprises')}
+  if(v==='del'){hs.forEach(h=>{S.habits=S.habits.filter(x=>x!==h);S.tasks=S.tasks.filter(t=>!(t.habitId===h.id&&!t.done&&t.day>=today()))});return done(hs.length+' habitude'+(hs.length>1?'s':'')+' supprimée'+(hs.length>1?'s':''))}}
+ if(k==='tpl'&&v==='del'){S.templates=(S.templates||[]).filter(x=>!ids.includes(x.id));return done(ids.length+' liste'+(ids.length>1?'s':'')+' supprimée'+(ids.length>1?'s':''))}
+ done()}
 
 // surprise : une onde douce part de la case cochée et se dissout dans la page
 function rippleAt(r){try{if(!r||!r.width||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const o=document.createElement('i');o.className='ripple';o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';document.body.appendChild(o);setTimeout(()=>o.remove(),1200)}catch(e){}}

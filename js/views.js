@@ -51,20 +51,47 @@ let sheetTid=null;
 // même jeu de destinations partout (menu d'une tâche, tâche reportée, sélection, rituel) : une seule ligne
 const DAYMOVES=(d=today())=>[[today(),'Aujourd’hui'],[addDays(d,1),'Demain'],[addDays(d,3),'Dans 3 jours'],[addDays(monday(d),7),'Semaine prochaine'],['backlog','Backlog']];
 const dayMovesRow=(t,roll)=>`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().filter(([to])=>to!==(t.day||'backlog')).map(([to,l])=>`<button data-act="${roll&&to===addDays(today(),1)?'rolltomorrow':'sheetmv'}" data-id="${t.id}" data-to="${to}" title="${to==='backlog'?'Sans date':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}</div>`;
-function taskSheet(id){
- const t=T(id);if(!t)return;sheetTid=id;const inP=view==='projects'&&t.proj&&proj(t.proj),d=t.day||cur,ts=inP?projTasks(t.proj):dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t);
- showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(t.title)}</h2><div class="menu">
-  ${mvRowHtml(i,ts.length,`data-id="${t.id}"`,{top:'mvtop',up:'mvup',down:'mvdown',bottom:'mvbottom'},{top:'Tout en haut (⌘⇧↑)',up:'Monter d’un cran (⌘↑)',bottom:'Tout en bas (⌘⇧↓)'})}
-  <div class="mvrow">${PRIOS.map(([v,l])=>`<button class="mvico pbtn${(t.prio||'')===v?' on':''}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="Priorité ${l.toLowerCase()}" title="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</div>
-  <button data-act="play" data-id="${t.id}">Focus<kbd>Espace</kbd></button>
-  ${dayMovesRow(t)}
-  <label class="full">Fixer l’heure<input type="time" step="900" data-sheettime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}"></label>
-  <button data-act="open" data-id="${t.id}">Détail</button>
-  ${!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
-  ${['today','week','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
-  <button class="danger" data-act="rmsheet" data-id="${t.id}">Supprimer</button>
+// menu rapide d'une tâche (clic droit, appui long, ⋯) ; avec plusieurs tâches (la sélection) : le même menu, mêmes lignes et mêmes libellés, appliqué à toutes
+let sheetIds=null;
+function taskSheet(arg){
+ const ids=(Array.isArray(arg)?arg:[arg]).filter(x=>T(x));if(!ids.length)return;const one=ids.length===1,t=T(ids[0]),n=ids.length,ts0=ids.map(T);
+ sheetTid=one?t.id:null;sheetIds=one?null:ids;
+ const R=(k,body)=>`<div class="srow" role="group" aria-label="${tfl(k)}"><span class="slbl">${ico(TFIELDS[k][1])}${tfl(k)}</span>${body}</div>`;
+ const M=v=>`data-act="mselact" data-v="${v}"`;
+ let mv,dur,days,prio,cat,pj;
+ if(one){const inP=view==='projects'&&t.proj&&proj(t.proj),ts=inP?projTasks(t.proj):dayTasks(t.day||cur).filter(x=>!x.done),i=ts.indexOf(t);
+  mv=mvRowHtml(i,ts.length,`data-id="${t.id}"`,{top:'mvtop',up:'mvup',down:'mvdown',bottom:'mvbottom'},{top:'Tout en haut (⌘⇧↑)',up:'Monter d’un cran (⌘↑)',bottom:'Tout en bas (⌘⇧↓)'});
+  dur=durSelect(t,'sdur');days=dayMovesRow(t);
+  prio=PRIOS.map(([v,l])=>`<button class="mvico pbtn${(t.prio||'')===v?' on':''}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('');
+  cat=`data-act="pickcat" data-id="${t.id}"`;pj=`data-act="projpick" data-id="${t.id}"`}
+ else{const same=f=>ts0.every(x=>f(x)===f(ts0[0]))?f(ts0[0]):undefined,e0=same(x=>x.est||0),p0=same(x=>x.prio||'');
+  mv=`<div class="mvrow">${['top','bottom'].map(w=>`<button class="mvico" ${M(w)} aria-label="${MVLAB[w]}" title="${MVLAB[w]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MVICO[w]}</svg></button>`).join('')}</div>`;
+  dur=`<select class="dursel sdur" data-mselest aria-label="${tfl('est')}"><option value="" ${e0===undefined?'selected':''}>—</option>${durOpts(e0||0).map(v=>`<option value="${v}" ${v===e0?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
+  days=`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().map(([to,l],k)=>`<button ${M(['today','tomorrow','d3','nextw','backlog'][k])} title="${to==='backlog'?'Sans date':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}</div>`;
+  prio=PRIOS.map(([v,l])=>`<button class="mvico pbtn${p0===v?' on':''}" ${M('p:'+v)} aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('');
+  cat=M('cat');pj=M('proj')}
+ const c1=one&&ch(t.channel),p1=one&&t.proj&&proj(t.proj);
+ showModal(`<div class="rit tsheet${one?'':' mselsheet'}"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${one?esc(t.title):n+' tâches sélectionnées'}</h2><div class="menu">
+  ${mv}
+  ${R('est',dur)}
+  ${R('day',days)}
+  ${one?R('time',`<input type="time" step="900" data-sheettime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" aria-label="${tfl('time')}">`):''}
+  ${R('prio',`<div class="mvrow">${prio}</div>`)}
+  <div class="spair"><button class="hasic" ${cat}>${ico(TFIELDS.cat[1])}${tfl('cat')}…<small class="mute">${one?(c1?esc(nodeLabel(t.channel)):'Aucune'):''}</small></button>
+  <button class="hasic" ${pj}>${ico(TFIELDS.proj[1])}${tfl('proj')}…<small class="mute">${one?(p1?esc(p1.name):'Aucun'):''}</small></button></div>
+  ${one?'':`<button class="hasic" ${M('done')}>${ico('check')}Cocher</button>`}
+  ${one?`<div class="spair"><button data-act="play" data-id="${t.id}">Focus<kbd>Espace</kbd></button><button data-act="open" data-id="${t.id}">Ouvrir la fiche</button></div>`:''}
+  ${one&&!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
+  ${one&&['today','week','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
+  <button class="danger" ${one?`data-act="rmsheet" data-id="${t.id}"`:M('del')}>Supprimer</button>
  </div></div>`);
 }
+// choisir le projet d'une ou plusieurs tâches
+function projPick(ids){ids=ids.filter(x=>T(x)&&!T(x).habitId);if(!ids.length){toast('Une habitude ne va pas dans un projet');return}const cur0=ids.every(x=>T(x).proj===T(ids[0]).proj)?T(ids[0]).proj:undefined;
+ showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${tfl('proj')}${ids.length>1?' de '+ids.length+' tâches':' de « '+esc(T(ids[0]).title)+' »'}</h2><div class="menu">
+  ${(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(p=>`<button class="hasic${cur0===p.id?' on':''}" data-act="setproj" data-v="${esc(p.id)}" data-ids="${ids.join(',')}" style="--c:${esc(projColor(p))}">${PROJ_MARK}${esc(p.name)}</button>`).join('')||'<p class="mute">Aucun projet en cours.</p>'}
+  <button class="hasic${cur0===null?' on':''}" data-act="setproj" data-v="" data-ids="${ids.join(',')}">Aucun</button></div></div>`)}
+function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!t||t.habitId)return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;else delete t.po;autoCat(t)})}
 function swapTask(id,dir){const t=T(id);if(!t)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t),j=i+dir;if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o;renorm(d);if(!flowOn())reflow(d);save();render()}
 document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id]');if(c&&isMobile()){e.preventDefault()}});
 let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<720)!==(lastW<720)){lastW=innerWidth;render()}else lastW=innerWidth});
@@ -169,7 +196,7 @@ function viewDump(){
 }
 function dumpToTasks(){
  const lines=(S.dump||'').split('\n').map(l=>l.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean);if(!lines.length){toast('Ton braindump est vide pour l’instant');return}
- let n=0;for(const l of lines){const q=parseQuick(l);if(!q.title)continue;const day=q.day||null;S.tasks.push(mk({title:q.title,est:q.est,channel:q.channel,day,due:q.due||null,inbox:!day&&!q.due,order:nextOrder(day)}));n++}
+ let n=0;for(const l of lines){const q=parseQuick(l);if(!q.title)continue;const day=q.day||null;S.tasks.push(autoCat(mk({title:q.title,est:q.est,channel:q.channel,day,due:q.due||null,inbox:!day&&!q.due,order:nextOrder(day)})));n++}
  S.dump='';save();render();toast(n+' tâche'+(n>1?'s':'')+' créée'+(n>1?'s':''));
  S.tasks.filter(t=>t.inbox&&!t.est).slice(-n).forEach(aiWatch);
 }
@@ -210,7 +237,7 @@ function editTpl(id){
  const tp=id?(S.templates||[]).find(x=>x.id===id):{id:'',name:'',items:[]};if(!tp)return;modalTask=null;ritual=null;
  showModal(`<div class="mhead"><input class="mtitle" data-tplname value="${esc(tp.name)}" placeholder="Nom du modèle (ex. Routine du matin)" aria-label="Nom du modèle"><button class="x" data-act="close" aria-label="Fermer">×</button></div>
  <label class="full">Une tâche par ligne · « 15m », « #catégorie » compris · une ligne qui commence par « - » devient une sous-tâche de la précédente<textarea data-tpltext rows="10" placeholder="Vaisselle 15m #ménage&#10;Lessive 10m&#10;Préparer le sac 10m&#10;- Gourde&#10;- Affaires de sport">${esc(tplText(tp))}</textarea></label>
- <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
+ <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button><button class="ghost" data-act="selmany" data-k="tpl" data-id="${esc(id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
 }
 function tplHtml(){
  const tps=S.templates||[],sug=tplSuggestions();
@@ -325,7 +352,7 @@ function viewSettings(){
   <div class="ualist">${(S.unavail||[]).map(u=>`<div class="uarow" data-uaid="${esc(u.id)}"><input data-ua="label" value="${esc(u.label||'')}" placeholder="ex. Cours de piano" aria-label="Nom"><div class="uadays" role="group" aria-label="Jours">${UA_DAYS.map(([v,l])=>`<button class="${(u.days||[]).includes(v)?'on':''}" data-act="uaday" data-id="${esc(u.id)}" data-v="${v}" aria-pressed="${(u.days||[]).includes(v)}" title="${['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][+v]}">${l}</button>`).join('')}</div><input type="time" data-ua="s" value="${esc(u.s||'')}" aria-label="Début"><span class="mute">→</span><input type="time" data-ua="e" value="${esc(u.e||'')}" aria-label="Fin"><button class="ghost sm" data-act="uadel" data-id="${esc(u.id)}" aria-label="Supprimer ce créneau" title="Supprimer">${ico('trash')}</button></div>`).join('')||'<p class="mute" style="font-size:13px">Aucun pour l’instant.</p>'}</div>
   <button class="sm" data-act="uaadd">${ico('plus')} Ajouter un créneau</button></section>
  <section><h2>Agendas de boulot</h2><p>Diem lit ces agendas pour savoir quand tu es au boulot, et comment. Un jour réglé à la main garde ton choix.</p>
-  ${gCals?`<div class="jobcals">${gCals.map(c=>{const m=jobCalMode(c.id,c.name);return `<label class="jobcal"><span>${esc(/^webcal|^https?:/i.test(c.name||'')?(c.name.match(/\/\/([^./]+)/)||[,c.name])[1]+' (importé)':c.name)}</span><select data-jobcal="${esc(c.id)}"><option value="off" ${m==='off'?'selected':''}>Pas du boulot</option><option value="phases" ${m==='phases'?'selected':''}>Prestations : Exploitation en veille</option><option value="busy" ${m==='busy'?'selected':''}>Toujours sans pause</option></select></label>`}).join('')}</div>
+  ${gCals?`<div class="jobcals">${gCals.map(c=>{const m=jobCalMode(c.id,c.name);return `<label class="jobcal"><span>${esc(/^webcal|^https?:/i.test(c.name||'')?(c.name.match(/\/\/([^./]+)/)||[,c.name])[1]+' (importé)':c.name)}</span><select data-jobcal="${esc(c.id)}"><option value="off" ${m==='off'?'selected':''}>Pas du boulot</option><option value="busy" ${m==='busy'?'selected':''}>Occupé : aucune tâche</option><option value="watch" ${m==='watch'?'selected':''}>En veille : ce qui se fait n’importe où</option></select></label>`}).join('')}</div>
   <p class="mute" style="font-size:13px">Ignorés : « Autre… », « Vacances », et tout ce qui dure plus de 20 h. Journée entière = boulot sans pause de ${S.settings.allDayStart??8} h à ${S.settings.allDayEnd??18} h.</p>`:'<p class="mute">Connecte Google pour choisir tes agendas de boulot.</p>'}
   <div class="grid2">${num('allDayStart','Journée entière : début (h)',0,23)}${num('allDayEnd','Journée entière : fin (h)',1,24)}</div></section>
  <section><h2>Arbre des catégories</h2>${dupBanner()}<p>4 piliers, leurs domaines et leurs catégories. Tape <code>#raccourci</code> en créant une tâche pour la ranger (sinon Diem devine), <code>+projet</code> pour l’associer à un projet. L’agenda Google choisi pour un pilier vaut pour tout ce qu’il contient, sauf si un domaine ou une catégorie en a un autre.</p>
@@ -461,14 +488,15 @@ function viewTodo(){
 function viewProjects(){
  const ps=(S.projects||[]),act=ps.filter(p=>!p.done).sort((a,b)=>(a.order!=null||b.order!=null)?((a.order??1e9)-(b.order??1e9)):((a.end||'9')<(b.end||'9')?-1:1)),fin=ps.filter(p=>p.done);
  const one=p=>{const ts=S.tasks.filter(t=>t.proj===p.id),open=projTasks(p.id),g=projProgress(p.id),pc=g.n?Math.round(g.done/g.n*100):0,late=p.end&&!p.done&&p.end<today(),left=p.end?Math.round((new Date(p.end)-new Date(today()))/864e5):null;
-  return `<section class="proj${late?' late':''}" data-sid="${esc(p.id)}" id="proj-${esc(p.id)}" style="--pc:${esc(projColor(p))}"><div class="projhead">${p.done?'':SGRIP}<input class="projname" data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Nom du projet">
+  const fo=!!p.fold;
+  return `<section class="proj${late?' late':''}${fo?' folded':''}" data-sid="${esc(p.id)}" id="proj-${esc(p.id)}" style="--pc:${esc(projColor(p))}"${fo&&!p.done?` data-drop="proj:${esc(p.id)}"`:''}><div class="projhead">${p.done?'':SGRIP}<button class="projfold${fo?'':' on'}" data-act="projfold" data-id="${esc(p.id)}" aria-expanded="${!fo}" aria-label="${fo?'Déplier':'Replier'} le projet" title="${fo?'Déplier':'Replier'} le projet${fo&&open.length?' ('+open.length+' tâche'+(open.length>1?'s':'')+' à faire)':''}"><i>▸</i></button><input class="projname" data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Nom du projet">
   <label class="projend">Fin<input type="date" data-pe="${esc(p.id)}" value="${esc(p.end||'')}" aria-label="Date de fin"></label>
   <label class="projdone"><input type="checkbox" data-pd="${esc(p.id)}" ${p.done?'checked':''}>Terminé</label>${p.done?'':genieBtn('project',p.id,'Plan d’attaque')}<button class="sm ghost projdel" data-act="projdel" data-id="${esc(p.id)}" aria-label="Supprimer le projet" title="Supprimer le projet">${ico('trash')}</button></div>
   <div class="projbar" title="${g.done}/${g.n} tâches faites"><i style="width:${pc}%"></i></div>
   <div class="projmeta"><span>${g.n?`${g.done}/${g.n} tâches faites`:'Aucune tâche pour l’instant'}</span>${left!==null&&!p.done?`<span class="${late?'warn':left<=7?'soon':''}">${late?'en retard de '+(-left)+' j':left===0?'se termine aujourd’hui':'encore '+left+' j'}</span>`:''}<code>+${esc(projKey(p))}</code>${(()=>{const c=p.channel&&ch(p.channel);return c?`<span class="chip pc" style="--c:${esc(c.color)}" data-act="projcat" data-id="${esc(p.id)}" title="Catégorie du projet (ses tâches peuvent en avoir une autre)">${esc(nodeLabel(c.id))}</span>`:`<span class="chip pc nocat" data-act="projcat" data-id="${esc(p.id)}">+ catégorie</span>`})()}</div>
-  ${p.done?'':`<form class="add" data-form="add" data-day="" data-proj="${esc(p.id)}"><input name="t" data-keep="pj-${esc(p.id)}" placeholder="Ajouter une tâche à ce projet…" autocomplete="off" aria-label="Nouvelle tâche du projet"></form>`}
-  ${open.length?`<div class="list plist" data-drop="proj:${esc(p.id)}">${open.map(t=>`<div class="pti" data-pt="${t.id}">${t.day===today()?card(t):card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`)}</div>`).join('')}</div>`:''}</section>`};
- return `<div class="head"><div><h1>Projets</h1><div class="sub">Les projets ont une date de fin (tape <code>+nom</code> en créant une tâche pour l’y rattacher). ✦ Plan d’attaque : le Génie découpe le projet en tâches datées.</div></div><div class="acts"><button class="pri" data-act="projadd">Nouveau projet</button></div></div>
+  ${p.done||fo?'':`<form class="add" data-form="add" data-day="" data-proj="${esc(p.id)}"><input name="t" data-keep="pj-${esc(p.id)}" placeholder="Ajouter une tâche à ce projet…" autocomplete="off" aria-label="Nouvelle tâche du projet"></form>`}
+  ${open.length&&!fo?`<div class="list plist" data-drop="proj:${esc(p.id)}">${open.map(t=>`<div class="pti" data-pt="${t.id}">${t.day===today()?card(t):card(t).replace('<div class="ctime">',`<div class="ctime"><button class="sm ghost" data-act="totoday" data-id="${t.id}">Aujourd’hui</button>`)}</div>`).join('')}</div>`:''}</section>`};
+ return `<div class="head"><div><h1>Projets</h1><div class="sub">Les projets ont une date de fin (tape <code>+nom</code> en créant une tâche pour l’y rattacher). ✦ Plan d’attaque : le Génie découpe le projet en tâches datées.</div></div><div class="acts">${act.length>1?(()=>{const all=act.every(p=>p.fold);return `<button class="ghost" data-act="projfoldall" data-v="${all?'':'1'}">${all?'Tout déplier':'Tout replier'}</button>`})():''}<button class="pri" data-act="projadd">Nouveau projet</button></div></div>
  ${(()=>{const h=structSugHtml(['project']);return h?`<div class="sugrow"><span class="mute">Suggestions</span>${h}</div>`:''})()}
  <h2 class="prsec">Projets</h2>
  ${act.length?`<div data-sort="proj">${act.map(one).join('')}</div>`:'<div class="empty">Aucun projet en cours. Crée-en un : un spectacle, un déménagement, une formation…</div>'}
@@ -525,7 +553,7 @@ function addSubmit(chain){if(!ad)return;const t0=(document.querySelector('[data-
  const ls=t0.split('\n').map(x=>x.trim()).filter(Boolean);
  if(ls.length>1){let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),ad.day))n++});toast(n+' tâches ajoutées · ⌘/Ctrl Z pour annuler');if(!chain){closeModal();return}ad=Object.assign(ad,{title:''});renderAdd(true);return}
  const t=addTask(t0,ad.day);if(!t)return;if(!t.title||t.subOf){if(!t.subOf)toast((t.freq?'Habitude':'Projet')+' « '+t.name+' » créé');if(!chain)closeModal();else{ad=Object.assign(ad,{title:''});renderAdd(true)}return}
- if(ad.est)setEst(t,ad.est);if(ad.channel)t.channel=ad.channel;if(ad.prio!=='')t.prio=ad.prio;if(ad.where)t.where=ad.where;
+ if(ad.est)setEst(t,ad.est);if(ad.channel)catManual(t,ad.channel);if(ad.prio!=='')t.prio=ad.prio;if(ad.where)t.where=ad.where;
  if(ad.prio||ad.where||ad.channel)placeNew(t);save();render();toast('Ajoutée : '+t.title);
  if(!chain){closeModal();return}
  ad=Object.assign(ad,{title:'',est:0,channel:null,prio:'',where:''});renderAdd(true)}

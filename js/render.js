@@ -96,18 +96,18 @@ function openTask(id){
  showModal(`<div class="mhead"><textarea class="mtitle" data-f="title" rows="1" aria-label="Titre">${esc(t.title)}</textarea>${genieBtn('task',t.id,'Préparer')}<button class="x" data-act="close" aria-label="Fermer">×</button></div>
  <!-- fiche compacte (v2.1, façon Sunsama) : une barre de méta-données, le reste replié -->
  <div class="mbar">
-  <label class="mpill" title="Durée estimée">${ico('clock')}<select data-f="est">${ests.map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${v?fmtMin(v):'—'}</option>`).join('')}</select></label>
-  <label class="mpill" title="Jour">${ico('cal')}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Backlog</button>`:'<span class="mute" style="font-size:13px">Dans le backlog</span>'}</label>
-  <label class="mpill" title="Heure dans l’agenda">${ico('calendar')}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>
-  <label class="mpill" title="Échéance">${ico('bell')}<input type="date" data-f="due" value="${t.due||''}">${t.due?'<button class="sm ghost" data-act="nodue">Aucune</button>':''}</label>
-  <span class="mpill" title="Priorité"><span class="prow" role="radiogroup" aria-label="Priorité">${PRIOS.map(([v,l])=>`<button type="button" class="pbtn${(t.prio||'')===v?' on':''}" role="radio" aria-checked="${(t.prio||'')===v}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('')}</span></span>
+  <label class="mpill" title="${tfl('est')}">${ico(TFIELDS.est[1])}<select data-f="est">${ests.map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${v?fmtMin(v):'—'}</option>`).join('')}</select></label>
+  <label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Backlog</button>`:'<span class="mute" style="font-size:13px">Dans le backlog</span>'}</label>
+  <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>
+  <label class="mpill" title="${tfl('due')}">${ico(TFIELDS.due[1])}<input type="date" data-f="due" value="${t.due||''}">${t.due?'<button class="sm ghost" data-act="nodue">Aucune</button>':''}</label>
+  <span class="mpill" title="${tfl('prio')}"><span class="prow" role="radiogroup" aria-label="${tfl('prio')}">${PRIOS.map(([v,l])=>`<button type="button" class="pbtn${(t.prio||'')===v?' on':''}" role="radio" aria-checked="${(t.prio||'')===v}" data-act="setprio" data-id="${t.id}" data-p="${v}" aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('')}</span></span>
  </div>
- <div class="mcat"><button type="button" class="catbtn" data-act="pickcatm" data-id="${t.id}" style="--c:${esc(ch(t.channel)?ch(t.channel).color:'var(--line)')}">${ch(t.channel)?`<span class="chip">${esc(nodeLabel(t.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>
- <details class="mmore"${t.proj||r||t.where||actualSec(t)?' open':''}><summary>Plus : projet, répétition, lieu, temps passé</summary><div class="grid2">
- ${t.habitId?'':`<label>Projet<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===t.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===t.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`}
- <label>Répéter<select data-f="recur"><option value="">Jamais</option>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r&&r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>${r?`<label>Place dans la journée<select data-f="recpos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
- <label>Lieu<span class="prow" role="radiogroup" aria-label="Lieu">${WHERES.map(([v,l])=>`<button type="button" class="pbtn${(t.where||'')===v?' on':''}" role="radio" aria-checked="${(t.where||'')===v}" data-act="setwhere" data-id="${t.id}" data-v="${v}" aria-label="${v?l:'Auto'}" title="${v?l:'Auto : selon la catégorie'}">${ico({'':'auto',any:'laptop',home:'home',out:'walk'}[v])}</button>`).join('')}<small class="mute wnow">${t.where?WHERES.find(x=>x[0]===t.where)[1]:'Auto · '+WHERES.find(x=>x[0]===catWhere(t.channel))[1].toLowerCase()}</small></span></label>
- <label>Temps passé (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>
+ <div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" data-id="${t.id}" style="--c:${esc(ch(t.channel)?ch(t.channel).color:'var(--line)')}">${ch(t.channel)?`<span class="chip">${esc(nodeLabel(t.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>
+ <details class="mmore"${t.proj||r||t.where||actualSec(t)?' open':''}><summary>Plus : ${['proj','recur','where','actual'].map(k=>tfl(k).toLowerCase()).join(', ')}</summary><div class="grid2">
+ ${t.habitId?'':`<label>${tfl('proj')}<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===t.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===t.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`}
+ <label>${tfl('recur')}<select data-f="recur"><option value="">Jamais</option>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r&&r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>${r?`<label>Place dans la journée<select data-f="recpos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
+ <label>${tfl('where')}<span class="prow" role="radiogroup" aria-label="Lieu">${WHERES.map(([v,l])=>`<button type="button" class="pbtn${(t.where||'')===v?' on':''}" role="radio" aria-checked="${(t.where||'')===v}" data-act="setwhere" data-id="${t.id}" data-v="${v}" aria-label="${v?l:'Auto'}" title="${v?l:'Auto : selon la catégorie'}">${ico({'':'auto',any:'laptop',home:'home',out:'walk'}[v])}</button>`).join('')}<small class="mute wnow">${t.where?WHERES.find(x=>x[0]===t.where)[1]:'Auto · '+WHERES.find(x=>x[0]===catWhere(t.channel))[1].toLowerCase()}</small></span></label>
+ <label>${tfl('actual')} (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>
  </div></details>
  <div class="subs"><h4>Sous-tâches</h4><div>${subsHtml(t)}</div><form data-form="sub" data-tid="${t.id}"><input name="t" data-keep="sub" placeholder="Ajouter une sous-tâche" autocomplete="off"></form>${aiOn()?modalAIHtml(t):''}</div>
  <label class="full">Notes<textarea data-f="notes" rows="4">${esc(t.notes)}</textarea></label>
@@ -276,6 +276,8 @@ function openFocus(id,sub){
  const t=T(id);if(!t)return;
  if(!$('#modal').classList.contains('hidden')){$('#modal').classList.add('hidden');modalTask=null;ritual=null}
  focusOn=id;const fs=sub&&t.subtasks.find(x=>x.id===sub)||t.subtasks.find(x=>!x.d);focusSub=fs?fs.id:null;const fresh=!S.running||S.running.taskId!==id;if(fresh){startTimer(id);chime(523)}activate(t);renderFocus();if(fresh)breathe();
+ // la fenêtre flottante s'ouvre toute seule : le navigateur l'autorise seulement juste après un clic ou une touche (le geste qui lance le focus)
+ if(pipOk()&&(!navigator.userActivation||navigator.userActivation.isActive))focusPip(id,true);
 }
 // mode focus « Lampe » : la lampe du Génie ; l'anneau doré se remplit avec le temps prévu, une volute de fumée par sous-tâche faite
 const RING_C=2*Math.PI*104;
@@ -320,7 +322,7 @@ function renderFocus(){
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
  el.classList.remove('hidden');el.classList.add('lamp');
  const sb=focusSub&&t.subtasks.find(x=>x.id===focusSub),nd=(t.subtasks||[]).filter(x=>x.d).length;
- el.innerHTML=`<div class="fwrap"><div class="ftop">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<span class="ftopacts">${pipOk()?`<button class="sm ghost" data-act="focuspip" data-id="${t.id}" title="Fenêtre flottante : le minuteur reste par-dessus tes autres applis">${ico('pip')}<span class="fl">Flottant</span></button>`:''}<button class="sm ghost" data-act="focusmin" title="Réduire (Échap) : le minuteur continue, une pastille permet de revenir">${ico('minimize')}<span class="fl">Réduire</span></button><button class="sm ghost" data-act="focusclose" title="Quitter le focus" aria-label="Quitter le focus">${ico('x')}<span class="fl">Quitter</span></button></span></div>
+ el.innerHTML=`<div class="fwrap"><div class="ftop">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<span class="ftopacts"><button class="sm ghost" data-act="focusmin" title="Réduire (Échap) : le minuteur continue, une pastille permet de revenir">${ico('minimize')}<span class="fl">Réduire</span></button><button class="sm ghost" data-act="focusclose" title="Quitter le focus" aria-label="Quitter le focus">${ico('x')}<span class="fl">Quitter</span></button></span></div>
  <div class="fhead">${sb?`<div class="fsub">${esc(t.title)} · sous-tâche ${t.subtasks.indexOf(sb)+1}/${t.subtasks.length}</div><h1 class="ftitle">${esc(sb.t)}</h1>`:`<h1 class="ftitle">${esc(t.title)}</h1>`}</div>
  <div class="fhero">
  <div class="ftimer"><div class="flamp">${lampSvg(t,run)}</div>
@@ -337,11 +339,11 @@ function renderFocus(){
 /* ---------- focus flottant : une petite fenêtre qui reste au premier plan, par-dessus les autres applis (Chrome, Edge) ---------- */
 let pipWin=null,pipId=null;
 const pipOk=()=>'documentPictureInPicture' in window;
-async function focusPip(id){
- if(!pipOk()){toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
+async function focusPip(id,auto){
+ if(!pipOk()){if(!auto)toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
  const t=T(id);if(!t)return;pipId=id;
  if(!pipWin){
-  try{pipWin=await documentPictureInPicture.requestWindow({width:340,height:200})}catch(e){toast('Fenêtre flottante refusée par le navigateur');return}
+  try{pipWin=await documentPictureInPicture.requestWindow({width:260,height:96})}catch(e){pipWin=null;if(!auto)toast('Fenêtre flottante refusée par le navigateur');return}
   const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
   [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
   d.title='Diem · focus';
@@ -356,7 +358,7 @@ async function focusPip(id){
 function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
 function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
  pipWin.document.body.className='pipbody';
- pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div></div><div class="pipbtns"><button class="${run?'ghost':'pri'}" data-pa="timer">${run?'Pause':'Reprendre'}</button><button class="ghost" data-pa="back" title="Revenir à Diem">Ouvrir Diem</button></div></div>`}
+ pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
 function pipTick(){if(!pipWin)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
 
 /* ---------- boucle d'une seconde ---------- */

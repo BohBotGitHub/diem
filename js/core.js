@@ -197,21 +197,26 @@ function parseQuick(txt){
 }
 // catégorie déjà donnée à une tâche du même nom (routines, modèles, récurrences)
 function catGuess(title){const n=(title||'').trim().toLowerCase();if(!n)return null;const x=S.tasks.find(t=>t.channel&&(t.title||'').trim().toLowerCase()===n);if(x)return x.channel;const a=(S.archive||[]).find(a=>a.c&&(a.t||'').trim().toLowerCase()===n);if(a)return a.c;return typeof hasTree==='function'&&hasTree()?ruleFor(title)||null:null}
-function addTask(text,day){
+// catégorie automatique, une seule règle partout : #catégorie tapée ou choisie > celle du projet > même titre déjà classé > règles de l'Arbre.
+// catAuto = posée par Diem : elle suit le projet quand la tâche y entre ; un choix à la main l'efface.
+function autoCat(t){if(!t||(t.channel&&!t.catAuto))return t;
+ const p=t.proj&&typeof proj==='function'&&proj(t.proj),c=(p&&p.channel)||t.channel||catGuess(t.title);
+ if(c&&c!==t.channel){t.channel=c;t.catAuto=1;if(t.block&&typeof pushBlock==='function')try{pushBlock(t)}catch(e){}}return t}
+const catManual=(t,c)=>{t.channel=c||null;delete t.catAuto};
+function addTask(text,day,opt){
  const q=parseQuick(text);if(!q.title)return null;if(q.day!==undefined)day=q.day;
  if(q.parent){const p=findTaskByWords(q.parent);if(p){p.subtasks=p.subtasks||[];p.subtasks.push({id:uid(),t:q.title,d:false});if(typeof subShow==='function')subShow(p.id);save();render();toast('Sous-tâche de « '+p.title+' »');return {title:q.title,parent:p.id,subOf:true}}}
  // « nouveau projet Déménagement pour le 20/12, sous-tâches : cartons, box » : un projet et ses premières tâches
  {const m=q.title.match(/^(?:nouveau\s+projet|projet)\s*:?\s+(.+)$/i);if(m){S.projects=S.projects||[];const pj={id:uid(),name:m[1].trim(),end:q.due||(q.day&&q.day!==today()?q.day:null),done:false,notes:q.notes||''};S.projects.push(pj);
-  (q.subtasks||[]).forEach(x=>{const r=parseQuick(x);if(r.title)S.tasks.push(mk({title:r.title,est:r.est||0,channel:r.channel||(hasTree()?ruleFor(r.title):null),day:r.day||null,order:nextOrder(r.day||null),proj:pj.id,prio:r.prio||''}))});
+  (q.subtasks||[]).forEach(x=>{const r=parseQuick(x);if(r.title)S.tasks.push(autoCat(mk({title:r.title,est:r.est||0,channel:r.channel,day:r.day||null,order:nextOrder(r.day||null),proj:pj.id,prio:r.prio||''})))});
   save();render();toast('Projet « '+pj.name+' » créé'+((q.subtasks||[]).length?' avec '+q.subtasks.length+' tâche'+(q.subtasks.length>1?'s':''):''));return pj}}
  // « nouvelle habitude Lire 10 pages chaque jour » / « habitude : piano en semaine 10m »
  {const m=q.title.match(/^(?:nouvelle\s+habitude|habitude)\s*:?\s+(.+)$/i);if(m&&typeof genHabitTasks==='function'){S.habits=S.habits||[];const h={id:uid(),name:m[1].trim(),kind:/^(?:arr[eê]ter|ne plus|stop)\b/i.test(m[1])?'quit':'build',freq:q.repeat==='weekdays'?'days':'daily',days:q.repeat==='weekdays'?[1,2,3,4,5]:[1,2,3,4,5,6,0],n:3,channel:q.channel,icon:'spark',est:q.est||0,toDay:!!q.est,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(x=>x.order||0))+1};
   S.habits.push(h);genRecurring();save();render();toast('Habitude « '+h.name+' » créée');return h}}
- if(!q.channel&&hasTree())q.channel=ruleFor(q.title);
  const le=q.est?0:learnedEst(q.title);
- const t=mk({title:q.title,est:q.est||le,channel:q.channel,day,order:nextOrder(day),due:q.due||null,proj:q.proj||null,prio:q.prio||'',where:q.where||''});if(le)t.estLearn=1;
+ const t=mk({title:q.title,est:q.est||le,channel:q.channel,day,order:nextOrder(day),due:q.due||null,proj:q.proj||(opt&&opt.proj)||null,prio:q.prio||'',where:q.where||''});if(le)t.estLearn=1;
  if(q.subtasks&&q.subtasks.length){t.subtasks=q.subtasks.map(x=>({id:uid(),t:x,d:false}));if(typeof subShow==='function')subShow(t.id)}if(q.notes)t.notes=q.notes;
- if(t.proj&&!t.channel&&proj(t.proj)&&proj(t.proj).channel)t.channel=proj(t.proj).channel;
+ autoCat(t);
  if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;S.tasks.push(t);placeNew(t);
  if(q.at!=null&&t.day&&typeof setBlock==='function'){const dt=parseYmd(t.day);dt.setMinutes(q.at);t.pinned=true;setBlock(t,dt,true);if(typeof syncOrder==='function')syncOrder(t.day)}
  if(q.repeat){if(!t.day)t.day=today();setRecur(t,q.repeat)}
@@ -267,6 +272,12 @@ function rolloverAll(to){
  for(const t of pastUndone()){if(t.recurId)deleteTask(t.id);else moveTask(t.id,to,true)}
  save();render();
 }
+// une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
+function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);
+ const t=autoCat(mk({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,catAuto:1,proj:p.proj||null,prio:loose?'':p.prio||'',day:loose?null:p.day||null,order:loose?0:(p.order||0)+.5}));
+ S.tasks.push(t);if(!loose){if(t.day)renorm(t.day);if(t.proj&&p.po!=null){projTasks(t.proj,false).filter(x=>x!==t).forEach(x=>{if(x.po>p.po)x.po++});t.po=p.po+1}}
+ else if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;
+ return t}
 function renorm(day){dayTasks(day).forEach((t,i)=>t.order=i+1)}
 // une tâche reportée à un autre jour passe devant ce qui y était déjà prévu (l'ordre entre elles est gardé)
 function putFront(ids,day){if(!day||day==='backlog')return;const set=new Set(ids),mv=ids.map(T).filter(t=>t&&t.day===day&&!t.done).sort((a,b)=>(a.order||0)-(b.order||0));if(!mv.length)return;
@@ -374,6 +385,9 @@ function quickPreview(txt){const q=parseQuick(txt||'');if(!q.title)return '';con
 // durées proposées : de 5 en 5 min jusqu'à 1 h, de 15 en 15 min jusqu'à 2 h 30, puis de 30 en 30 min jusqu'à 8 h
 const DUR_OPTS=[...Array.from({length:12},(_,i)=>5*(i+1)),...Array.from({length:6},(_,i)=>75+15*i),...Array.from({length:11},(_,i)=>180+30*i)];
 const durOpts=v=>{const a=DUR_OPTS.slice();if(v&&!a.includes(v)){a.push(v);a.sort((x,y)=>x-y)}return a};
+// les champs d'une tâche : mêmes libellés, mêmes icônes et même ordre dans le menu rapide (clic droit), le menu de la sélection et la fiche
+const TFIELDS={est:['Durée','clock'],day:['Jour','cal'],time:['Heure','calendar'],due:['Échéance','bell'],prio:['Priorité','tag'],cat:['Catégorie','tree'],proj:['Projet','folder'],recur:['Répéter','next'],where:['Lieu','home'],actual:['Temps passé','clock']};
+const tfl=k=>TFIELDS[k][0];
 const durSelect=(t,cls)=>`<select class="dursel ${cls||''}" data-durset="${t.id}" aria-label="Durée estimée"><option value="0" ${t.est?'':'selected'}>${t.est?'—':'Durée…'}</option>${durOpts(t.est).map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
 
 // où va une nouvelle tâche : en haut, en bas, ou à la place choisie par le Génie (priorité et échéance)

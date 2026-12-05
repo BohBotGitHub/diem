@@ -906,17 +906,17 @@ def _(c):
     assert st(pg, "T('mA').where") == 'out'
     assert not errs, errs; ctx.close()
 
-@test('Moteur 2 : horaires de boulot lus dans l’agenda (phases, ignorés, journée entière), réglage manuel prioritaire')
+@test('Moteur 2 : horaires de boulot lus dans l’agenda (occupé ou en veille, ignorés, journée entière), réglage manuel prioritaire')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("""()=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.travel=60;
       const at=h=>{const x=new Date(f.parseYmd?f.parseYmd(d):new Date(d+'T00:00'));x.setMinutes(h*60);return x.toISOString()};
       const ev=(id,t,a,b)=>({id,summary:t,start:{dateTime:at(a)},end:{dateTime:at(b)},_cid:'travail-id',_cal:'Travail'});
-      gEvents[d]=[ev('e1','AXA France / Montage',8,10),ev('e2','AXA France / Exploitation',10,15),ev('e3','Autre / Indisponible sur la phase',16,18)];
-      window.__def=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'phases'};
+      gEvents[d]=[ev('e1','AXA France / Montage',8,10),ev('e2','AXA France / Accueil',10,15),ev('e3','Autre / Indisponible sur la phase',16,18)];
+      window.__def=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'phases'};window.__old=classifyEv(gEvents[d][1]);S.settings.jobCals={'travail-id':'watch'};
       [['A','any'],['B','home'],['C','any']].forEach(([n,w],i)=>S.tasks.push({id:'g'+n,title:'T'+n,day:d,order:i+1,est:30,prio:'high',done:false,subtasks:[],where:w}));window.diem.save()}""")
     plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
-    assert st(pg, "window.__def") == 'busy', 'Exploitation occupée par défaut'
+    assert st(pg, "window.__def") == 'busy' and st(pg, "window.__old") == 'busy', 'occupé par défaut, ancien réglage par phases = occupé'
     j = st(pg, "jobOf(today())"); assert j['auto'] and j['s'] == 8 and j['e'] == 15 and len(j['segs']) == 2, j
     p = plan(); assert p['gA'] == '10:00' and p['gC'] == '10:30' and p['gB'] == '16:00', p
     assert 'agenda' in st(pg, "jobLabel(today())")
@@ -1260,6 +1260,44 @@ def _(c):
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
     pg.click('[data-act="uadel"]'); tick(pg, 150); assert st(pg, "S.unavail.length") == 0
     pg.click('#toast .tact'); tick(pg, 150); assert st(pg, "S.unavail.length") == 1
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : une indisponibilité bloque aussi les heures fixées à la main, agenda vivant coupé compris')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    hhmm = lambda i: st(pg, f"(t=>t&&t.block?new Date(t.block.start).toTimeString().slice(0,5):null)(T('{i}'))")
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'10:00',e:'12:00'}];S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);S.tasks.push(mk({id:'p1',title:'Posée',day:today(),est:30,order:1}));save();render()}"); tick(pg, 300)
+    # heure fixée à la main dans l'indisponibilité : la tâche passe juste après, avec un message
+    pg.evaluate("()=>{const t=T('p1'),dt=parseYmd(today());dt.setHours(10,30,0,0);t.pinned=true;setBlock(t,dt);save()}"); tick(pg, 300)
+    assert hhmm('p1') == '12:00', hhmm('p1')
+    assert 'Piano' in pg.inner_text('#toast'), pg.inner_text('#toast')
+    # saisie rapide « à 11h »
+    add(pg, 'Appel à 11h 30m'); tick(pg, 300)
+    assert st(pg, "(t=>new Date(t.block.start).getHours())(S.tasks.at(-1))") >= 12, st(pg, "S.tasks.at(-1).block")
+    # indisponibilité ajoutée après coup : le créneau fixé est repoussé
+    pg.evaluate("()=>{S.unavail.push({id:'ua2',label:'Sport',days:['0','1','2','3','4','5','6'],s:'12:00',e:'13:00'});save()}"); tick(pg, 400)
+    assert hhmm('p1') == '13:00', hhmm('p1')
+    # agenda vivant coupé : un décalage pour chevauchement ne pose rien sur l'indisponibilité
+    pg.evaluate("()=>{S.settings.liveShift=false;S.unavail=S.unavail.slice(0,1);S.tasks.push(mk({id:'o1',title:'Un',day:today(),est:60,order:5}),mk({id:'o2',title:'Deux',day:today(),est:60,order:6}));const dt=parseYmd(today());dt.setHours(9,0,0,0);setBlock(T('o1'),dt,true);dt.setHours(9,30);setBlock(T('o2'),dt,true);pushOverlaps(today(),T('o1'));save()}"); tick(pg, 300)
+    assert hhmm('o1') == '09:00' and hhmm('o2') == '12:00', (hhmm('o1'), hhmm('o2'))
+    # passée en « disponible » ce jour-là, l'indisponibilité ne bloque plus
+    pg.evaluate("()=>{S.evMode={'ua-ua1':'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
+    assert hhmm('o1') == '10:30', hhmm('o1')
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : logo du menu replié toujours visible après les boutons de volet, icônes à jour')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=1440)
+    op = lambda: st(pg, "getComputedStyle(document.querySelector('#nav .brand svg')).opacity")
+    pg.click('#navtog'); pg.mouse.move(700, 500); tick(pg, 400)
+    assert st(pg, "document.body.classList.contains('hidenav')") and op() == '1'
+    pg.keyboard.press('>'); tick(pg, 400)
+    assert st(pg, "document.body.classList.contains('hideside')") and op() == '1', 'le bouton du volet garde le focus et cache le logo'
+    man = pg.evaluate("fetch('manifest.json').then(r=>r.json())")
+    assert all(i['src'].startswith('lampe') for i in man['icons']), man['icons']
+    for src in [i['src'] for i in man['icons']] + ['lampe-badge.png']:
+        assert pg.evaluate(f"fetch('{src}').then(r=>r.ok)"), src
+    assert 'lampe-badge.png' in pg.evaluate("fetch('js/flow.js').then(r=>r.text())")
     assert not errs, errs; ctx.close()
 
 @test('v1.7 : sous-tâches dépliables, thème clair forcé sur appareil sombre, pas de section Projets dans les réglages')
@@ -1654,9 +1692,9 @@ def _(c):
     assert st(pg, "T('due1').day") is None
     # même chose avec un créneau de boulot (agenda Travail)
     pg.evaluate("""()=>{const d=today();const at=h=>{const x=parseYmd(d);x.setMinutes(h*60);return x.toISOString()};
-      gEvents[d]=[{id:'w1',summary:'Salon / Exploitation',start:{dateTime:at(9)},end:{dateTime:at(13)},_cid:'travail-id',_cal:'Travail'}];S.evMode={};save();runFlow();render()}"""); tick(pg, 300)
+      gEvents[d]=[{id:'w1',summary:'Salon / Accueil',start:{dateTime:at(9)},end:{dateTime:at(13)},_cid:'travail-id',_cal:'Travail'}];S.evMode={};save();runFlow();render()}"""); tick(pg, 300)
     assert st(pg, "new Date(T('f1').block.start).getHours()") >= 13, st(pg, "T('f1').block")
-    pg.click('#side .ev:has-text("Exploitation") b'); tick(pg, 400)
+    pg.click('#side .ev:has-text("Accueil") b'); tick(pg, 400)
     assert st(pg, "new Date(T('f1').block.start).getHours()") == 9, st(pg, "T('f1').block")
     pg.evaluate("()=>{S.tasks.push(mk({id:'due2',title:'Urgent',day:null,est:20,due:today()}));save();runFlow()}"); tick(pg, 200)
     assert st(pg, "T('due2').day") == st(pg, "today()")
@@ -2245,15 +2283,28 @@ def _(c):
     # Chromium fournit la vraie fenêtre image dans l'image ; sinon on la simule
     pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return {document:d,close(){},addEventListener(){}}}}})}""")
     id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
-    pg.evaluate(f"()=>openFocus('{id}')"); tick(pg, 200)
-    pg.click('#focus [data-act="focuspip"]'); tick(pg, 300)
+    pg.evaluate("()=>{window._pipSize=null;const r=documentPictureInPicture.requestWindow.bind(documentPictureInPicture);documentPictureInPicture.requestWindow=o=>{window._pipSize=o;return r(o)}}")
+    # sans clic (ex. depuis le Génie) : pas d'ouverture forcée, pas d'erreur
+    # avec un vrai clic qui lance le focus : la fenêtre flottante s'ouvre toute seule, en petit, sans bouton « Flottant »
+    pg.evaluate(f"""()=>{{const b=document.createElement('button');b.id='tfocus';b.dataset.act='openfocus';b.dataset.id='{id}';b.textContent='go';document.body.appendChild(b)}}""")
+    pg.click('#tfocus'); tick(pg, 300)
+    assert st(pg, "!!pipWin"), 'fenêtre flottante pas ouverte au lancement du focus'
+    assert st(pg, "_pipSize.width<=260&&_pipSize.height<=100"), st(pg, "JSON.stringify(_pipSize)")
+    assert st(pg, "!document.querySelector('#focus [data-act=focuspip]')")
     P = "pipWin.document"
     assert st(pg, f"{P}.querySelector('.piptitle').textContent") == st(pg, f"T('{id}').title")
     assert st(pg, "!!S.running")
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
-    assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').textContent") == 'Reprendre'
+    assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').getAttribute('aria-label')") == 'Reprendre'
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
     assert st(pg, f"T('{id}').done") and st(pg, "!pipWin")
+    # « Quitter » le focus ferme aussi la fenêtre flottante
+    id2 = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
+    pg.evaluate(f"()=>document.getElementById('tfocus').dataset.id='{id2}'")
+    pg.click('#tfocus'); tick(pg, 300)
+    assert st(pg, "!!pipWin")
+    pg.click('#focus [data-act="focusclose"]'); tick(pg, 200)
+    assert st(pg, "!pipWin")
     assert not errs, errs; ctx.close()
 
 @test('v3.2.1 : rituel express en un écran (⇧P) : heures, tâches, phrase, journée planifiée')
@@ -2396,6 +2447,218 @@ def _(c):
     pg2.evaluate("()=>{S.settings.workEnd=19;save()}"); pg2.wait_for_timeout(4000)
     assert sorted(a['id'] for a in g.arch) == ['a1', 'a2', 'a3'], g.arch
     assert not errs and not errs2, (errs, errs2); ctx2.close()
+
+@test('v3.4 : projets repliables — chevron, Tout replier, menu, dépôt sur un projet replié, Ouvrir le projet le déplie')
+def _(c):
+    for w, h in ((1440, 900), (820, 1180), (390, 844)):
+        ctx, pg, errs = new_page(c['b'], w, h, clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        pg.evaluate("""()=>{S.projects=[{id:'PA',name:'Atelier',end:null,done:false,order:0},{id:'PB',name:'Voyage',end:null,done:false,order:1}];
+          S.tasks.push(mk({id:'a1',title:'Peindre',proj:'PA',day:null}),mk({id:'a2',title:'Vernir',proj:'PA',day:null}),mk({id:'b1',title:'Billets',proj:'PB',day:null}));save();go('projects')}""")
+        tick(pg, 200)
+        assert pg.locator('#proj-PA .plist .card').count() == 2
+        pg.click('#proj-PA [data-act="projfold"]'); tick(pg, 150)
+        assert st(pg, "S.projects.find(p=>p.id==='PA').fold") is True
+        assert pg.locator('#proj-PA.folded').count() == 1 and pg.locator('#proj-PA .plist').count() == 0 and pg.locator('#proj-PA form.add').count() == 0
+        assert pg.locator('#proj-PA .projmeta').is_visible(), 'replié : les chiffres restent'
+        # glisser une tâche de Voyage sur l’en-tête d’Atelier replié : elle rejoint Atelier, en dernier
+        a = pg.locator('#main .card[data-id="b1"] .ctitle, #main .card[data-id="b1"] .tt').first.bounding_box() or pg.locator('#main .card[data-id="b1"]').bounding_box()
+        b = pg.locator('#proj-PA .projmeta').bounding_box()
+        pg.mouse.move(a['x'] + 10, a['y'] + 5); pg.mouse.down(); pg.mouse.move(b['x'] + 40, b['y'] + 3, steps=10); pg.mouse.move(b['x'] + 42, b['y'] + 3); pg.mouse.up(); tick(pg, 200)
+        assert st(pg, "T('b1').proj") == 'PA', (w, st(pg, "T('b1').proj"))
+        assert st(pg, "window.diem.fn.projTasks?window.diem.fn.projTasks('PA').map(t=>t.id):null") in (None, ['a1', 'a2', 'b1'])
+        # Tout replier / Tout déplier
+        pg.click('#main [data-act="projfoldall"]'); tick(pg, 150)
+        assert st(pg, "S.projects.every(p=>p.fold)")
+        assert pg.locator('#main [data-act="projfoldall"]').inner_text().strip() == 'Tout déplier'
+        pg.click('#main [data-act="projfoldall"]'); tick(pg, 150)
+        assert st(pg, "S.projects.every(p=>!p.fold)")
+        # menu du projet (clic droit) : Replier
+        pg.click('#proj-PB .projmeta', button='right'); tick(pg, 150)
+        pg.click('#modal:not(.hidden) [data-act="projfold"]'); tick(pg, 150)
+        assert st(pg, "S.projects.find(p=>p.id==='PB').fold") is True and pg.locator('#modal.hidden').count() == 1
+        # Ouvrir le projet depuis une tâche ailleurs : il se déplie
+        pg.evaluate("()=>{T('a1').day=today();save();go('today')}"); tick(pg, 150)
+        pg.evaluate("()=>{S.projects.find(p=>p.id==='PA').fold=true;save();render()}"); tick(pg, 100)
+        pg.click('#main .card[data-id="a1"] [data-act="goproj"]'); tick(pg, 300)
+        assert st(pg, "view") == 'projects' and not st(pg, "S.projects.find(p=>p.id==='PA').fold")
+        assert not errs, errs; ctx.close()
+
+@test('v3.4 : même glisser-déposer dans Aujourd’hui et dans un projet (réordonner, première place, sous-tâche, annuler)')
+def _(c):
+    for where in ('today', 'proj'):
+        ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        if where == 'proj':
+            pg.evaluate("""()=>{S.projects=[{id:'PP',name:'Atelier',end:null,done:false,order:0}];
+              ['Un','Deux','Trois','Quatre'].forEach((x,i)=>S.tasks.push(mk({id:'q'+i,title:x,proj:'PP',day:null,po:i})));save();go('projects')}""")
+            sel = '#main .plist .card[data-id]'
+        else: sel = '#main .list .card[data-id]'
+        tick(pg, 200)
+        ids = lambda: (pg.wait_for_timeout(300), st(pg, f"[...document.querySelectorAll('{sel}')].map(c=>c.dataset.id)"))[1]  # la tuile finit de glisser (FLIP)
+        cards = pg.locator(sel)
+        # 1. la troisième tout en haut (sur la moitié haute de la première)
+        o = ids(); mv = o[2]; w0 = cards.nth(0).bounding_box()['width']
+        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w0 * .3, 'y': 6}); tick(pg)
+        assert ids()[0] == mv, (where, 'haut', o, ids())
+        # 2. au-dessus de la première, dans l’espace libre
+        o = ids(); mv = o[1]; b0 = cards.nth(0).bounding_box()
+        cards.nth(1).hover(); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); pg.mouse.up(); tick(pg)
+        assert ids()[0] == mv, (where, 'au-dessus', o, ids())
+        # 3. tout en bas (moitié basse de la dernière)
+        o = ids(); mv = o[0]; bl = cards.nth(len(o) - 1).bounding_box()
+        cards.nth(0).hover(); pg.mouse.down(); pg.mouse.move(bl['x'] + 40, bl['y'] + bl['height'] * .85, steps=8); pg.mouse.move(bl['x'] + 41, bl['y'] + bl['height'] * .9); pg.mouse.up(); tick(pg)
+        assert ids()[-1] == mv, (where, 'bas', o, ids())
+        # 4. moitié droite d’une tuile : sous-tâche, puis ⌘Z
+        o = ids(); pid, cid = o[0], o[2]
+        st(pg, f"(T('{cid}').subtasks=[],0)")
+        bp = pg.locator(f'#main .card[data-id="{pid}"]').bounding_box(); bc = pg.locator(f'#main .card[data-id="{cid}"]').bounding_box()
+        pg.mouse.move(bc['x'] + 30, bc['y'] + bc['height'] / 2); pg.mouse.down()
+        pg.mouse.move(bp['x'] + bp['width'] * .8, bp['y'] + bp['height'] * .5, steps=8); pg.mouse.up(); tick(pg, 200)
+        assert st(pg, f"!T('{cid}')") and st(pg, f"T('{pid}').subtasks.length") > 0, (where, 'sous-tâche')
+        pg.keyboard.press('Control+z'); tick(pg, 200)
+        assert st(pg, f"!!T('{cid}')"), (where, 'annuler')
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (where, 'le relâcher ne doit rien ouvrir')
+        assert not errs, errs; ctx.close()
+
+@test('v3.4 : au doigt, la poignée glisse pareil dans Aujourd’hui et dans un projet (réordonner, sur un projet replié)')
+def _(c):
+    for where in ('today', 'proj'):
+        ctx = c['b'].new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
+        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
+        pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        if where == 'today':
+            pg.evaluate("()=>{S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=4;i++)S.tasks.push(mk({id:'h'+i,title:'H'+i,day:today(),est:10,order:i}));save();go('today');render()}")
+        else:
+            pg.evaluate("()=>{S.projects=[{id:'PP',name:'Atelier',end:null,done:false,order:0},{id:'PQ',name:'Voyage',end:null,done:false,order:1,fold:true}];for(let i=1;i<=4;i++)S.tasks.push(mk({id:'h'+i,title:'H'+i,proj:'PP',day:null,po:i}));save();go('projects');render()}")
+        tick(pg, 200)
+        cdp = ctx.new_cdp_session(pg)
+        def touch(pts):
+            for i, (x, y) in enumerate(pts):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart' if i == 0 else 'touchMove', 'touchPoints': [{'x': x, 'y': y}]}); pg.wait_for_timeout(30)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
+        order = lambda: (pg.wait_for_timeout(300), pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)"))[1]
+        pg.evaluate("()=>document.querySelector('#main .card[data-id=\"h1\"]').scrollIntoView({block:'start'})"); pg.wait_for_timeout(100)  # au téléphone les tuiles sont hautes : H3 doit rester à l’écran
+        g = pg.locator('#main .card[data-id="h1"] .tgrip').bounding_box(); assert g and g['width'] > 10, (where, 'poignée invisible')
+        t3 = pg.locator('#main .card[data-id="h3"]').bounding_box()
+        sx, sy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2; ty = t3['y'] + t3['height'] * 0.8
+        touch([(sx, sy)] + [(sx + 2, sy + (ty - sy) * k / 8) for k in range(1, 9)])
+        o = order(); assert o.index('h1') == o.index('h3') + 1, (where, o)
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (where, 'la tâche s’est ouverte après le glisser')
+        assert pg.locator('.touchghost').count() == 0 and pg.locator('.dragging').count() == 0
+        if where == 'proj':
+            pg.evaluate("()=>document.querySelector('#main .card[data-id=\"h4\"]').scrollIntoView({block:'start'})"); pg.wait_for_timeout(100)
+            g = pg.locator('#main .card[data-id="h4"] .tgrip').bounding_box(); b = pg.locator('#proj-PQ .projmeta').bounding_box()
+            sx, sy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2; bx, by = b['x'] + 30, b['y'] + b['height'] / 2
+            touch([(sx, sy)] + [(sx + (bx - sx) * k / 8, sy + (by - sy) * k / 8) for k in range(1, 9)])
+            tick(pg, 200); assert st(pg, "T('h4').proj") == 'PQ', st(pg, "T('h4').proj")
+        assert not errs, errs; ctx.close()
+
+@test('v3.4 : catégorie automatique partout — celle du projet dans un projet, même titre déjà classé, un choix à la main reste')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{const c=S.channels;S.projects=[{id:'P1',name:'Déménagement',done:false,channel:c[1].id,order:0},{id:'P2',name:'Vacances',done:false,channel:c[2].id,order:1}];
+      S.tasks.push(mk({title:'Arroser les plantes',channel:c[0].id,day:null}));save();go('projects')}""")
+    tick(pg, 200)
+    ch = st(pg, "S.channels.map(x=>x.id)")
+    # ajoutée dans un projet : la catégorie du projet
+    pg.fill('#main form[data-proj="P1"] input', 'Cartons'); pg.press('#main form[data-proj="P1"] input', 'Enter'); tick(pg, 150)
+    t = st(pg, "S.tasks.find(t=>t.title==='Cartons')"); assert t['proj'] == 'P1' and t['channel'] == ch[1], t
+    # ailleurs : celle d’une tâche du même nom
+    pg.evaluate("()=>{go('today')}"); tick(pg, 100)
+    add(pg, 'Arroser les plantes')
+    assert st(pg, "S.tasks.filter(t=>t.title==='Arroser les plantes').every(t=>t.channel===S.channels[0].id)")
+    # une catégorie posée automatiquement suit le projet où la tâche entre ; une catégorie choisie à la main reste
+    pg.evaluate("""()=>{const a=S.tasks.find(t=>t.title==='Cartons');a.proj='P2';autoCat(a);
+      const b=S.tasks.find(t=>t.title==='Arroser les plantes'&&!t.done);catManual(b,S.channels[3].id);b.proj='P1';autoCat(b);save()}""")
+    assert st(pg, "S.tasks.find(t=>t.title==='Cartons').channel") == ch[2]
+    assert st(pg, "S.tasks.find(t=>t.title==='Arroser les plantes'&&!t.done).channel") == ch[3]
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : sous-tâche → tâche depuis son menu (clic droit), juste après sa tâche, avec sa catégorie')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{const t=S.tasks.find(t=>t.day===today()&&!t.done);t.channel=S.channels[1].id;t.prio='high';t.subtasks=[{id:'s1',t:'Appeler la banque',d:false},{id:'s2',t:'Autre',d:false}];window.T0=t.id;subShow(t.id);save();render()}""")
+    tick(pg, 200)
+    t0 = pg.evaluate('()=>T0')
+    pg.click(f'#main .csub[data-drag="sub|{t0}|s1"] span:not(.tgrip)', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .subsheet').count() == 1
+    pg.click('#modal [data-act="subtotask"]'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden)').count() == 0
+    r = st(pg, f"(()=>{{const p=S.tasks.find(t=>t.id==='{t0}'),n=S.tasks.find(t=>t.title==='Appeler la banque'),ts=dayTasks(today()).filter(t=>!t.done);return {{subs:p.subtasks.length,ch:n.channel===p.channel,prio:n.prio,day:n.day===p.day,next:ts.indexOf(n)===ts.indexOf(p)+1}}}})()")
+    assert r == {'subs': 1, 'ch': True, 'prio': 'high', 'day': True, 'next': True}, r
+    pg.keyboard.press('Meta+z' if sys.platform == 'darwin' else 'Control+z'); tick(pg, 150)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{t0}').subtasks.length") == 2, 'annuler rend la sous-tâche'
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : sélection multiple — clic droit sur la sélection = le même menu que pour une tâche, appliqué à toutes (projet, priorité, durée)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Déménagement',done:false,channel:S.channels[1].id,order:0}];S.tasks.push(mk({id:'m1',title:'Un',day:today(),order:-2}),mk({id:'m2',title:'Deux',day:today(),order:-1}));save();render()}"""); tick(pg, 150)
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    assert set(st(pg, "[...msel]")) == {'m1', 'm2'}
+    pg.click('#main .card[data-id="m2"] .ctitle', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .mselsheet').count() == 1
+    # mêmes lignes, même ordre que le menu d’une tâche
+    labs = pg.eval_on_selector_all('#modal .srow .slbl', 'xs=>xs.map(x=>x.textContent.trim())')
+    assert labs == ['Durée', 'Jour', 'Priorité'], labs
+    pg.click('#modal [data-act="mselact"][data-v="p:high"]'); tick(pg, 150)
+    assert st(pg, "['m1','m2'].map(i=>S.tasks.find(t=>t.id===i).prio)") == ['high', 'high']
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    pg.select_option('#modal [data-mselest]', '45'); tick(pg, 150)
+    assert st(pg, "['m1','m2'].map(i=>S.tasks.find(t=>t.id===i).est)") == [45, 45]
+    pg.click('#main .card[data-id="m1"] .ctitle', modifiers=['Control']); pg.click('#main .card[data-id="m2"] .ctitle', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="mselact"][data-v="proj"]'); tick(pg, 150)
+    pg.click('#modal [data-act="setproj"][data-v="P1"]'); tick(pg, 150)
+    r = st(pg, "['m1','m2'].map(i=>{const t=S.tasks.find(t=>t.id===i);return [t.proj,t.channel===S.channels[1].id]})")
+    assert r == [['P1', True], ['P1', True]], r
+    # une seule tâche : le même menu, les mêmes libellés (avec l’heure en plus)
+    pg.click('#main .card[data-id="m1"] .ctitle', button='right'); tick(pg, 150)
+    labs = pg.eval_on_selector_all('#modal .srow .slbl', 'xs=>xs.map(x=>x.textContent.trim())')
+    assert labs == ['Durée', 'Jour', 'Heure', 'Priorité'], labs
+    assert pg.locator('#modal [data-act="projpick"]').count() == 1 and pg.locator('#modal [data-act="pickcat"]').count() == 1
+    assert not errs, errs; ctx.close()
+
+@test('v3.4 : sélection multiple hors tâches — projets, routines, habitudes : ⌘/Ctrl-clic, barre et clic droit avec les actions de leur menu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.projects=[{id:'P1',name:'Un',done:false,order:0},{id:'P2',name:'Deux',done:false,order:1},{id:'P3',name:'Trois',done:false,order:2}];save();go('projects')}"""); tick(pg, 200)
+    pg.click('#main section.proj[data-sid="P2"] .projbar', modifiers=['Control']); pg.click('#main section.proj[data-sid="P3"] .projbar', modifiers=['Control']); tick(pg, 100)
+    assert st(pg, "mselKind") == 'proj' and set(st(pg, "[...msel]")) == {'P2', 'P3'}
+    assert pg.locator('#mselbar [data-v="done"]').count() == 1
+    pg.click('#mselbar [data-v="top"]'); tick(pg, 150)
+    assert st(pg, "S.projects.slice().sort((a,b)=>a.order-b.order).map(p=>p.id)") == ['P2', 'P3', 'P1']
+    pg.click('#main section.proj[data-sid="P1"] .projbar', modifiers=['Control']); pg.click('#main section.proj[data-sid="P3"] .projbar', modifiers=['Control']); tick(pg, 100)
+    pg.click('#main section.proj[data-sid="P1"] .projbar', button='right'); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .mselsheet').count() == 1
+    pg.click('#modal [data-v="done"]'); tick(pg, 150)
+    assert st(pg, "S.projects.filter(p=>p.done).map(p=>p.id).sort()") == ['P1', 'P3']
+    pg.keyboard.press('Control+z'); tick(pg, 150)
+    assert st(pg, "S.projects.filter(p=>p.done).length") == 0, 'annuler'
+    # routines : « Sélectionner plusieurs » depuis le menu, puis supprimer
+    pg.evaluate("""()=>{S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5},{id:'R3',title:'Garder',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}"""); tick(pg, 200)
+    pg.click('#main .recrow[data-sid="R1"] b', button='right'); tick(pg, 150)
+    pg.click('#modal [data-act="selmany"]'); tick(pg, 150)
+    pg.wait_for_timeout(950); pg.click('#main .recrow[data-sid="R2"] b'); tick(pg, 100)
+    assert st(pg, "mselKind") == 'rec' and set(st(pg, "[...msel]")) == {'R1', 'R2'}
+    pg.click('#mselbar [data-v="del"]'); tick(pg, 150)
+    assert st(pg, "S.recurring.map(r=>r.id).filter(i=>/^R\\d$/.test(i))") == ['R3']
+    assert st(pg, "S.tasks.filter(t=>t.recurId==='R1'&&!t.done&&t.day>today()).length") == 0
+    # habitudes : ⌘/Ctrl-clic puis pause
+    pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];save();render()}"""); tick(pg, 150)
+    pg.click('#main .hbcard[data-hb="h1"] .hbname', modifiers=['Control']); pg.click('#main .hbcard[data-hb="h2"] .hbname', modifiers=['Control']); tick(pg, 100)
+    assert st(pg, "mselKind") == 'hab' and st(pg, "msel.size") == 2
+    pg.click('#mselbar [data-v="pause"]'); tick(pg, 150)
+    assert st(pg, "S.habits.every(h=>h.paused)")
+    assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""

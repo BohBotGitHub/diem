@@ -88,7 +88,10 @@ function planFlow(d){
  const t0=today();if(d<t0)return 0;
  const now=Date.now(),r=runningTask(),frozen=(S.days[d]||{}).frozen;
  if(!frozen)for(const t of dayTasks(d))if(t.pinned&&!t.done&&t.block&&!t.evId&&+new Date(t.block.end)<=now&&t!==r)t.pinned=false;
- let n=0,plan=simFlow(d);
+ let n=0;
+ // une indisponibilité ajoutée après coup repousse aussi les créneaux fixés à la main
+ for(const t of dayTasks(d))if(t.pinned&&!t.done&&t.block&&!t.evId&&t!==r&&+new Date(t.block.end)>now){const st=+new Date(t.block.start),dur=+new Date(t.block.end)-st,x=uaClear(st,dur).at;if(x!==st){setRange(t,new Date(x),new Date(x+dur),true);n++}}
+ let plan=simFlow(d);
  // la journée déborde : ce qui finirait après l'heure de fin glisse au lendemain, sans message.
  // D'abord les drapeaux bas, puis les tâches normales ; jamais une priorité haute ni une échéance qui tombe ce jour-là.
  // aujourd'hui, rien ne glisse tant que tu n'as pas confirmé tes heures du jour
@@ -124,7 +127,7 @@ function runFlow(){
 const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permission==='granted';
 function notify(key,title,body){
  const d=today();let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(e){n={}}if(n.d!==d)n={d,k:[]};if(n.k.includes(key))return;n.k.push(key);lsSet('diem.notified',JSON.stringify(n));
- const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:key};
+ const opt={body,icon:'lampe-192.png',badge:'lampe-badge.png',tag:key};
  if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{try{new Notification(title,opt)}catch(e){}});
  else{try{new Notification(title,opt)}catch(e){}}
 }
