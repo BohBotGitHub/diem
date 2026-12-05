@@ -14,7 +14,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior-x:none} /* balayer de côté change de jour : pas de « page précédente » du navigateur */
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel);padding:7px 12px;min-height:36px;font-size:14px;font-weight:500;color:var(--ink)}
@@ -434,6 +434,8 @@ kbd.k,.tip,.navsearch,#nav .navset,#nav .navrefresh,#nav .navver{display:none!im
 }
 #syncbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;width:min(560px,calc(100vw - 20px));box-shadow:0 6px 24px rgba(0,0,0,.12);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;background:#fff4e6;color:#8a3b00;border-radius:10px;font-size:14px}
 #syncbar.hidden{display:none}
+#syncbar.soft{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:13.5px}
+.stper{flex-wrap:wrap}
 #syncbar span{flex:1;min-width:0}
 /* ---------- vue Arbre ---------- */
 .tvtabs{margin:0 0 12px;flex-wrap:wrap}
@@ -514,7 +516,7 @@ body.wideview #side{display:none}
 /* créneaux très courts : une ligne, sans débordement sur le suivant */
 .blk.tiny,.ev.tiny{padding:0 6px;font-size:11px;align-items:center;border-radius:4px}
 .blk.tiny b,.ev.tiny b,.blk.tiny small,.ev.tiny small{line-height:1.05}
-.blk.tiny .bchk,.blk.tiny .rz{display:none}
+.blk.tiny .rz{display:none}
 /* durée manquante */
 .nodur{color:var(--acc);font-size:12px;font-weight:600;white-space:nowrap}
 /* astuce de saisie, seulement quand on écrit */
@@ -571,10 +573,10 @@ form.add:focus-within .addhint{display:block}
 .dayrow{display:flex;gap:8px;align-items:center}
 .dayrow input{flex:1;min-width:0}
 .dayrow button,.dayrow span{flex:none;white-space:nowrap}
-.menu .mvrow{display:flex;gap:8px}
-.menu .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
-.menu .mvico svg{width:22px;height:22px}
-.menu .mvico:disabled{opacity:.35;cursor:default}
+.menu .mvrow,.rit>.mvrow{display:flex;gap:8px}
+.menu .mvico,.rit>.mvrow .mvico{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0}
+.menu .mvico svg,.rit>.mvrow .mvico svg{width:22px;height:22px}
+.menu .mvico:disabled,.rit>.mvrow .mvico:disabled{opacity:.35;cursor:default}
 /* priorité : drapeaux */
 .flag{width:16px;height:16px;flex:none;vertical-align:-2px}
 .flag.high{color:#c0392b}
@@ -1747,7 +1749,8 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .pchip{cursor:pointer;border-radius:6px;padding:0 2px}
 .pchip:hover{color:var(--ink)}
 .proj{border-left:4px solid var(--pc,var(--acc))}
-.proj.flash{animation:projflash 1.2s ease}
+.proj.flash,.card.flash{animation:projflash 1.2s ease}
+.card.flash{--pc:var(--cc,var(--acc))}
 @keyframes projflash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--pc,var(--acc)) 45%,transparent)}100%{box-shadow:none}}
 .projdel{margin-left:2px;color:var(--mute)}
 .projdel:hover{color:var(--danger,#c0392b)}
@@ -1937,3 +1940,90 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .tsheet .spair small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media (pointer:fine){.tsheet .menu button,.tsheet .menu .mvico{min-height:38px}.tsheet .srow>select,.tsheet .srow>input{min-height:36px}}
 @media (max-width:520px){.tsheet .spair small,.tsheet .spair kbd{display:none}}
+
+/* ===== Design · tuiles de l'agenda harmonisées (une seule typo, une seule mise en page) ===== */
+.tlin .ev:not(.allday),.tlin .blk{border-radius:6px;padding:3px 8px 3px 10px;font-size:12.5px;line-height:1.3}
+.tlin .ev:not(.allday) b,.tlin .blk b{font-size:12.5px;font-weight:500;line-height:1.3}
+.tlin .ev:not(.allday) small,.tlin .blk small{font-size:11px;line-height:1.3;color:color-mix(in srgb,currentColor 62%,transparent);opacity:1;font-variant-numeric:tabular-nums}
+/* courte ou minuscule : une ligne, l'heure puis le titre, mêmes tailles */
+.tlin .short{display:flex;align-items:center;gap:6px;padding-top:0;padding-bottom:0}
+.tlin .short small{order:1;flex:none}
+.tlin .short b{order:2;flex:1;min-width:0}
+.tlin .tiny{padding:0 8px 0 10px;border-radius:4px}
+.tlin .tiny b,.tlin .tiny small{line-height:1}
+.tlin .tiny b{font-size:12px}
+/* actions d'un rendez-vous : à droite, visibles au survol seulement */
+.tlin .ev:not(.allday)>a,.tlin .ev:not(.allday)>.ev2t{position:absolute;right:4px;top:2px;float:none;order:3;opacity:0;padding:2px;margin:0;line-height:0;transition:opacity .15s}
+.tlin .ev:not(.allday)>.ev2t{right:24px}
+.tlin .short>a,.tlin .short>.ev2t{top:50%;transform:translateY(-50%)}
+.tlin .ev:not(.allday):hover>a,.tlin .ev:not(.allday):hover>.ev2t,.tlin .ev:not(.allday)>.ev2t:focus-visible{opacity:.7}
+.tlin .ev:not(.allday):hover b{padding-right:40px}
+@media (pointer:coarse){.tlin .ev:not(.allday)>a,.tlin .ev:not(.allday)>.ev2t{opacity:.55}.tlin .ev:not(.allday)>.ev2t{padding:2px;margin:0}.tlin .ev:not(.allday) b{padding-right:40px}}
+/* coche d'une tâche : au même endroit que les actions d'un rendez-vous */
+.tlin .blk .bchk{right:5px;top:4px}
+.tlin .blk.short .bchk{top:50%;margin-top:-8px}
+/* ===== Design · tuiles de tâches dans une colonne étroite (volet de droite, grand agenda) : le titre garde toute la largeur ===== */
+.list,.mtl{container-type:inline-size}
+@container (max-width:380px){
+ .card{padding:10px 12px;gap:8px}
+ .card .cbody{min-width:0}
+ .card .ctitle{overflow-wrap:anywhere}
+ .card .ctime{gap:2px}
+ .card .ctime .cmore{display:none}
+ .card .ctime .play{width:28px;height:28px;min-height:28px}
+ @media (hover:hover){.card .ctime .play{display:none}.card:hover .ctime .play,.card.isnow .ctime .play,.card.running .ctime .play{display:inline-flex}}
+}
+/* ===== Design b · une seule tuile : dans la Semaine, la tâche prend l'allure d'une tuile d'agenda (liseré de catégorie, titre pleine largeur) ===== */
+.wcol .card{background:color-mix(in srgb,var(--cc,var(--mute)) 10%,var(--panel));border:0;box-shadow:inset 3px 0 0 var(--cc,color-mix(in srgb,var(--mute) 60%,transparent));border-radius:6px;padding:6px 8px 6px 11px!important;position:relative}
+.wcol .card:hover{box-shadow:inset 3px 0 0 var(--cc,var(--mute)),var(--e1,0 1px 3px rgba(0,0,0,.08))}
+.wcol .card .chk{position:absolute;top:5px;right:5px;opacity:0;transition:opacity .15s;z-index:1;background:var(--panel)}
+.wcol .card:hover .chk,.wcol .card:focus-within .chk,.wcol .card.done .chk{opacity:1}
+@media (pointer:coarse){.wcol .card .chk{opacity:1}}
+.wcol .card .cbody{min-width:0;flex:1}
+.wcol .card:hover .ctitle{padding-right:16px}
+.wcol .card .nowlbl{display:none}
+.wcol .card.isnow{box-shadow:inset 3px 0 0 var(--cc,var(--acc)),0 0 0 1.5px var(--acc)}
+.wcol .card .ctitle{font-size:12.5px;font-weight:500;line-height:1.3;overflow-wrap:break-word}
+.wcol .card .ctitle svg,.wcol .card .ctitle .ic{width:11px;height:11px}
+.wcol .card.done{opacity:.55}
+.wcol .evrow.mini{border-radius:6px}
+/* durées alignées d'une tuile à l'autre (les boutons à droite tombent au même endroit) */
+.card .ctime .est{min-width:54px;text-align:right}
+.wcol .evrow.mini{background:var(--ev);color:var(--evi);border:0;box-shadow:inset 3px 0 0 color-mix(in srgb,var(--evi) 55%,transparent);padding:3px 8px 3px 11px;font-size:12px}
+.wcol .evrow.mini .evt{font-variant-numeric:tabular-nums;color:color-mix(in srgb,currentColor 62%,transparent);font-weight:400}
+/* Semaine : une colonne ne descend jamais sous 112 px ; s'il manque de place, on fait défiler les jours (comme au téléphone) */
+@media (min-width:761px){.week{grid-template-columns:repeat(7,minmax(112px,1fr))!important;scroll-snap-type:x proximity}.wcol{scroll-snap-align:start}}
+/* tuile au téléphone (liste de moins de 520 px) : durée et ▶ empilés à droite, le titre garde la place */
+.card .ctime .play{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
+@container (max-width:520px){
+ .card .ctime{flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:4px}
+ .card .ctime .cmore{display:none}
+ .card .ctime .est{min-width:0;font-size:12.5px}
+ .card .ctime .play{width:32px;height:32px;min-height:32px}
+ .card.isnow .ctime .play{width:36px;height:36px;min-height:36px}
+}
+/* ===== Design c · en-têtes identiques sur toutes les pages : titre et sous-titre à gauche, actions à droite sur la ligne du sous-titre ===== */
+#main .head{flex-wrap:wrap;align-items:flex-end}
+#main .head>div:first-child{flex:1 1 340px;min-width:0}
+#main .head .sub{max-width:64ch;text-wrap:pretty}
+#main .head>.acts{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
+@media (max-width:760px){#main .head{flex-wrap:wrap}#main .head>.acts{width:100%;margin-left:0}}
+/* ===== Design c2 · menus et fiches : la fenêtre prend la hauteur de son contenu (seuls les rituels gardent une hauteur fixe) ===== */
+.sheet:has(>.rit):not(:has(.ritbody)){height:auto;max-height:calc(100vh - 8vh - 14px);overflow:auto}
+.rit>.mvrow{margin:4px 0 12px}
+@media (pointer:fine){.rit>.mvrow .mvico{min-height:38px}}
+/* ===== Design · coche présente sur toutes les tuiles de l'agenda, même les plus courtes (une seule règle) ===== */
+.tlin .blk .bchk{display:block}
+.tlin .blk.short .bchk,.tlin .blk.tiny .bchk{top:50%;margin-top:0;transform:translateY(-50%)}
+.tlin .blk.tiny .bchk{width:12px;height:12px;min-height:12px;border-width:1.25px;font-size:8px}
+.tlin .blk .bchk::after{inset:-8px}
+.tlin .blk.tiny .bchk::after{inset:-10px}
+@media (pointer:coarse){.tlin .blk .bchk::after{inset:-14px}.tlin .blk.tiny .bchk::after{inset:-16px}}
+.tlin .blk.short:hover b,.tlin .blk.tiny:hover b{padding-right:18px}
+@media (pointer:coarse){.tlin .blk .bchk{opacity:1}.tlin .blk b{padding-right:18px}}
+.tlin .tiny{z-index:2}
+.tlin .ev:hover,.tlin .blk:hover{z-index:3}
+/* la zone de coche (32 px souris, 44 px doigt) peut déborder d'une tuile courte */
+.tlin .blk{overflow:visible}
+.tlin .blk>b,.tlin .blk>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlin .blk .bchk{z-index:4}

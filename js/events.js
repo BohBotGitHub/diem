@@ -48,6 +48,7 @@ document.addEventListener('click',async e=>{
   case'hbnew':hbEdit(null);break;
   case'hbedit':hbEdit(b.dataset.h);break;
   case'hbtog':hbToggle(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
+  case'hbadd':hbAdd(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
   case'hbset':if(hbDraft){const k=b.dataset.k;hbDraft[k]=b.dataset.v;if(k==='freq'&&hbDraft.freq==='week')hbDraft.toDay=false;hbEditRender()}break;
   case'hbday':if(hbDraft){const x=+b.dataset.v,ds=new Set(hbDraft.days||[]);ds.has(x)?ds.delete(x):ds.add(x);hbDraft.days=[...ds];hbEditRender()}break;
   case'hbcat':if(hbDraft){const dr=hbDraft;openPicker({title:'Catégorie de « '+(dr.name||'l’habitude')+' »',current:dr.channel,suggest:[ruleFor(dr.name||'')].filter(Boolean),noneLabel:'Sans catégorie',onPick:to=>{dr.channel=to;hbDraft=dr;hbEditRender()}})}break;
@@ -156,6 +157,7 @@ document.addEventListener('click',async e=>{
   case'adgo':closeModal();if(b.dataset.v==='today')cur=today();go(b.dataset.v);break;
   case'adgenie':{adKeep();const tx=(ad&&ad.title||'').trim();if(!tx){toast('Écris d’abord ce que tu veux (ex. « plan pour préparer le salon »)');break}closeModal();genieAsk('add',tx);break}
   case'addictate':adDictate();break;
+  case'syncnow':syncState='Synchronisation…';renderSyncBar();driveSync();break;
   case'synchide':lsSet('diem.sync.hide',today());renderSyncBar();break;
   case'timerreset':{const t=T(id);if(!t)break;const run=!!(S.running&&S.running.taskId===id);if(run)stopTimer();const prev={a:t.actual||0,run};t.actual=0;save();renderFocus();render();timerUndo={id,...prev,at:Date.now()};toast('Minuteur remis à zéro et en pause',run||prev.a?'Annuler':null,()=>undoTimer());break}
   case'timeradj':{const t=T(id);if(!t)break;const nv=Math.max(0,Math.round(actualSec(t)+(+b.dataset.v)*60));if(S.running&&S.running.taskId===id)S.running.start=Date.now();t.actual=nv;save();renderFocus();break}
@@ -197,12 +199,14 @@ document.addEventListener('click',async e=>{
   case'keep':{const t=T(id);if(t){t.roll=0;save()}if(ritual)renderRitual();break}
   case'phare':{const dd=ritual?ritual.day:cur,info=S.days[dd]=S.days[dd]||{},t=T(id);if(!t)break;if(info.phare===id){info.phare=null}else{info.phare=id;t.prio='high';t.order=0;renorm(dd)}save();render();if(ritual)renderRitual();break}
   case'home':document.body.classList.remove('side-open');closeModal();cur=today();go('today');break;
+  case'stper':stPer=+b.dataset.n;render();break;
   case'go':document.body.classList.remove('side-open');go(b.dataset.v);break;
   case'goproj':{closeModal();{const p=proj(b.dataset.id);if(p&&p.fold){delete p.fold;save()}}go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}
   case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel||t.catAuto){if(to){t.channel=to;t.catAuto=1}else autoCat(t)}});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
-  case'recnew':{S.recurring=S.recurring||[];const r={id:uid(),title:'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
+  case'reckind':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);if(r){r.kind=recIsPack(r)?'task':'pack';save();render();recSheet(r.id);toast(r.kind==='pack'?'C’est maintenant une routine':'C’est maintenant une tâche récurrente')}break}
+  case'recnew':{S.recurring=S.recurring||[];const tk=b.dataset&&b.dataset.kind==='task';const r={id:uid(),title:tk?'Nouvelle tâche récurrente':'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom',kind:tk?'task':'pack'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'rectoday':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);closeModal();if(!r)break;routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui · ⌘/Ctrl Z pour annuler');break}
   case'recsheet':if(!e.target.closest('[data-sgrip]'))recSheet(b.dataset.id);break;
   case'rectohab':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const h=recToHabit(r);save();render();toast('« '+h.name+' » est maintenant une habitude · ⌘/Ctrl Z pour annuler');break}
@@ -291,11 +295,12 @@ document.addEventListener('change',async e=>{
    case'due':{t.due=el.value||null;if(t.due&&t.day&&t.day>t.due){const nd=t.due<today()?today():t.due;if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;t.order=nextOrder(nd);toast('Date prévue avancée au '+fmtDay(nd,{weekday:'long',day:'numeric'})+' pour tenir l’échéance')}break}
    case'prio':if((t.prio||'')!==(el.value||'')){t.prio=el.value;placeByPrio(t)}break;
    case'recur':setRecur(t,el.value);break;
+   case'recn':case'recdom':case'recdow':{const r=recOf(t);if(r)recUpdate(r,f.slice(3),el.value);break}
    case'recpos':{const r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);if(r){r.pos=el.value;save();toast(el.value==='genie'?'Le Génie la placera là où tu as l’habitude de la mettre':'Les prochaines fois : '+RECPOS[el.value].toLowerCase())}break}
    case'actual':if(S.running&&S.running.taskId===t.id)S.running.start=Date.now();t.actual=Math.max(0,+el.value||0)*60;break;
    default:return;
   }
-  save();render();if(['day','time','recur','est','due'].includes(f))openTask(t.id);return;
+  save();render();if(['day','time','recur','recn','recdom','recdow','est','due'].includes(f))openTask(t.id);return;
  }
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
@@ -567,7 +572,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='b')go('backlog');else if(k==='r')go('review');
  else if(k==='p')startRitual(e.shiftKey?'express':'plan',cur);else if(k==='o')startRitual('shutdown',cur>today()?today():cur);
  else if(k==='f'){const t=(kbSel&&T(kbSel)&&!T(kbSel).done)?T(kbSel):dayTasks(cur).find(t=>!t.done);if(t)openFocus(t.id)}
- else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const s=e.key==='ArrowLeft'?-1:1;cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight')dayStep(e.key==='ArrowLeft'?-1:1);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('brand')){e.preventDefault();e.target.click()}});
 
@@ -595,7 +600,7 @@ function keepUnder(b){
 }
 
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
-const UNDO_ACTS=new Set(['setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
+const UNDO_ACTS=new Set(['reckind','setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
 const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
@@ -733,6 +738,8 @@ function rippleAt(r){try{if(!r||!r.width||matchMedia('(prefers-reduced-motion: r
 function ripple(id){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.querySelector(`#main [data-id="${id}"] .chk`)||document.querySelector(`[data-id="${id}"] .chk`);if(!c)return;const r=c.getBoundingClientRect(),o=document.createElement('i');o.className='ripple';o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';document.body.appendChild(o);setTimeout(()=>o.remove(),1200)}catch(e){}}
 
 // surprise v1.9.3 : en changeant de jour, la journée glisse doucement dans le sens du temps ; les flèches, elles, ne bougent pas
+// un jour (ou une semaine dans la vue Semaine) avant / après : flèches du clavier et balayage au doigt (gestures.js)
+function dayStep(s){cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
 function daySlide(dir){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const els=document.querySelectorAll('#main .summary,#main .addopen,#main .nownext,#main .list,#main .dtxt,#main .head h1,#main .empty,#main .mlist');els.forEach(el=>{el.classList.remove('dslide-l','dslide-r');void el.offsetWidth;el.classList.add(dir<0?'dslide-l':'dslide-r')})}
 
 // Espace depuis la fenêtre d'une tâche : lance le focus sur cette tâche

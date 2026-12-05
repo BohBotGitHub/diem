@@ -35,8 +35,8 @@ async function driveSync(light){
    await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${local()}\r\n--${b}--`});
    S.syncedAt=Date.now();persist();syncState='Synchronisé';
   }
- }catch(e){syncState='Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
- finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncState);renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
+ }catch(e){syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
+ finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
 }
 
 /* ---------- historique : fichier à part (diem-archive.json), revu au plus toutes les 10 min ou quand il a changé ici ---------- */
@@ -62,14 +62,28 @@ async function archSync(){
 // la vérification ne télécharge rien si le fichier Drive n'a pas changé (une seule petite requête)
 setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)driveSync(true)},15000);
 window.addEventListener('focus',()=>driveSync(true));
-window.addEventListener('online',()=>driveSync());
+window.addEventListener('online',()=>{renderSyncBar();driveSync()});
+window.addEventListener('offline',()=>{syncState='Hors ligne';renderSyncBar();document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel())});
 window.addEventListener('pagehide',()=>{if((S.updatedAt||0)>(S.syncedAt||0))driveSync()});
-// bandeau : cet appareil n'est pas relié à Google, donc pas synchronisé
+// une modification faite ici n'est pas encore partie vers Drive
+const syncPending=()=>(S.updatedAt||0)>(S.syncedAt||0);
+const syncLabel=()=>syncState+(gTok()&&syncPending()&&!syncBusy?' · modifications en attente d’envoi':'');
+// bandeau : cet appareil n'est pas relié à Google (pas synchronisé), ou hors ligne / modifications en attente
 function renderSyncBar(){
  const el=document.getElementById('syncbar');if(!el)return;
- const off=!gTok(),was=gWas();
- if(!off||lsGet('diem.sync.hide')===today()||(navigator.webdriver&&!lsGet('diem.sync.test'))){el.innerHTML='';el.classList.add('hidden');return}
- el.classList.remove('hidden');
+ const off=!gTok(),was=gWas(),hide=()=>{el.innerHTML='';el.classList.add('hidden');el.classList.remove('soft')};
+ if(navigator.webdriver&&!lsGet('diem.sync.test'))return hide();
+ if(!off){
+  // relié à Google : on signale le hors-ligne et les modifications qui attendent d'être envoyées
+  const p=syncPending(),net=navigator.onLine===false,fail=/échec/.test(syncState);
+  if(!net&&!(fail&&p))return hide();
+  el.classList.remove('hidden');el.classList.add('soft');
+  el.innerHTML=net?`<span><b>Hors ligne.</b> ${p?'Tes modifications sont gardées sur cet appareil et partiront au retour du réseau.':'Diem marche normalement ; la synchro reprendra au retour du réseau.'}</span>`
+   :`<span><b>Synchro en attente.</b> Tes modifications sont gardées sur cet appareil ; Diem réessaie toute seule.</span><button class="sm" data-act="syncnow">Réessayer</button>`;
+  return;
+ }
+ if(lsGet('diem.sync.hide')===today())return hide();
+ el.classList.remove('hidden','soft');
  el.innerHTML=`<span>${was?'Session Google expirée : cet appareil ne se synchronise plus.':'Cet appareil n’est pas synchronisé avec tes autres appareils.'}</span><button class="sm pri" data-act="gin">${was?'Reconnecter':'Connecter Google'}</button><button class="x" data-act="synchide" aria-label="Masquer pour aujourd’hui">×</button>`;
 }
 

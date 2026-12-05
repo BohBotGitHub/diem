@@ -43,7 +43,7 @@ const DOWS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function ixLabel(it){
  const ty=it.type||'task',x=it.title||it.name||it.quick||'';
  if(ty==='project')return 'Projet : '+x+(it.tasks&&it.tasks.length?' · '+it.tasks.length+' tâche'+(it.tasks.length>1?'s':''):'');
- if(ty==='routine')return 'Routine : '+x+' ('+(RULES[it.rule]||'chaque semaine').toLowerCase()+')';
+ if(ty==='routine')return 'Routine : '+x+' ('+(RULES[it.rule]?recLabel({rule:it.rule,n:+it.n,dom:+it.dom,dow:typeof it.dow==='number'?it.dow:DOWS.indexOf(String(it.dow||'').toLowerCase())}):'chaque semaine')+')';
  if(ty==='habit')return 'Habitude : '+x;
  return 'Tâche : '+x+(it.est?' ('+fmtMin(+it.est)+')':'');
 }
@@ -60,7 +60,7 @@ function ixTask(it,proj,uidp){
  autoCat(t);S.tasks.push(t);
  const at=it.at||(q.at!=null?String(Math.floor(q.at/60)).padStart(2,'0')+':'+String(q.at%60).padStart(2,'0'):null);
  if(at&&t.day&&/^\d{1,2}:\d{2}$/.test(at)&&typeof setBlock==='function'){const[hh,mm]=at.split(':').map(Number),dt=parseYmd(t.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
- if(q.repeat&&t.day&&!it.noRepeat)setRecur(t,q.repeat);
+ if(q.repeat&&t.day&&!it.noRepeat)setRecur(t,q.repeat,{n:q.rn,dom:q.rdom});
  return t}
 function ixApplyOne(it,key){
  const ty=it.type||'task';
@@ -73,7 +73,7 @@ function ixApplyOne(it,key){
   const title=(it.title||it.name||'').trim();if(!title||S.recurring.some(r=>r.id===key))return 0;
   const rule=RULES[it.rule]?it.rule:'weekly',from=ixDay(it.from)||today();
   let dow=typeof it.dow==='number'?it.dow:DOWS.indexOf(String(it.dow||'').toLowerCase());if(dow<0)dow=parseYmd(from).getDay();
-  S.recurring.push({id:key,title,channel:ixCat(it.cat),est:+it.est||0,notes:it.notes||'',subs:(it.subtasks||[]).map(String),from,skip:[],rule,dow,dom:+it.dom||parseYmd(from).getDate()});return 1}
+  S.recurring.push({id:key,title,channel:ixCat(it.cat),est:+it.est||0,notes:it.notes||'',subs:(it.subtasks||[]).map(String),from,skip:[],rule,dow,dom:+it.dom||parseYmd(from).getDate(),n:+it.n||undefined,kind:(it.subtasks||[]).length?'pack':'task'});return 1}
  if(ty==='habit'){
   const name=(it.name||it.title||'').trim();if(!name||(S.habits||[]).some(h=>h.id===key))return 0;
   const freq=['daily','days','week'].includes(it.freq)?it.freq:'daily';
