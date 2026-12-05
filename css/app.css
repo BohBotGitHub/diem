@@ -516,7 +516,7 @@ body.wideview #side{display:none}
 /* créneaux très courts : une ligne, sans débordement sur le suivant */
 .blk.tiny,.ev.tiny{padding:0 6px;font-size:11px;align-items:center;border-radius:4px}
 .blk.tiny b,.ev.tiny b,.blk.tiny small,.ev.tiny small{line-height:1.05}
-.blk.tiny .bchk,.blk.tiny .rz{display:none}
+.blk.tiny .rz{display:none}
 /* durée manquante */
 .nodur{color:var(--acc);font-size:12px;font-weight:600;white-space:nowrap}
 /* astuce de saisie, seulement quand on écrit */
@@ -2012,3 +2012,18 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .sheet:has(>.rit):not(:has(.ritbody)){height:auto;max-height:calc(100vh - 8vh - 14px);overflow:auto}
 .rit>.mvrow{margin:4px 0 12px}
 @media (pointer:fine){.rit>.mvrow .mvico{min-height:38px}}
+/* ===== Design · coche présente sur toutes les tuiles de l'agenda, même les plus courtes (une seule règle) ===== */
+.tlin .blk .bchk{display:block}
+.tlin .blk.short .bchk,.tlin .blk.tiny .bchk{top:50%;margin-top:0;transform:translateY(-50%)}
+.tlin .blk.tiny .bchk{width:12px;height:12px;min-height:12px;border-width:1.25px;font-size:8px}
+.tlin .blk .bchk::after{inset:-8px}
+.tlin .blk.tiny .bchk::after{inset:-10px}
+@media (pointer:coarse){.tlin .blk .bchk::after{inset:-14px}.tlin .blk.tiny .bchk::after{inset:-16px}}
+.tlin .blk.short:hover b,.tlin .blk.tiny:hover b{padding-right:18px}
+@media (pointer:coarse){.tlin .blk .bchk{opacity:1}.tlin .blk b{padding-right:18px}}
+.tlin .tiny{z-index:2}
+.tlin .ev:hover,.tlin .blk:hover{z-index:3}
+/* la zone de coche (32 px souris, 44 px doigt) peut déborder d'une tuile courte */
+.tlin .blk{overflow:visible}
+.tlin .blk>b,.tlin .blk>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlin .blk .bchk{z-index:4}

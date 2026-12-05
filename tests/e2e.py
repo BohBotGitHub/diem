@@ -2084,6 +2084,21 @@ def _(c):
     assert st(pg, "S.chat.length") == 0
     assert not errs, errs; ctx.close()
 
+@test('design : une tuile d’agenda très courte se coche, même à côté de sa coche (32 px)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();S.days[d]=Object.assign(S.days[d]||{},{hs:9,he:20});
+      ['A','B'].forEach((x,i)=>S.tasks.push(mk({id:'q'+x,title:'Courte '+x,day:d,est:5,order:i+1})));save();runFlow();sideTab='cal';render()}""")
+    tick(pg, 300)
+    blk = pg.locator('#sidebody .blk[data-id="qA"]'); blk.scroll_into_view_if_needed(); tick(pg, 100)
+    assert 'tiny' in (blk.get_attribute('class') or ''), blk.get_attribute('class')
+    blk.hover(); tick(pg, 100)
+    bb = blk.locator('.bchk').bounding_box(); assert bb and bb['width'] >= 10, bb
+    pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] - 7); tick(pg, 200)
+    assert st(pg, "S.tasks.find(t=>t.id==='qA').done"), 'la tuile courte ne se coche pas'
+    assert not errs, errs; ctx.close()
+
 @test('v3.0.2 : suggestions de routines, habitudes et projets d’après l’historique')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
