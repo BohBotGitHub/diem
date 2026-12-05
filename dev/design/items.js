@@ -1,6 +1,9 @@
 // Branche design : points à tester dans la démo design (le lot le plus récent en haut).
 // [titre, explication, vue à montrer]
 window.DESIGN_ITEMS=[
+ ['Icônes · Focus','Lance un focus (▶ sur une tâche) : un seul bouton ▶ / ⏸ qui bascule, comme dans la fenêtre flottante. Réduire et Quitter sont en icônes seules (le texte s’affiche au survol).','today'],
+ ['Icônes · Aujourd’hui et Modifier','Dans Plus tard et Projets, « Aujourd’hui » devient le soleil du menu Aujourd’hui ; dans Habitudes, « Modifier » devient le crayon. Mêmes icônes partout, texte au survol.','backlog'],
+ ['Coche des tuiles courtes','Grand agenda : une tâche de 5 ou 10 min se coche, même en visant à côté de sa petite coche.','bigcal'],
  ['c · Menus et fiches','Clic droit sur une tâche, un projet ou une habitude : la fenêtre prend juste la hauteur de son contenu (plus de grand vide dessous). Dans la fiche d’une habitude, les flèches ⤒ ↑ ↓ ⤓ ont le même style que dans les autres menus.','habits'],
  ['c · En-têtes','Toutes les pages ont le même en-tête : titre et sous-titre à gauche, boutons à droite sur la ligne du sous-titre (avant, Projets et Habitudes les renvoyaient dessous). En fenêtre étroite, les boutons passent dessous, à droite, partout pareil.','projects'],
  ['b · Semaine','Les tâches de la Semaine ont la même allure que dans l’agenda : liseré de la catégorie, titre sur toute la largeur, coche au survol. Les rendez-vous aussi. Quand la place manque (820 px), les jours défilent et s’ouvrent sur aujourd’hui.','week'],

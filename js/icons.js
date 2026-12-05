@@ -65,7 +65,8 @@ const IC={
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  send:'<path d="M4 12l16-8-6 16-2-6z"/>',
  zoom:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
- edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+ today:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 const ico=n=>IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
 // action → icône (selon data-act, et data-to pour les déplacements)
@@ -77,8 +78,15 @@ function icoFor(b){
   pushtodo:'send',refine:'spark',aisplit:'cut',ritai:'spark',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
   tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check'})[a]||'';
 }
+// charte : actions dont l'icône suffit ; le libellé passe en info-bulle (et reste lu par les lecteurs d'écran)
+const ICON_ONLY={hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
+function iconOnly(root){
+ (root||document).querySelectorAll('button[data-act]:not(.ionly)').forEach(b=>{const n=ICON_ONLY[b.dataset.act];if(!n||b.querySelector('svg'))return;if(b.dataset.act==='inbox'&&b.dataset.to!==today())return;
+  const t=b.textContent.trim();b.title=b.title||t;b.setAttribute('aria-label',t);b.innerHTML=ico(n);b.classList.add('ionly')});
+}
 // ajoute l'icône aux boutons d'action qui n'en ont pas (menus, rituels, détail, panneaux)
 function iconize(root){
+ iconOnly(root);
  (root||document).querySelectorAll('.menu button[data-act],.btns button[data-act],.mfoot button[data-act],.head .acts button[data-act],.tvacts button[data-act],.set button[data-act],.rit>button[data-act],.rit .row button[data-act],.dayrow button[data-act],.aibox button[data-act]').forEach(b=>{
   if(b.querySelector('svg')||b.classList.contains('more')||b.classList.contains('mvico')||b.classList.contains('layoutbtn'))return;
   let n=icoFor(b);if(!n&&b.dataset.act==='close'&&b.textContent.trim()==='Plus tard')n='clock';

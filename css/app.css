@@ -2034,3 +2034,7 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .focus .ftopacts .fl{display:none}
 .focus .ftopacts button{min-width:36px;min-height:36px;justify-content:center;padding:0}
 @media (pointer:coarse){.focus .ftopacts button{min-width:44px;min-height:44px}}
+/* bouton en icône seule (charte) : carré, même taille partout */
+button.ionly{display:inline-flex;align-items:center;justify-content:center;padding:0;width:30px;min-width:30px;height:30px;min-height:30px}
+button.ionly .ic{width:16px;height:16px}
+@media (pointer:coarse){button.ionly{width:40px;min-width:40px;height:40px;min-height:40px}}
