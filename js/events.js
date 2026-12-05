@@ -156,6 +156,7 @@ document.addEventListener('click',async e=>{
   case'adgo':closeModal();if(b.dataset.v==='today')cur=today();go(b.dataset.v);break;
   case'adgenie':{adKeep();const tx=(ad&&ad.title||'').trim();if(!tx){toast('Écris d’abord ce que tu veux (ex. « plan pour préparer le salon »)');break}closeModal();genieAsk('add',tx);break}
   case'addictate':adDictate();break;
+  case'syncnow':syncState='Synchronisation…';renderSyncBar();driveSync();break;
   case'synchide':lsSet('diem.sync.hide',today());renderSyncBar();break;
   case'timerreset':{const t=T(id);if(!t)break;const run=!!(S.running&&S.running.taskId===id);if(run)stopTimer();const prev={a:t.actual||0,run};t.actual=0;save();renderFocus();render();timerUndo={id,...prev,at:Date.now()};toast('Minuteur remis à zéro et en pause',run||prev.a?'Annuler':null,()=>undoTimer());break}
   case'timeradj':{const t=T(id);if(!t)break;const nv=Math.max(0,Math.round(actualSec(t)+(+b.dataset.v)*60));if(S.running&&S.running.taskId===id)S.running.start=Date.now();t.actual=nv;save();renderFocus();break}
@@ -197,6 +198,7 @@ document.addEventListener('click',async e=>{
   case'keep':{const t=T(id);if(t){t.roll=0;save()}if(ritual)renderRitual();break}
   case'phare':{const dd=ritual?ritual.day:cur,info=S.days[dd]=S.days[dd]||{},t=T(id);if(!t)break;if(info.phare===id){info.phare=null}else{info.phare=id;t.prio='high';t.order=0;renorm(dd)}save();render();if(ritual)renderRitual();break}
   case'home':document.body.classList.remove('side-open');closeModal();cur=today();go('today');break;
+  case'stper':stPer=+b.dataset.n;render();break;
   case'go':document.body.classList.remove('side-open');go(b.dataset.v);break;
   case'goproj':{closeModal();{const p=proj(b.dataset.id);if(p&&p.fold){delete p.fold;save()}}go('projects');setTimeout(()=>{const x=document.getElementById('proj-'+b.dataset.id);if(x){x.scrollIntoView({block:'start',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1200)}},60);break}
   case'projdel':{const p=proj(b.dataset.id);if(!p)break;const n=projTasks(p.id).length;showModal(`<div class="rit"><h2>Supprimer « ${esc(p.name)} » ?</h2><p class="lead">${n?`${n} tâche${n>1?'s':''} à faire dans ce projet.`:'Aucune tâche à faire dans ce projet.'}</p><div class="menu">${n?`<button data-act="projdelgo" data-id="${p.id}" data-w="">Garder les tâches, sans projet</button><button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="1">Supprimer aussi les tâches</button>`:`<button class="danger" data-act="projdelgo" data-id="${p.id}" data-w="">Supprimer le projet</button>`}<button data-act="close">Annuler</button></div></div>`);break}

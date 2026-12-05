@@ -85,7 +85,7 @@ function mergeState(L,R){
  out.deleted=del;out.seeded=true;return out;
 }
 const dataJson=x=>{const {running,syncedAt,updatedAt,archive,...r}=x;return JSON.stringify(r)};
-const save=()=>{S.updatedAt=Date.now();stamp();persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow()};
+const save=()=>{S.updatedAt=Date.now();stamp();persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
 const T=id=>S.tasks.find(t=>t.id===id);
 const ch=id=>S.channels.find(c=>c.id===id);

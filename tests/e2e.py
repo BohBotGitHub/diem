@@ -2714,6 +2714,76 @@ def _(c):
     assert pg.evaluate('cur') == d(0), pg.evaluate('cur')
     assert not errs, errs; ctx.close()
 
+# ---------------------------------------------------------------- v3.5 fil G : suivi
+@test('v3.5 : statistiques par projet et par catégorie, choix de la période')
+def _(c):
+    for w in (1440, 820, 390):
+        ctx, pg, errs = new_page(c['b'], w=w)
+        pg.evaluate("""()=>{const S=window.diem.state,T=window.diem.fn.today;S.projects=[{id:'pjA',name:'Rénover la cuisine',end:null,done:false}];
+          S.tasks.push(Object.assign({},S.tasks[0],{id:'sa',title:'Poncer',proj:'pjA',day:T(),done:true,actual:3600,est:60,block:null}),
+                       Object.assign({},S.tasks[0],{id:'sb',title:'Peindre',proj:'pjA',day:T(),done:false,actual:1800,est:60,block:null}),
+                       Object.assign({},S.tasks[0],{id:'sc',title:'Vieux',proj:'pjA',day:window.diem.fn.addDays(T(),-20),done:true,actual:7200,est:60,block:null}));save()}""")
+        pg.evaluate("()=>go('stats')"); pg.wait_for_timeout(300)
+        sec = pg.inner_text('#main [data-st="proj"]')
+        assert 'Rénover la cuisine' in sec and '3,5 h' in sec and '2 faites' in sec, sec
+        assert pg.locator('#main [data-st="cat"] .brow').count() >= 1
+        pg.click('#main [data-act="stper"][data-n="7"]'); pg.wait_for_timeout(200)
+        sec = pg.inner_text('#main [data-st="proj"]')
+        assert '1,5 h' in sec and '1 faite' in sec, sec   # la tâche d'il y a 20 jours sort de la période
+        assert '7 jours' in pg.inner_text('#main [data-st="proj"] h2')
+        txt = pg.inner_text('#main')
+        assert 'NaN' not in txt and 'undefined' not in txt
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        assert not errs, errs; ctx.close()
+
+@test('v3.5 : rappel avant une tâche à heure fixe (même délai que les rendez-vous)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("""()=>{window.__n=[];const S=window.diem.state;S.settings.notif=true;window.Notification=function(){};window.Notification.permission='granted';window.notify=(k,t,b)=>window.__n.push(t);
+      const t=Object.assign({},S.tasks[0],{id:'fx',title:'Appel banque',day:window.diem.fn.today(),done:false,block:null,est:20});S.tasks.push(t);
+      const dt=new Date(Date.now()+15*60000);t.pinned=true;setBlock(t,dt,true);save()}""")
+    pg.evaluate("()=>{window.diem.state.settings.remind='5';notifyTick()}")
+    assert not any('Appel banque' in n for n in pg.evaluate('window.__n')), pg.evaluate('window.__n')
+    pg.evaluate("()=>go('settings')"); tick(pg, 300)
+    pg.select_option('#main select[data-set="remind"]', '15'); tick(pg, 100)
+    assert st(pg, "S.settings.remind") == '15'
+    pg.evaluate("()=>{window.__n=[];window.notify=(k,t,b)=>window.__n.push(t);notifyTick()}")
+    n = pg.evaluate('window.__n')
+    assert any(x.startswith('Dans 15 min : Appel banque') for x in n), n
+    assert not errs, errs; ctx.close()
+
+@test('v3.5 : une tâche avancée pour son échéance ne l’est qu’une fois (un seul message)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("""()=>{const S=window.diem.state,A=window.diem.fn.addDays,T=window.diem.fn.today;window.__t=[];const o=window.toast;window.toast=(m,...r)=>{window.__t.push(m);return o(m,...r)};
+      S.tasks.push(Object.assign({},S.tasks[0],{id:'du',title:'Payer impôts',due:A(T(),-1),day:null,done:false,block:null}));save();runFlow()}""")
+    assert st(pg, "S.tasks.find(t=>t.id==='du').day") == d()
+    pg.evaluate("()=>{const t=window.diem.state.tasks.find(t=>t.id==='du');t.day=null;save();runFlow();runFlow()}"); tick(pg, 200)
+    assert st(pg, "S.tasks.find(t=>t.id==='du').day") is None, 'remise de force sur aujourd’hui'
+    msgs = [m for m in pg.evaluate('window.__t') if 'échéance' in m]
+    assert len(msgs) == 1, msgs
+    # nouvelle échéance : Diem peut l'avancer de nouveau
+    pg.evaluate("()=>{const t=window.diem.state.tasks.find(t=>t.id==='du');t.due=window.diem.fn.today();save();runFlow()}")
+    assert st(pg, "S.tasks.find(t=>t.id==='du').day") == d()
+    assert not errs, errs; ctx.close()
+
+@test('v3.5 : hors ligne visible, modifications en attente puis envoyées')
+def _(c):
+    g = Google()
+    ctx, pg, errs = new_page(c['b'], real=True, google=g, storage=TOKEN + "localStorage.setItem('diem.sync.test','1');")
+    pg.wait_for_timeout(1500)
+    assert pg.locator('#syncbar.hidden').count() == 1, pg.inner_text('#syncbar')
+    cut = lambda r: r.abort('internetdisconnected')   # le faux Google répondrait même hors ligne
+    pg.route('https://www.googleapis.com/**', cut); ctx.set_offline(True); pg.wait_for_timeout(300)
+    assert 'Hors ligne' in pg.inner_text('#syncbar'), pg.inner_text('#syncbar')
+    add(pg, 'Écrit sans réseau'); pg.wait_for_timeout(2000)
+    assert 'partiront au retour du réseau' in pg.inner_text('#syncbar'), pg.inner_text('#syncbar')
+    assert st(pg, "S.updatedAt>S.syncedAt")
+    pg.unroute('https://www.googleapis.com/**', cut); ctx.set_offline(False); pg.wait_for_timeout(2500)
+    assert pg.locator('#syncbar.hidden').count() == 1, pg.inner_text('#syncbar')
+    assert any(t.get('title') == 'Écrit sans réseau' for t in (g.drive or {}).get('tasks', [])), 'modification non envoyée'
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

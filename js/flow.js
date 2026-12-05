@@ -124,6 +124,7 @@ function runFlow(){
  finally{inFlow=false}
  if(n){persist();if(!rz&&!drag)render()}
 }
+const remindMin=()=>{const v=+S.settings.remind;return v>0?v:5};
 const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permission==='granted';
 function notify(key,title,body){
  const d=today();let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(e){n={}}if(n.d!==d)n={d,k:[]};if(n.k.includes(key))return;n.k.push(key);lsSet('diem.notified',JSON.stringify(n));
@@ -138,8 +139,11 @@ function notifyTick(){
  const r=runningTask();
  if(r&&r.est&&actualSec(r)>=r.est*60)notify('est'+r.id+'-'+r.est,'Temps estimé atteint : '+r.title,fmtMin(r.est)+' prévues. Tu continues, ou tu passes à la suite ?');
  for(const t of dayTasks(d))if(!t.done&&t.block&&t!==r){const st=+new Date(t.block.start);if(st<=now+30000&&st>now-120000)notify('t'+t.id+st,'C’est l’heure : '+t.title,(t.est?fmtMin(t.est)+' prévues':'')+(t.block?' · jusqu’à '+hm(new Date(t.block.end)):''))}
+ // rappel avant : même délai pour une tâche à heure fixe et pour un rendez-vous (Réglages › Notifications)
+ const rm=remindMin()*60000;
+ for(const t of dayTasks(d))if(!t.done&&(t.pinned||!flowOn())&&t.block&&t!==r&&!t.evId){const st=+new Date(t.block.start);if(st-now<=rm&&st-now>60000)notify('r'+t.id+st,'Dans '+Math.round((st-now)/60000)+' min : '+t.title,'À '+hm(new Date(st))+(t.est?' · '+fmtMin(t.est)+' prévues':''))}
  dueNotify(d,now,base,s);
- for(const e of timedEvents(d))if(!evFree(e)){const st=+new Date(e.start.dateTime);if(st-now<=5*60000&&st-now>-60000)notify('e'+e.id,'Dans 5 min : '+(e.summary||'rendez-vous'),hm(new Date(st))+'–'+hm(new Date(e.end.dateTime)))}
+ for(const e of timedEvents(d))if(!evFree(e)){const st=+new Date(e.start.dateTime);if(st-now<=rm&&st-now>-60000)notify('e'+e.id,(st-now>60000?'Dans '+Math.round((st-now)/60000)+' min : ':'Maintenant : ')+(e.summary||'rendez-vous'),hm(new Date(st))+'–'+hm(new Date(e.end.dateTime)))}
 }
 function liveTick(){
  notifyTick();
@@ -177,14 +181,16 @@ function dueLabel(t){
 }
 function scheduleDue(){
  // une tâche dont l'échéance est aujourd'hui (ou passée) et qui n'est sur aucun jour à temps vient sur aujourd'hui
+ // une seule fois par échéance (dueAdv) : si tu la remets ailleurs ensuite, Diem respecte ton choix et ne te prévient plus
+ if(!syncTried&&(gTok()||gWas()))return 0; // comme le report : attendre les changements des autres appareils
  const t0=today();let n=0,msgs=[];
  for(const t of S.tasks){
-  if(t.done||!t.due)continue;
+  if(t.done||!t.due||t.dueAdv===t.due)continue;
   if(t.day&&t.day<=t.due&&t.day>=t0)continue;
   if(t.day&&t.day<t0)continue; // en retard : géré par le report
   // seulement si c'est urgent : échéance aujourd'hui ou dépassée → aujourd'hui ; sinon la tâche reste où tu l'as mise
   if(t.due>t0)continue;const best=t0;
-  if(best&&best!==t.day){if(t.block&&ymd(new Date(t.block.start))!==best)clearBlock(t,true);t.day=best;t.inbox=false;t.order=nextOrder(best);n++;msgs.push(t.title+' → '+fmtDay(best,{weekday:'short',day:'numeric'}))}
+  if(best&&best!==t.day){if(t.block&&ymd(new Date(t.block.start))!==best)clearBlock(t,true);t.day=best;t.dueAdv=t.due;t.inbox=false;t.order=nextOrder(best);n++;msgs.push(t.title+' → '+fmtDay(best,{weekday:'short',day:'numeric'}))}
  }
  if(n)toast((n>1?n+' tâches planifiées':'Planifiée')+' avant l’échéance : '+msgs.slice(0,2).join(', '));
  return n;

@@ -434,6 +434,8 @@ kbd.k,.tip,.navsearch,#nav .navset,#nav .navrefresh,#nav .navver{display:none!im
 }
 #syncbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;width:min(560px,calc(100vw - 20px));box-shadow:0 6px 24px rgba(0,0,0,.12);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;background:#fff4e6;color:#8a3b00;border-radius:10px;font-size:14px}
 #syncbar.hidden{display:none}
+#syncbar.soft{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:13.5px}
+.stper{flex-wrap:wrap}
 #syncbar span{flex:1;min-width:0}
 /* ---------- vue Arbre ---------- */
 .tvtabs{margin:0 0 12px;flex-wrap:wrap}
