@@ -1999,3 +1999,9 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
  .card .ctime .play{width:32px;height:32px;min-height:32px}
  .card.isnow .ctime .play{width:36px;height:36px;min-height:36px}
 }
+/* ===== Design c · en-têtes identiques sur toutes les pages : titre et sous-titre à gauche, actions à droite sur la ligne du sous-titre ===== */
+#main .head{flex-wrap:wrap;align-items:flex-end}
+#main .head>div:first-child{flex:1 1 340px;min-width:0}
+#main .head .sub{max-width:64ch;text-wrap:pretty}
+#main .head>.acts{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
+@media (max-width:760px){#main .head{flex-wrap:wrap}#main .head>.acts{width:100%;margin-left:0}}
