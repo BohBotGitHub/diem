@@ -64,6 +64,7 @@ const IC={
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  send:'<path d="M4 12l16-8-6 16-2-6z"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
  zoom:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
  fold:'<path d="M7 9l5 5 5-5"/>',
@@ -81,7 +82,7 @@ function icoFor(b){
   plan:'sunrise',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',keep:'pin',phare:'star',ritback:'left',ritnext:'right',ritauto:'lamp',ritunblock:'x',
   pushtodo:'send',refine:'lamp',aisplit:'lamp',ritai:'lamp',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
   tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check',
-  projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',hbopen:'edit',hbdelq:'trash',tpledit:'edit',recsheet:'edit'})[a]||'';
+  projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',hbopen:'edit',hbdelq:'trash',dictate:'mic',addictate:'mic',dumpai:'lamp',dumptasks:'check',tpledit:'edit',recsheet:'edit'})[a]||'';
 }
 // charte : actions dont l'icône suffit ; le libellé passe en info-bulle (et reste lu par les lecteurs d'écran)
 const ICON_ONLY={recnew:'plus',hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
@@ -92,7 +93,7 @@ function iconOnly(root){
 // ajoute l'icône aux boutons d'action qui n'en ont pas (menus, rituels, détail, panneaux)
 function iconize(root){
  iconOnly(root);
- (root||document).querySelectorAll('.menu button[data-act],.btns button[data-act],.mfoot button[data-act],.head .acts button[data-act],.tvacts button[data-act],.set button[data-act],.rit>button[data-act],.rit .row button[data-act],.dayrow button[data-act],.aibox button[data-act]').forEach(b=>{
+ (root||document).querySelectorAll('.menu button[data-act],.btns button[data-act],.mfoot button[data-act],.head .acts button[data-act],.tvacts button[data-act],.set button[data-act],.rit>button[data-act],.rit .row button[data-act],.dayrow button[data-act],.aibox button[data-act],#main .row>button[data-act]').forEach(b=>{
   if(b.querySelector('svg')||b.classList.contains('more')||b.classList.contains('mvico')||b.classList.contains('layoutbtn'))return;
   let n=b.dataset.ic||icoFor(b);if(!n&&b.dataset.act==='close'&&b.textContent.trim()==='Plus tard')n='clock';
   if(n){const f=b.firstChild;if(f&&f.nodeType===3)f.nodeValue=f.nodeValue.replace(/^\s*[✓✔+★▶↻×→←⋯]\s*/,'');b.insertAdjacentHTML('afterbegin',ico(n));b.classList.add('hasic')}
