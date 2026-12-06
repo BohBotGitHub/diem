@@ -602,7 +602,7 @@ form.add:focus-within .addhint{display:block}
 .rollm:hover{background:var(--panel2);color:var(--ink)}
 /* rituels : citations, heures, énergie, piliers, phare */
 .quote{margin:4px 0 18px;padding:14px 18px;border-left:3px solid var(--acc);background:var(--panel2);border-radius:0 10px 10px 0}
-.quote blockquote{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.5;font-style:italic}
+.quote blockquote{margin:0;font-size:18px;line-height:1.5;font-style:italic}
 .quote figcaption{margin-top:8px;font-size:13px;color:var(--mute)}
 .quote figcaption span{font-style:italic}
 .hoursrow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
@@ -2058,7 +2058,7 @@ button.ionly .ic{width:16px;height:16px}
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
 
 /* mantra du jour : une ligne discrète en haut d’Aujourd’hui */
-.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:var(--mute)}
+.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-style:italic;font-size:14px;color:var(--mute)}
 .mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
 .mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
 /* ===== Design c3 · une seule échelle d'espacement : 18 px sous l'en-tête, 28 px entre deux sections, titres de section identiques ===== */
