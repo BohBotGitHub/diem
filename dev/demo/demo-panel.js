@@ -1,5 +1,6 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
+ const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
   ['v3.7 · Lampe d’or','Toutes les actions du Génie (Affiner, Organiser, découper…) et la pastille « catégorie devinée » ont la même lampe dorée, plus d’étoiles ni de baguettes.','today'],
   ['v3.7 · Une pastille par niveau','Sur les tuiles : le pilier est une pastille colorée, le domaine un carré en gras, la catégorie un rond. « Foyer » ne ressemble plus à « Gestion › Administratif ».','today'],
@@ -15,8 +16,9 @@
   ['v3.6 · Icônes','Lance un focus : ▶ / ⏸ qui bascule. « Aujourd’hui » = soleil, « Modifier » = crayon ; la même icône pour la même action dans tous les menus.','today'],
   ['v3.6 · Réglages allégés','Réglages : un réglage par ligne ; la Journée type tient en 5 lignes. Tout en bas de la liste des sections : « Les mots de Diem ».','settings'],
   ['v3.6 · Pages harmonisées','Même en-tête et mêmes espacements sur toutes les pages (compare Projets, Habitudes et Statistiques).','projects']];
- const K='diem.demo36.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const K='diem.demo37.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+ if(MINI){if(BC)BC.onmessage=e=>{if(e.data&&e.data.show)show(e.data.show)};return}
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
  #demopanel.min{width:auto;max-height:none}#demopanel.min .dpbody{display:none}
@@ -47,7 +49,7 @@
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='plan')startRitual('plan',today());
-  if(window.innerWidth<760){min=true;draw()}
+  if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
  function draw(){
   const n=Object.values(st).filter(v=>v==='ok').length,pb=Object.values(st).filter(v=>v==='ko').length;
@@ -59,8 +61,8 @@
  }
  box.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.stopPropagation();const d=b.dataset.d;
   if(d==='tog'){min=!min;draw()}
-  if(d==='show')show(b.dataset.k);
+  if(d==='show'){show(b.dataset.k);if(BC)BC.postMessage({show:b.dataset.k})}
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['diem.v1','diem.demo','diem.demo36.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo','diem.demo37.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diem · démo sur 3 écrans</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;background:#e9e7e2;font:14px Inter,system-ui,sans-serif;color:#222}
+.wrap{max-width:1500px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:14px}
+.dev{display:flex;flex-direction:column;gap:6px;align-items:center}
+.dev small{color:#6b675f}
+.shell{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);background:#fff}
+.shell iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+.low{display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+</style></head><body><div class="wrap">
+<div class="dev"><small>Ordinateur · 1440 px (le panneau « à tester » est ici)</small><div class="shell" id="s1"><iframe id="f1" src="app.html" title="Ordinateur"></iframe></div></div>
+<div class="low">
+<div class="dev"><small>Tablette · 820 px</small><div class="shell" id="s2"><iframe id="f2" src="app.html?mini=1" title="Tablette"></iframe></div></div>
+<div class="dev"><small>Téléphone · 390 px</small><div class="shell" id="s3"><iframe id="f3" src="app.html?mini=1" title="Téléphone"></iframe></div></div>
+</div></div>
+<script>
+const SZ={s1:[1440,900],s2:[820,1100],s3:[390,844]};
+function fit(){const W=Math.min(innerWidth-24,1476);
+ const k1=Math.min(1,W/1440),low=Math.max(260,Math.min(W,innerWidth-24)),k2=Math.min(.62,(low*.58)/820),k3=Math.min(.78,(low*.34)/390);
+ const set=(id,k)=>{const [w,h]=SZ[id],s=document.getElementById(id),f=s.firstElementChild;f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+k+')';s.style.width=w*k+'px';s.style.height=h*k+'px'};
+ set('s1',k1);set('s2',k2);set('s3',k3)}
+addEventListener('resize',fit);fit();
+</script></body></html>

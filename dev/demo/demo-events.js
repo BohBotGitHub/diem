@@ -34,3 +34,12 @@
  });
 
 })();
+// démo sur 3 écrans : un changement fait par l'utilisateur sur un écran se retrouve sur les autres (stockage partagé ; les cadres se rechargent)
+(function(){
+ if(window.parent===window||!window.BroadcastChannel)return;
+ const bc=new BroadcastChannel('diem-demo-sync');let last=0,t;
+ try{const v=sessionStorage.getItem('dsv');if(v){sessionStorage.removeItem('dsv');setTimeout(()=>{try{go(v)}catch(e){}},900)}}catch(e){}
+ const ping=e=>{if(e.target.closest&&e.target.closest('#demopanel'))return;clearTimeout(t);t=setTimeout(()=>bc.postMessage({view:typeof view==='string'?view:null}),900)};
+ addEventListener('pointerup',ping,true);addEventListener('keyup',ping,true);
+ bc.onmessage=e=>{if(Date.now()-last<3000)return;last=Date.now();try{if(e.data&&e.data.view)sessionStorage.setItem('dsv',e.data.view)}catch(x){}setTimeout(()=>location.reload(),150)};
+})();
