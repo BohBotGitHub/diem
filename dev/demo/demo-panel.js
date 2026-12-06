@@ -2,6 +2,7 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['v3.7 · Durées des sous-tâches','Ouvre une tâche : chaque sous-tâche a sa petite durée ; dès qu’il y en a une, la durée de la tâche devient leur somme (la liste de durée est alors grisée, avec l’explication). Pareil dans une routine, et une sous-tâche transformée en tâche garde sa durée.','today'],
   ['v3.7 · Lampe d’or','Toutes les actions du Génie (Affiner, Organiser, découper…) et la pastille « catégorie devinée » ont la même lampe dorée, plus d’étoiles ni de baguettes.','today'],
   ['v3.7 · Une pastille par niveau','Sur les tuiles : le pilier est une pastille colorée, le domaine un carré en gras, la catégorie un rond. « Foyer » ne ressemble plus à « Gestion › Administratif ».','today'],
   ['v3.7 · Arbre plus lisible','Même Arbre, libellés plus gros et plus foncés, traits plus épais, contours clairs autour du texte.','tree'],

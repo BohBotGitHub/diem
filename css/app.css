@@ -2114,3 +2114,9 @@ button .logo.glogo.ic{width:20px;height:20px}
 button:has(>svg.ic){display:inline-flex;align-items:center;gap:7px}
 button>svg.ic{width:17px;height:17px;flex:none}
 button.pri>svg.logo.glogo,button.pri>.logo.glogo{filter:grayscale(1) brightness(2.4)}
+/* Design · durée d'une sous-tâche : petite liste discrète, même place dans la tâche, la routine et la fiche */
+select.subest{width:auto;min-height:26px;padding:0 6px;font-size:12px;border-radius:99px;color:var(--mute);background:transparent;border:1px solid transparent;margin-left:auto;flex:none;cursor:pointer;appearance:none;text-align:center}
+select.subest.on{color:var(--ink);border-color:var(--line)}
+.sub:hover select.subest,select.subest:focus{border-color:var(--line)}
+.sub select.subest+.play,.sub select.subest+.x{margin-left:4px}
+select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowed}
