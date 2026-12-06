@@ -72,14 +72,14 @@ const IC={
  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
  today:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
-const ico=n=>IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
+const ico=n=>n==='lamp'?LAMP_SVG.replace('class="logo glogo"','class="logo glogo ic"'):IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
 // action → icône (selon data-act, et data-to pour les déplacements)
 function icoFor(b){
  const a=b.dataset.act,to=b.dataset.to;
  if(['sheetmv','mv'].includes(a))return to==='backlog'?'tray':'next';
  return ({play:'play',focusnext:'play',tobacklog:'tray',rolltomorrow:'next',mvday:'next',mvall:'next',rm:'trash',rmsheet:'trash',del:'trash',rolldrop:'trash',nodedelask:'trash',nodedelgo:'trash',open:'open',
-  plan:'sunrise',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',keep:'pin',phare:'star',ritback:'left',ritnext:'right',ritauto:'wand',ritunblock:'x',
-  pushtodo:'send',refine:'spark',aisplit:'cut',ritai:'spark',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
+  plan:'sunrise',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',keep:'pin',phare:'star',ritback:'left',ritnext:'right',ritauto:'lamp',ritunblock:'x',
+  pushtodo:'send',refine:'lamp',aisplit:'lamp',ritai:'lamp',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
   tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check',
   projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',tpledit:'edit',recsheet:'edit'})[a]||'';
 }
