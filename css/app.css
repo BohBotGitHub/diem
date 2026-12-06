@@ -602,7 +602,7 @@ form.add:focus-within .addhint{display:block}
 .rollm:hover{background:var(--panel2);color:var(--ink)}
 /* rituels : citations, heures, énergie, piliers, phare */
 .quote{margin:4px 0 18px;padding:14px 18px;border-left:3px solid var(--acc);background:var(--panel2);border-radius:0 10px 10px 0}
-.quote blockquote{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.5;font-style:italic}
+.quote blockquote{margin:0;font-size:18px;line-height:1.5;font-style:italic}
 .quote figcaption{margin-top:8px;font-size:13px;color:var(--mute)}
 .quote figcaption span{font-style:italic}
 .hoursrow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
@@ -2058,7 +2058,7 @@ button.ionly .ic{width:16px;height:16px}
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
 
 /* mantra du jour : une ligne discrète en haut d’Aujourd’hui */
-.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:var(--mute)}
+.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-style:italic;font-size:14px;color:var(--mute)}
 .mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
 .mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
 /* ===== Design c3 · une seule échelle d'espacement : 18 px sous l'en-tête, 28 px entre deux sections, titres de section identiques ===== */
@@ -2089,3 +2089,34 @@ button.ionly .ic{width:16px;height:16px}
 .set .grid2>label>select{width:auto;max-width:60%;min-height:36px;margin:0 0 0 auto;flex:none}
 .set .grid2>label>input[type=number]{width:64px;min-height:36px;text-align:center;margin:0}
 .set .slist2+.grid2{margin-top:0;border-top:1px solid var(--line)}
+/* Design · un style par niveau (pilier, domaine, catégorie), commun aux tuiles et à l'Arbre */
+.chip.l0{font-weight:700;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.chip.l0::before{width:9px;height:9px}
+.chip.l1{font-weight:600}
+.chip.l1::before{border-radius:2px;width:9px;height:9px}
+.chip.l2::before{width:7px;height:7px}
+.chip.pc.l0{margin:0 -4px}
+/* Design · Arbre : libellés plus lisibles (contour clair, texte plus foncé, un peu plus gros), même halo à tous les niveaux */
+.tvl{fill:color-mix(in srgb,var(--c,var(--ink)) 45%,var(--ink));font-size:16px;font-weight:550;paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.tvl.d1{font-size:24px;font-weight:750;fill:color-mix(in srgb,var(--c,var(--ink)) 62%,var(--ink));stroke-width:7px}
+.tvl.d2{font-size:18px;font-weight:700;fill:color-mix(in srgb,var(--c,var(--ink)) 55%,var(--ink));stroke-width:6px}
+.tvc{fill:var(--ink);font-weight:600}
+.tvstar .tvorb{stroke-opacity:.6}
+/* Design · boutons du Génie en icône seule (libellé en info-bulle), même taille que les autres */
+.genie.gonly span{display:none}
+.genie.gonly{display:inline-flex;align-items:center;justify-content:center;padding:0;width:34px;min-width:34px;height:34px;min-height:34px}
+@media (pointer:coarse){.genie.gonly{width:40px;min-width:40px;height:40px;min-height:40px}}
+/* Design · identité du Génie (lampe d'or) : un seul dessin, une seule teinte dorée, même taille dans les boutons et les pastilles */
+.logo.glogo.ic{width:18px;height:18px;flex:none;vertical-align:-3px}
+.chip.pc .glogo.ic{width:15px;height:15px;margin-left:2px;vertical-align:-3px}
+button .logo.glogo.ic{width:20px;height:20px}
+/* Design · icône dans un bouton : une seule taille et un seul alignement, où qu'elle soit posée (règle de secours commune) */
+button:has(>svg.ic){display:inline-flex;align-items:center;gap:7px}
+button>svg.ic{width:17px;height:17px;flex:none}
+button.pri>svg.logo.glogo,button.pri>.logo.glogo{filter:grayscale(1) brightness(2.4)}
+/* Design · durée d'une sous-tâche : petite liste discrète, même place dans la tâche, la routine et la fiche */
+select.subest{width:auto;min-height:26px;padding:0 6px;font-size:12px;border-radius:99px;color:var(--mute);background:transparent;border:1px solid transparent;margin-left:auto;flex:none;cursor:pointer;appearance:none;text-align:center}
+select.subest.on{color:var(--ink);border-color:var(--line)}
+.sub:hover select.subest,select.subest:focus{border-color:var(--line)}
+.sub select.subest+.play,.sub select.subest+.x{margin-left:4px}
+select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowed}

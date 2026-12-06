@@ -34,9 +34,9 @@ function treeSvg(){
  let paths='',dots='',labels='';const placed=[];
  for(const it of items){
   const par=it.n.parent?byId.get(it.n.parent):null,col=esc(it.n.color||'#888');
-  paths+=`<path d="${link(par?par.a:it.a,par?par.r:0,it.a,it.r)}" stroke="${col}" stroke-width="${[0,3.2,2.1,1.4][it.depth]}" stroke-opacity="${[1,.95,.8,.6][it.depth]}" stroke-linecap="round" fill="none" pathLength="1"/>`;
+  paths+=`<path d="${link(par?par.a:it.a,par?par.r:0,it.a,it.r)}" stroke="${col}" stroke-width="${[0,4.2,2.8,1.8][it.depth]}" stroke-opacity="${[1,.95,.8,.6][it.depth]}" stroke-linecap="round" fill="none" pathLength="1"/>`;
   const [x,y]=P2(it.a,it.r),sel=treeSel===it.n.id;
-  dots+=`<g class="tvn${sel?' sel':''}" data-act="tvsel" data-id="${esc(it.n.id)}"><circle cx="${x}" cy="${y}" r="${sel?11:[0,8,6,5][it.depth]+4}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${it.depth===3?Math.min(8,4.5+Math.sqrt(cnt[it.n.id]||0)*1.4):[0,7.5,5.5][it.depth]}" fill="${col}"${sel?' stroke="var(--ink)" stroke-width="2.5"':' stroke="var(--panel)" stroke-width="1.5"'}/>${it.leaf&&it.depth<3&&kids(it.n.id).length?`<circle cx="${x}" cy="${y}" r="${[0,12,10][it.depth]}" fill="none" stroke="${col}" stroke-dasharray="3 3"/>`:''}</g>`;
+  dots+=`<g class="tvn${sel?' sel':''}" data-act="tvsel" data-id="${esc(it.n.id)}"><circle cx="${x}" cy="${y}" r="${sel?11:[0,8,6,5][it.depth]+4}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${it.depth===3?Math.min(9,5.5+Math.sqrt(cnt[it.n.id]||0)*1.4):[0,9,6.5][it.depth]}" fill="${col}"${sel?' stroke="var(--ink)" stroke-width="2.5"':' stroke="var(--panel)" stroke-width="1.5"'}/>${it.leaf&&it.depth<3&&kids(it.n.id).length?`<circle cx="${x}" cy="${y}" r="${[0,12,10][it.depth]}" fill="none" stroke="${col}" stroke-dasharray="3 3"/>`:''}</g>`;
   const name=esc(it.n.name)+(cnt[it.n.id]&&it.depth===3?` <tspan class="tvc">(${cnt[it.n.id]})</tspan>`:'');
   if(it.leaf){
    // libellés toujours horizontaux, ancrés du côté où ils partent

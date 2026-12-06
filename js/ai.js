@@ -205,4 +205,4 @@ function genieHere(){
  if(ad){const tx=(document.querySelector('[data-adtitle]')||{}).value||'';if(tx.trim()){closeModal();return genieAsk('add',tx)}}
  if(view==='week')return genieAsk('week');if(view==='backlog')return genieAsk('backlog');if(view==='habits')return genieAsk('habits');
  return genieAsk('day')}
-const genieBtn=(where,id,label)=>`<button class="genie" data-act="genie" data-w="${where}"${id?` data-id="${id}"`:''} title="${label} · G">${LAMP_SVG}<span>${label}</span></button>`;
+const genieBtn=(where,id,label,only)=>`<button class="genie${only?' gonly':''}" data-act="genie" data-w="${where}"${id?` data-id="${id}"`:''} title="${label} · G">${LAMP_SVG}<span>${label}</span></button>`;

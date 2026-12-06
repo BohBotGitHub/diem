@@ -51,7 +51,8 @@ document.addEventListener('click',async e=>{
   case'recatpick':recatPick(b.dataset.k);break;
   case'adfree':{const dd=b.dataset.day,pre=undoSnap();S.days[dd]=S.days[dd]||{};S.days[dd].adFree=!S.days[dd].adFree;if(!S.days[dd].adFree)delete S.days[dd].adFree;undoCommit(pre,'adfree');save();render();queueFlow();toast(S.days[dd]&&S.days[dd].adFree?'Disponible : les tâches du jour viennent s’y placer':'Journée entière repassée en occupé');break}
   case'hbnew':hbEdit(null);break;
-  case'hbedit':hbEdit(b.dataset.h);break;
+  case'hbedit':case'hbopen':hbEdit(b.dataset.h);break;
+  case'hbdelq':hbDraft=H(b.dataset.h);hbDelete();break;
   case'hbtog':hbToggle(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
   case'hbadd':hbAdd(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
   case'hbset':if(hbDraft){const k=b.dataset.k;hbDraft[k]=b.dataset.v;if(k==='freq'&&hbDraft.freq==='week')hbDraft.toDay=false;hbEditRender()}break;
@@ -79,7 +80,7 @@ document.addEventListener('click',async e=>{
   case'unblock':{const t=T(modalTask);if(t){clearBlock(t);openTask(t.id)}break}
   case'pushtodo':{const t=T(id);if(t)pushTodo(t);break}
   case'subtotask':{closeModal();const t=subToTask(b.dataset.tid,b.dataset.s);if(t){save();render();toast('« '+t.title+' » est devenue une tâche · ⌘/Ctrl Z pour annuler')}break}
-  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
+  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else{t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);subsSync(t,true)}save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
   case'objtoggle':{const o=S.objectives.find(o=>o.id===id);if(o){o.done=!o.done;save();render();if(ritual)renderRitual()}break}
   case'objdel':S.objectives=S.objectives.filter(o=>o.id!==id);S.tasks.forEach(t=>{if(t.objId===id)t.objId=null});save();render();if(ritual)renderRitual();break;
   case'objcarry':{const o=S.objectives.find(o=>o.id===id);if(o){S.objectives.push({id:uid(),week:monday(ritual.day),title:o.title,done:false});save();renderRitual()}break}
@@ -118,7 +119,7 @@ document.addEventListener('click',async e=>{
   case'pkok':{if(pick&&pick.sel!==undefined){const f=pick.onPick,v=pick.sel;f(v)}break}
   case'pickcat':e.stopPropagation&&e.stopPropagation();pickTaskCat(id,false);break;
   case'pickcatm':if(b.dataset.tg){const tg=b.dataset.tg,src=ficheSrc(tg);if(src)openPicker({title:'Catégorie de « '+(tplTitle(src)||'la tâche')+' »',current:src.channel,suggest:[ruleFor(tplTitle(src)||'')].filter(Boolean),noneLabel:'Sans catégorie',onPick:to=>ficheSet(tg,'channel',to)});break}pickTaskCat(id,true);break;
-  case'tplsubd':{const src=ficheSrc(b.dataset.tg);if(src)ficheSet(b.dataset.tg,'subs',(src.subs||[]).filter((_,i)=>i!==+b.dataset.i));break}
+  case'tplsubd':{const src=ficheSrc(b.dataset.tg);if(src)ficheSet(b.dataset.tg,'subsDel',+b.dataset.i);break}
   case'openmodel':{const m=tplOf(T(id));if(!m)break;closeModal();if(isHabit(m))hbEdit(m.id);else recSheet(m.id);break}
   case'nodeadd':{const n=nodeAdd(id);closeModal();if(n){treeSel=n.id;if(treeFocus===null&&view==='tree'&&treeMode!=='list'){}}render();if(n)setTimeout(()=>{const i=document.querySelector(`[data-nn="${n.id}"]`);if(i){i.focus();i.select()}},50);break}
   case'nodedel':closeModal();nodeDelAsk(id);break;
@@ -290,6 +291,8 @@ document.addEventListener('change',async e=>{
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
  if(el.matches('[data-mselest]')){if(el.value!==''){const pre=undoSnap();mselAct('est:'+el.value);undoCommit(pre,'mselact')}return}
+ if(el.dataset.subest){const [tid,sid]=el.dataset.subest.split('|'),t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(s){if(+el.value>0)s.est=+el.value;else delete s.est;subsSync(t,true);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}return}
+ if(el.dataset.subestt){const tg=el.dataset.subestt,i=+el.dataset.i,src=ficheSrc(tg);if(src){const a=(src.subs||[]).map((_,j)=>+(src.subsEst||[])[j]||0);a[i]=+el.value||0;ficheSet(tg,'subsEst',a)}return}
  if(el.dataset.durset){const t=T(el.dataset.durset);if(t){setEst(t,+el.value||0);if(ritual)renderRitual();render()}return}
  if(el.dataset.jobcal){S.settings.jobCals=Object.assign({},S.settings.jobCals||{},{[el.dataset.jobcal]:el.value});save();render();return}
  if(el.dataset.jh){const dd=el.dataset.d,[a,b2]=String(el.value||'').split(':').map(Number);if(!isNaN(a)){S.days[dd]=Object.assign(S.days[dd]||{},{[el.dataset.jh==='s'?'js':'je']:a+(b2||0)/60});save();render();if(ritual)renderRitual()}return}
@@ -407,12 +410,12 @@ document.addEventListener('drop',async e=>{
  if(src[0]==='todo'){const x=(todo.tasks[src[1]]||[]).find(x=>x.id===src[2]);if(!x)return;t=importTodo(src[1],x,dz==='backlog'?null:dz.startsWith('day:')?dz.slice(4):(z.dataset.day||cur))}
  else if(src[0]==='sub'){const p=T(src[1]),s=p&&(p.subtasks||[]).find(x=>x.id===src[2]);if(!s)return;
   // sur une autre tâche (moitié droite) : elle y devient sous-tâche
-  const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs){const q=T(hs.dataset.id);hs.classList.remove('dropsub');if(q&&q!==p){p.subtasks=p.subtasks.filter(x=>x!==s);q.subtasks=q.subtasks||[];q.subtasks.push(s);subShow(q.id);save();render();toast('Sous-tâche déplacée dans « '+q.title+' »');return}}
+  const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs){const q=T(hs.dataset.id);hs.classList.remove('dropsub');if(q&&q!==p){p.subtasks=p.subtasks.filter(x=>x!==s);q.subtasks=q.subtasks||[];q.subtasks.push(s);subsSync(p,true);subsSync(q,true);subShow(q.id);save();render();toast('Sous-tâche déplacée dans « '+q.title+' »');return}}
   // ailleurs : elle devient une tâche à part entière, à l'endroit du dépôt
   t=subToTask(p.id,s.id,true);src[0]='task';src[1]=t.id;toast('« '+s.t+' » est devenue une tâche')}
  else t=T(src[1]);
  if(!t)return;
- {const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs&&src[0]==='task'&&hs.dataset.id!==t.id){const p=T(hs.dataset.id);hs.classList.remove('dropsub');if(p){if(t.subtasks&&t.subtasks.length){toast('Cette tâche a déjà des sous-tâches : impossible d’en faire une sous-tâche');render();return}p.subtasks=p.subtasks||[];p.subtasks.push({id:uid(),t:t.title,d:!!t.done});subShow(p.id);deleteTask(t.id);save();render();toast('Devenue sous-tâche de « '+p.title+' » · ⌘/Ctrl Z pour annuler');return}}}
+ {const hs=e.target.closest('.card.dropsub')||document.querySelector('#main .card.dropsub');if(hs&&src[0]==='task'&&hs.dataset.id!==t.id){const p=T(hs.dataset.id);hs.classList.remove('dropsub');if(p){if(t.subtasks&&t.subtasks.length){toast('Cette tâche a déjà des sous-tâches : impossible d’en faire une sous-tâche');render();return}p.subtasks=p.subtasks||[];p.subtasks.push(Object.assign({id:uid(),t:t.title,d:!!t.done},t.est?{est:t.est}:{}));subsSync(p,true);subShow(p.id);deleteTask(t.id);save();render();toast('Devenue sous-tâche de « '+p.title+' » · ⌘/Ctrl Z pour annuler');return}}}
  if(src[0]!=='todo'&&msel.size>1&&msel.has(t.id)){const grp=mselOrdered([...msel]);msel.clear();renderMsel();return dropGroup(grp,z,dz,e)}
  if(dz==='cal'){const dd=z.dataset.day||cur,dt=parseYmd(dd);dt.setMinutes(calMinute(z,e.clientY));t.pinned=true;if(t.day!==dd)t.order=nextOrder(dd);const p=setBlock(t,dt,true);syncOrder(dd);save();render();await p;return}
  if(z.dataset.pz){const to=z.dataset.pz;moveTask(t.id,to);toast(to==='backlog'?'Dans Plus tard':'Repoussée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));if(ritual)renderRitual();return}

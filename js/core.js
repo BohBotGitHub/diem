@@ -296,8 +296,8 @@ function rolloverAll(to){
  save();render();
 }
 // une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
-function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);
- const t=autoCat(newTask({title:s.t,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,catAuto:1,proj:p.proj||null,prio:loose?'':p.prio||'',day:loose?null:p.day||null,order:loose?0:(p.order||0)+.5}));
+function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);if(typeof subsSync==='function')subsSync(p,true);
+ const t=autoCat(newTask({title:s.t,est:subEst(s)||0,done:!!s.d,doneAt:s.d?Date.now():null,channel:p.channel,catAuto:1,proj:p.proj||null,prio:loose?'':p.prio||'',day:loose?null:p.day||null,order:loose?0:(p.order||0)+.5}));
  S.tasks.push(t);if(!loose){if(t.day)renorm(t.day);if(t.proj&&p.po!=null){projTasks(t.proj,false).filter(x=>x!==t).forEach(x=>{if(x.po>p.po)x.po++});t.po=p.po+1}}
  else if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;
  return t}
@@ -438,6 +438,13 @@ function quickPreview(txt){const q=parseQuick(txt||'');if(!q.title)return '';con
 
 // durées proposées : de 5 en 5 min jusqu'à 1 h, de 15 en 15 min jusqu'à 2 h 30, puis de 30 en 30 min jusqu'à 8 h
 const DUR_OPTS=[...Array.from({length:12},(_,i)=>5*(i+1)),...Array.from({length:6},(_,i)=>75+15*i),...Array.from({length:11},(_,i)=>180+30*i)];
+// durées des sous-tâches (R44) : dès qu'une sous-tâche a une durée, leur somme est le temps estimé de la tâche
+const subEst=s=>Math.max(0,+(s&&s.est)||0);
+const subsSum=t=>(t.subtasks||[]).reduce((a,s)=>a+subEst(s),0);
+const hasSubEst=t=>(t.subtasks||[]).some(s=>subEst(s)>0);
+const tplSubsSum=src=>(src.subsEst||[]).reduce((a,n)=>a+(+n||0),0);
+const estLocked=v=>v.subtasks?hasSubEst(v):tplSubsSum(v)>0;
+const estLockMsg='La durée est la somme des durées des sous-tâches (retire-les pour la fixer à la main).';
 const durOpts=v=>{const a=DUR_OPTS.slice();if(v&&!a.includes(v)){a.push(v);a.sort((x,y)=>x-y)}return a};
 // les champs d'une tâche : mêmes libellés, mêmes icônes et même ordre dans le menu rapide (clic droit), le menu de la sélection et la fiche
 const TFIELDS={est:['Durée','clock'],day:['Jour','cal'],time:['Heure','calendar'],due:['Échéance','bell'],prio:['Priorité','tag'],cat:['Catégorie','tree'],proj:['Projet','folder'],recur:['Répéter','next'],where:['Lieu','home'],actual:['Temps passé','clock']};
@@ -450,7 +457,7 @@ const tfl=k=>TFIELDS[k][0];
    Rattachement (règle unique, choix de Jonathan le 5/12) : une tâche a au plus UN parent : un projet (proj), OU une routine /
    tâche récurrente (recurId), OU une habitude (habitId). Donc pas de projet dans un modèle. Champs inchangés : les anciens appareils les lisent.
    Une routine peut être rattachée à une habitude (r.habit) : la cocher coche l'habitude ce jour-là. */
-const TPL_KEYS=['est','channel','prio','where','dueIn','notes','subs'];
+const TPL_KEYS=['est','channel','prio','where','dueIn','notes','subs','subsEst','subsDel'];
 const isHabit=src=>!!src&&src.name!=null&&src.title==null;
 const tplTitle=src=>isHabit(src)?src.name:src.title;
 const tplOf=t=>!t?null:(t.recurId&&(S.recurring||[]).find(r=>r.id===t.recurId))||(t.habitId&&(S.habits||[]).find(h=>h.id===t.habitId))||null;
@@ -465,18 +472,22 @@ const tplDue=(src,day)=>src&&day&&src.dueIn!=null&&src.dueIn!==''?addDays(day,+s
 const projPo=pid=>Math.max(-1,...S.tasks.filter(x=>x.proj===pid&&x.po!=null).map(x=>x.po))+1;
 // une tâche née d'un modèle : ses paramètres, puis ce qui est propre à cette tâche (jour, ordre, lien…)
 function tplTask(src,day,extra){
- const t=newTask(Object.assign({title:tplTitle(src),est:src.est||0,channel:src.channel||null,prio:src.prio||'',where:src.where||'',notes:src.notes||'',day,due:tplDue(src,day),subtasks:(src.subs||[]).map(x=>({id:uid(),t:x,d:false}))},extra||{}));
+ const t=newTask(Object.assign({title:tplTitle(src),est:tplSubsSum(src)||src.est||0,channel:src.channel||null,prio:src.prio||'',where:src.where||'',notes:src.notes||'',day,due:tplDue(src,day),subtasks:(src.subs||[]).map((x,i)=>{const e=+(src.subsEst||[])[i]||0;return e>0?{id:uid(),t:x,d:false,est:e}:{id:uid(),t:x,d:false}})},extra||{}));
  return t}
 // les paramètres d'une tâche, pour en faire un modèle (tâche → tâche récurrente, routine → habitude…)
 function tplFrom(o){const out={est:o.est||0,channel:o.channel||null,prio:o.prio||'',where:o.where||'',notes:o.notes||'',subs:o.subtasks?o.subtasks.map(s=>s.t):(o.subs||[]).slice()};
+ out.subsEst=o.subtasks?o.subtasks.map(subEst):(o.subsEst||[]).slice();if(!out.subsEst.some(n=>n>0))delete out.subsEst;else out.est=out.subsEst.reduce((a,n)=>a+(+n||0),0);
  if(o.dueIn!=null)out.dueIn=o.dueIn;else if(o.due&&o.day&&o.due>=o.day)out.dueIn=Math.round((parseYmd(o.due)-parseYmd(o.day))/864e5);return out}
 // changer un paramètre d'un modèle (valeur venue de la fiche)
 function tplPut(src,k,v){
  if(k==='title'){const x=String(v||'');if(isHabit(src))src.name=x;else src.title=x.trim()||src.title}
- else if(k==='est')src.est=Math.max(0,+v||0);else if(k==='channel')src.channel=v||null;else if(k==='prio')src.prio=v||'';else if(k==='where')src.where=v||'';
- else if(k==='notes')src.notes=v||'';else if(k==='subs')src.subs=(v||[]).map(x=>String(x).trim()).filter(Boolean);
+ else if(k==='est'){if(!tplSubsSum(src))src.est=Math.max(0,+v||0)}else if(k==='channel')src.channel=v||null;else if(k==='prio')src.prio=v||'';else if(k==='where')src.where=v||'';
+ else if(k==='notes')src.notes=v||'';else if(k==='subs'){src.subs=(v||[]).map(x=>String(x).trim()).filter(Boolean);if(src.subsEst)src.subsEst=src.subsEst.slice(0,src.subs.length)}
+ else if(k==='subsDel'){const i=+v;src.subs=(src.subs||[]).filter((_,j)=>j!==i);if(src.subsEst)src.subsEst=src.subsEst.filter((_,j)=>j!==i)}
+ else if(k==='subsEst'){src.subsEst=(v||[]).map(n=>Math.max(0,+n||0))}
  else if(k==='dueIn'){if(v===''||v==null)delete src.dueIn;else src.dueIn=Math.max(0,+v||0)}
- else if(k==='habit'){if(v)src.habit=v;else delete src.habit}}
+ else if(k==='habit'){if(v)src.habit=v;else delete src.habit}
+ if(k==='subs'||k==='subsDel'||k==='subsEst'){if(src.subsEst&&!src.subsEst.some(n=>n>0))delete src.subsEst;const s=tplSubsSum(src);if(s>0)src.est=s}}
 // les tâches à venir, pas encore faites, suivent le modèle (old = le modèle avant le changement)
 function tplPush(src,keys,old){const t0=today();old=old||{};
  for(const t of tplTasks(src)){if(t.done||!t.day||t.day<t0)continue;
@@ -488,8 +499,8 @@ function tplPush(src,keys,old){const t0=today();old=old||{};
    else if(k==='where')t.where=src.where||'';
    else if(k==='dueIn')t.due=tplDue(src,t.day);
    else if(k==='notes'){if(!t.notes||t.notes===(old.notes||''))t.notes=src.notes||''}
-   else if(k==='subs'){const prev=t.subtasks||[];t.subtasks=(src.subs||[]).map(x=>prev.find(s=>s.t===x)||{id:uid(),t:x,d:false})}}}}
-const durSelect=(t,cls)=>`<select class="dursel ${cls||''}" data-durset="${t.id}" aria-label="Durée estimée"><option value="0" ${t.est?'':'selected'}>${t.est?'—':'Durée…'}</option>${durOpts(t.est).map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
+   else if(k==='subs'||k==='subsEst'||k==='subsDel'){const prev=t.subtasks||[];t.subtasks=(src.subs||[]).map((x,i)=>{const p=prev.find(s=>s.t===x)||{id:uid(),t:x,d:false},e=+(src.subsEst||[])[i]||0;if(e>0)p.est=e;else delete p.est;return p});if(hasSubEst(t))t.est=subsSum(t);else if(src.est)t.est=src.est}}}}
+const durSelect=(t,cls)=>`<select class="dursel ${cls||''}" data-durset="${t.id}" aria-label="Durée estimée"${hasSubEst(t)?` disabled title="${estLockMsg}"`:''}><option value="0" ${t.est?'':'selected'}>${t.est?'—':'Durée…'}</option>${durOpts(t.est).map(v=>`<option value="${v}" ${v===t.est?'selected':''}>${fmtMin(v)}</option>`).join('')}</select>`;
 
 // où va une nouvelle tâche : en haut, en bas, ou à la place choisie par le Génie (priorité et échéance)
 function placeNew(t){const pos=S.settings.addPos||'bottom';if(!t.day||pos==='bottom')return;

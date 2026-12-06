@@ -2421,9 +2421,9 @@ def _(c):
     pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];
       S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}""")
     tick(pg, 200)
-    # clic droit sur une habitude : son éditeur, avec les flèches d’ordre
+    # clic droit sur une habitude : son menu rapide (flèches d’ordre, fiche, pause, suppression)
     pg.click('#main .hbcard[data-hb="h2"] .hbname', button='right'); tick(pg, 150)
-    assert pg.locator('#modal:not(.hidden) .hbed').count() == 1
+    assert pg.locator('#modal:not(.hidden) [data-act="hbopen"]').count() == 1 and pg.locator('#modal:not(.hidden) .hbed').count() == 0
     pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
     assert st(pg, "S.habits.slice().sort((a,b)=>a.order-b.order)[0].id") == 'h2'
     # glisser une routine à la souris, par n’importe où sur la ligne
@@ -3017,7 +3017,7 @@ def _(c):
     assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
     # boutons de l'écran : même style
     pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
-    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm|sm'
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly|sm ionly'
     assert not errs, errs; ctx.close()
 
 
@@ -3053,6 +3053,37 @@ def _(c):
     assert pg.locator('#pickov').count() == 0
     r = st(pg, "[S.tasks.find(t=>t.id==='x5').channel,S.tasks.find(t=>t.id==='x6').channel,S.archive.find(a=>a.id==='a2').c].join('|')")
     assert 'vieux' not in r and not any(not x for x in r.split('|')), r
+    assert not errs, errs; ctx.close()
+
+
+@test('v3.7 : durées des sous-tâches — la somme fixe le temps estimé, durée verrouillée, modèles et « sous-tâche en tâche » les reprennent')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{const S=window.diem.state;S.tasks=[{id:'q1',title:'Préparer le dossier',channel:null,day:today(),est:30,done:false,subtasks:[{id:'s1',t:'Imprimer',d:false},{id:'s2',t:'Relire',d:false}],order:1}];window.diem.save();openTask('q1')}""")
+    pg.wait_for_timeout(300)
+    pg.select_option('[data-subest="q1|s1"]', '10'); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks[0].est") == 10 and st(pg, "S.tasks[0].subtasks[0].est") == 10
+    pg.select_option('[data-subest="q1|s2"]', '15'); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks[0].est") == 25
+    assert pg.locator('#modal select[data-f="est"][disabled]').count() == 1, 'durée verrouillée'
+    pg.evaluate("()=>setEst(window.diem.state.tasks[0],60)"); pg.wait_for_timeout(100)
+    assert st(pg, "S.tasks[0].est") == 25, 'la durée à la main est refusée'
+    # une sous-tâche devient une tâche : elle garde sa durée, la somme baisse
+    pg.evaluate("()=>{closeModal();subToTask('q1','s2')}"); pg.wait_for_timeout(150)
+    assert st(pg, "S.tasks.find(t=>t.title==='Relire').est") == 15 and st(pg, "S.tasks.find(t=>t.id==='q1').est") == 10
+    # retirer la dernière durée libère la durée de la tâche
+    pg.evaluate("()=>{const t=window.diem.state.tasks.find(t=>t.id==='q1');delete t.subtasks[0].est;setEst(t,40)}"); pg.wait_for_timeout(100)
+    assert st(pg, "S.tasks.find(t=>t.id==='q1').est") == 40
+    # un modèle (routine) : durées par sous-tâche, somme, transmises aux tâches créées
+    pg.evaluate("""()=>{const S=window.diem.state;const r={id:'rr1',title:'Ménage',rule:'manual',from:today(),skip:[],est:0,kind:'pack',subs:['Salon','Cuisine'],subsEst:[]};S.recurring=[r];tplPut(r,'subsEst',[20,10]);window.diem.save()}""")
+    assert st(pg, "S.recurring[0].est") == 30
+    pg.evaluate("()=>{tplPut(window.diem.state.recurring[0],'est',99)}")
+    assert st(pg, "S.recurring[0].est") == 30, 'durée du modèle verrouillée'
+    pg.evaluate("()=>{const t=tplTask(window.diem.state.recurring[0],today());window.diem.state.tasks.push(t)}")
+    assert st(pg, "S.tasks.at(-1).est") == 30 and st(pg, "S.tasks.at(-1).subtasks.map(s=>s.est).join(',')") == '20,10'
+    pg.evaluate("()=>tplPut(window.diem.state.recurring[0],'subsDel',0)")
+    assert st(pg, "S.recurring[0].subs.join(',')") == 'Cuisine' and st(pg, "S.recurring[0].subsEst.join(',')") == '10' and st(pg, "S.recurring[0].est") == 10
     assert not errs, errs; ctx.close()
 
 
