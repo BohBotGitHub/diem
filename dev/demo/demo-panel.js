@@ -1,6 +1,12 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const ITEMS=[
+  ['v3.7 · Lampe d’or','Toutes les actions du Génie (Affiner, Organiser, découper…) et la pastille « catégorie devinée » ont la même lampe dorée, plus d’étoiles ni de baguettes.','today'],
+  ['v3.7 · Une pastille par niveau','Sur les tuiles : le pilier est une pastille colorée, le domaine un carré en gras, la catégorie un rond. « Foyer » ne ressemble plus à « Gestion › Administratif ».','today'],
+  ['v3.7 · Arbre plus lisible','Même Arbre, libellés plus gros et plus foncés, traits plus épais, contours clairs autour du texte.','tree'],
+  ['v3.7 · Boutons en icône','Routines, tâches récurrentes : bouton « + » (nom en info-bulle) ; projets : « Plan d’attaque » en icône.','habits'],
+  ['v3.7 · Clic droit sur une habitude','Menu rapide : ordre, ouvrir la fiche, pause, sélectionner plusieurs, supprimer.','habits'],
+  ['v3.7 · Mantra','Même police que le reste de l’appli, en italique discret.','today'],
   ['v3.6 · À classer','Les tâches sans catégorie sont regroupées par titre : « Classer » une ligne range d’un coup toutes les tâches du même titre.','recat'],
   ['v3.6 · Fiche unique','Habitudes & routines : ouvre une routine, une tâche récurrente ou une habitude. C’est la même fiche qu’une tâche (durée, échéance, priorité, catégorie, puis le rythme).','fiche'],
   ['v3.6 · Mantra du jour','En haut d’Aujourd’hui, une phrase du jour, à l’essai : Garder ou Refuser (Réglages › Apparence).','today'],

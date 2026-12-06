@@ -2421,9 +2421,9 @@ def _(c):
     pg.evaluate("""()=>{S.habits=[{id:'h1',name:'Lire',kind:'build',freq:'daily',icon:'book',log:{},skip:[],created:Date.now(),order:1},{id:'h2',name:'Courir',kind:'build',freq:'daily',icon:'spark',log:{},skip:[],created:Date.now(),order:2}];
       S.recurring.push({id:'R1',title:'Arroser',rule:'daily',from:today(),skip:[],est:10},{id:'R2',title:'Courrier',rule:'daily',from:today(),skip:[],est:5});genRecurring();save();go('habits')}""")
     tick(pg, 200)
-    # clic droit sur une habitude : son éditeur, avec les flèches d’ordre
+    # clic droit sur une habitude : son menu rapide (flèches d’ordre, fiche, pause, suppression)
     pg.click('#main .hbcard[data-hb="h2"] .hbname', button='right'); tick(pg, 150)
-    assert pg.locator('#modal:not(.hidden) .hbed').count() == 1
+    assert pg.locator('#modal:not(.hidden) [data-act="hbopen"]').count() == 1 and pg.locator('#modal:not(.hidden) .hbed').count() == 0
     pg.click('#modal [data-act="srtmv"][data-d="top"]'); tick(pg, 150)
     assert st(pg, "S.habits.slice().sort((a,b)=>a.order-b.order)[0].id") == 'h2'
     # glisser une routine à la souris, par n’importe où sur la ligne

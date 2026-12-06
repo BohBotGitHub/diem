@@ -29,7 +29,7 @@ function itemMenu(it){
  if(typeof msel!=='undefined'&&msel.size>1&&msel.has(it.id)&&it.kind===mselKind){if(it.kind==='task')taskSheet(mselOrdered([...msel]));else selSheet();return true}
  if(it.kind==='task')taskSheet(it.id);
  else if(it.kind==='rec')recSheet(it.id);
- else if(it.kind==='hab')hbEdit(it.id);
+ else if(it.kind==='hab')hbSheet(it.id);
  else if(it.kind==='tpl')editTpl(it.id);
  else if(it.kind==='proj')projSheet(it.id);
  else if(it.kind==='sub')subSheet(it.tid,it.id);
@@ -56,6 +56,14 @@ function mvRowHtml(i,n,attrs,acts,titles){if(i<0||n<2)return '';
 function sortRow(k,id){const ids=sortIds(k,id);return mvRowHtml(ids.indexOf(id),ids.length,`data-k="${k}" data-id="${esc(id)}"`)}
 
 // menu d'un projet (clic droit ou appui long sur le projet)
+// menu rapide d'une habitude : la fiche, la pause, la sélection, la suppression
+function hbSheet(id){const h=H(id);if(!h)return;
+ showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(h.name)}</h2><div class="menu">
+  ${sortRow('hab',h.id)}
+  <button data-act="hbopen" data-h="${esc(h.id)}">Ouvrir la fiche</button>
+  <button data-act="hbpz" data-h="${esc(h.id)}">${h.paused?'Reprendre':'Mettre en pause'}</button>
+  ${selManyBtn('hab',h.id)}
+  <button class="danger" data-act="hbdelq" data-h="${esc(h.id)}">Supprimer l’habitude</button></div></div>`)}
 function projSheet(id){const p=proj(id);if(!p)return;
  showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(p.name)}</h2><div class="menu">
   ${p.done?'':sortRow('proj',p.id)}

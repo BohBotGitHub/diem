@@ -51,7 +51,8 @@ document.addEventListener('click',async e=>{
   case'recatpick':recatPick(b.dataset.k);break;
   case'adfree':{const dd=b.dataset.day,pre=undoSnap();S.days[dd]=S.days[dd]||{};S.days[dd].adFree=!S.days[dd].adFree;if(!S.days[dd].adFree)delete S.days[dd].adFree;undoCommit(pre,'adfree');save();render();queueFlow();toast(S.days[dd]&&S.days[dd].adFree?'Disponible : les tâches du jour viennent s’y placer':'Journée entière repassée en occupé');break}
   case'hbnew':hbEdit(null);break;
-  case'hbedit':hbEdit(b.dataset.h);break;
+  case'hbedit':case'hbopen':hbEdit(b.dataset.h);break;
+  case'hbdelq':hbDraft=H(b.dataset.h);hbDelete();break;
   case'hbtog':hbToggle(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
   case'hbadd':hbAdd(b.dataset.h,b.dataset.day);if(ritual)renderRitual();break;
   case'hbset':if(hbDraft){const k=b.dataset.k;hbDraft[k]=b.dataset.v;if(k==='freq'&&hbDraft.freq==='week')hbDraft.toDay=false;hbEditRender()}break;
