@@ -67,7 +67,13 @@ function stamp(){
  const lim=now-60*864e5;for(const k in S.deleted)if(S.deleted[k]<lim)delete S.deleted[k];
  snap=next;
 }
-function mergeState(L,R){
+// braindump et discussion du Génie écrits sur deux appareils : fusion ligne par ligne / message par message, au lieu de « le plus récent écrase l'autre ».
+// base = l'état au dernier passage de synchro sur cet appareil : une ligne qui y était et qu'un côté a retirée est retirée ; une ligne ajoutée d'un côté est gardée.
+function mergeLines(b,l,r){const B=new Set(b),L=new Set(l),R=new Set(r);const out=l.filter(x=>!(B.has(x)&&!R.has(x)));for(const x of r)if(!L.has(x)&&!B.has(x))out.push(x);return out}
+const dumpLines=s=>(s||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+const chatKey=m=>(m&&m.at||0)+'|'+(m&&m.role||'');
+const mergeBase=()=>({dump:S.dump||'',chat:(S.chat||[]).map(chatKey)});
+function mergeState(L,R,base){
  // fusion élément par élément : pour chaque tâche, objectif, jour… la version la plus récente gagne ; les suppressions sont respectées
  const out=Object.assign({},L),del=Object.assign({},L.deleted||{});
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
@@ -81,6 +87,12 @@ function mergeState(L,R){
   for(const k of new Set([...Object.keys(ls),...Object.keys(rs)])){const lu=lsu['set.'+k]||0,ru=rsu['set.'+k]||0;
    if(!(k in ls))st[k]=rs[k];else if(!(k in rs))st[k]=ls[k];else if(ru>lu){st[k]=rs[k];out.su['set.'+k]=ru}else if(lu>ru){st[k]=ls[k];out.su['set.'+k]=lu}else st[k]=(out.settings||{})[k]!==undefined?out.settings[k]:ls[k]}
   out.settings=st}
+ if(base){const lu=(L.su||{}),ru=(R.su||{});
+  if(typeof base.dump==='string'&&(L.dump||'')!==(R.dump||'')&&(L.dump||'')!==base.dump&&(R.dump||'')!==base.dump){
+   out.dump=mergeLines(dumpLines(base.dump),dumpLines(L.dump),dumpLines(R.dump)).join('\n');out.su.dump=Math.max(lu.dump||0,ru.dump||0)}
+  if(Array.isArray(base.chat)){const bk=base.chat.join(),lk=(L.chat||[]).map(chatKey),rk=(R.chat||[]).map(chatKey);
+   if(lk.join()!==rk.join()&&lk.join()!==bk&&rk.join()!==bk){const all=new Map();[...(L.chat||[]),...(R.chat||[])].forEach(m=>all.set(chatKey(m),m));
+    const keep=new Set(mergeLines(base.chat,lk,rk));out.chat=[...all.values()].filter(m=>keep.has(chatKey(m))).sort((a,b)=>(a.at||0)-(b.at||0)).slice(-30);out.su.chat=Math.max(lu.chat||0,ru.chat||0)}}}
  // la clé Claude n'est jamais effacée par un appareil qui ne l'a pas encore
  out.settings=Object.assign({},out.settings||{});if(!(out.settings.aiKey||'').trim())out.settings.aiKey=((L.settings||{}).aiKey||(R.settings||{}).aiKey||'');
  out.deleted=del;out.seeded=true;return out;

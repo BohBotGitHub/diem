@@ -1482,6 +1482,7 @@ def _(c):
     assert st(pg, "S.tasks.filter(t=>t.auto==='mail'&&t.day===today()).length") == 1
     pg.evaluate("()=>mailWatch()"); pg.wait_for_timeout(300)
     assert st(pg, "S.tasks.filter(t=>t.auto==='mail').length") == 1, 'tâche en double'
+    assert st(pg, "!!T('gmail-'+today())"), 'numéro fixe par jour (PC et téléphone retombent sur la même)'
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
     assert pg.locator('[data-act="mailstop"][data-k="g"]').count() == 1
     assert not errs, errs; ctx.close()
@@ -3313,6 +3314,21 @@ def _(c):
     assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1, 'le toucher n’ouvre pas le menu'
     pg.locator('#modal [data-act="open"]').first.tap(); tick(pg, 200)
     assert pg.locator('#modal:not(.hidden) [data-f="day"]').count() == 1, 'pas de fiche depuis le menu'
+    assert not errs, errs; ctx.close()
+
+@test('7/12 : braindump et discussion du Génie écrits sur deux appareils : rien n’est perdu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    r = pg.evaluate("""()=>{const base={tasks:[],recurring:[],objectives:[],templates:[],channels:[],projects:[],days:{},weeks:{},settings:{},deleted:{}};
+      const B={dump:'a\\nb',chat:['1|user','2|assistant']};
+      const L=Object.assign({},base,{dump:'a\\nb\\nc',chat:[{at:1,role:'user',text:'x'},{at:2,role:'assistant',text:'y'},{at:3,role:'user',text:'pc'}],su:{dump:300,chat:300}});
+      const R=Object.assign({},base,{dump:'b\\nd',chat:[{at:1,role:'user',text:'x'},{at:2,role:'assistant',text:'y'},{at:4,role:'user',text:'tel'}],su:{dump:200,chat:200}});
+      const m=mergeState(L,R,B),m2=mergeState(L,R);
+      const same=mergeState(Object.assign({},base,{dump:'a\\nb',su:{}}),R,B);
+      return [m.dump,m.chat.map(x=>x.text).join(','),m2.dump,same.dump]}""")
+    assert r == ['b\nc\nd', 'x,y,pc,tel', 'a\nb\nc', 'b\nd'], r
+    # synchro : la base est notée sur l'appareil
+    assert pg.evaluate("()=>typeof mergeBase==='function'&&mergeBase().dump===(S.dump||'')")
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):

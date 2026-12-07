@@ -81,10 +81,12 @@ async function unreadCount(){let n=0;
  return n}
 async function mailWatch(){
  const th=+(S.settings.mailThresh??20);if(!th||!mailOn())return;
- const d=today();if(S.tasks.some(t=>t.auto==='mail'&&!t.done&&t.day&&t.day<=d)||(S.days[d]||{}).mailAuto)return;
+ const d=today();if(gTok()&&typeof syncTried!=='undefined'&&!syncTried){setTimeout(mailWatch,5000);return} // attendre la première synchro : l'autre appareil l'a peut-être déjà créée
+ if(S.tasks.some(t=>t.auto==='mail'&&!t.done&&t.day&&t.day<=d)||(S.days[d]||{}).mailAuto)return;
  const n=await unreadCount();if(n<th)return;
  S.days[d]=Object.assign(S.days[d]||{},{mailAuto:true});
- S.tasks.push(newTask({title:'Lire mes mails ('+n+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));
+ if(T('gmail-'+d))return; // numéro fixe par jour : le PC et le téléphone retombent sur la même tâche à la synchro
+ S.tasks.push(newTask({id:'gmail-'+d,title:'Lire mes mails ('+n+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));
  save();render();toast(n+' mails non lus : tâche « Lire mes mails » ajoutée');
 }
 setTimeout(mailWatch,4000);setInterval(mailWatch,30*60000);
