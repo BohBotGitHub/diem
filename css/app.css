@@ -2141,3 +2141,8 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .pipbody{cursor:pointer}
 /* Semaine : la liste d'un jour occupe toute la colonne (on peut lâcher dans le vide du bas) */
 .wcol>.list[data-drop]{flex:1 1 auto;min-height:60px}
+/* Design · Statistiques : les valeurs au-dessus des barres restent sur une ligne, centrées sur leur barre (téléphone compris) */
+.wkb b{white-space:nowrap;left:50%;transform:translateX(-50%)}
+@media (max-width:520px){.wkb b{font-size:10px}.wkb:nth-last-child(n+6) b{display:none}}
+/* Design · Projets au téléphone : date de fin, Terminé, Génie et corbeille tiennent sur une seule ligne */
+@media (max-width:520px){.projhead{gap:6px}.projend input{width:128px;padding-left:6px;padding-right:4px;font-size:13px}.projhead .projdel{width:34px;min-width:34px;height:34px;min-height:34px;padding:0}.projhead .genie.gonly{width:34px;min-width:34px;height:34px;min-height:34px}}

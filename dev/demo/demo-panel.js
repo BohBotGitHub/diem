@@ -2,6 +2,8 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['7/12 · Statistiques au téléphone','Rétrécis la fenêtre (ou ouvre sur téléphone) : les valeurs au-dessus des barres « Temps suivi par semaine » tiennent sur une ligne, centrées sur leur barre.','stats'],
+  ['7/12 · Projets au téléphone','Date de fin, Terminé, lampe et corbeille tiennent sur une seule ligne sous le titre du projet.','projects'],
   ['7/12 · La clôture reporte à demain','Clôture la journée jusqu’au bout (« Journée terminée ») : tout ce qui n’est pas coché passe à demain, en tête de liste, comme le report automatique du matin. Habitudes et routines non faites ne sont pas recopiées, elles reviennent à leur jour.','shutdown'],
   ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer la valise » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
   ['7/12 · Enchaîner les focus','Tâche finie dans le focus : il reste ouvert et propose la suivante, « Lancer le focus » ou « Revenir à la journée ». La petite fenêtre flottante (Chrome, Edge) propose aussi la suivante.','focusone'],
