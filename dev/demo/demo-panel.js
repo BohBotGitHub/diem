@@ -12,7 +12,7 @@
   ['7/12 · Fenêtre flottante','Un clic n’importe où dans la petite fenêtre (hors boutons) ramène dans Diem (Chrome, Edge sur ordinateur, pas dans la démo intégrée).','today'],
   ['7/12 · Plus d’habitude en double','Corrigé à la source : la tâche d’une habitude ou d’une routine a désormais un numéro fixe par jour, donc PC et téléphone retombent sur la même au lieu d’en créer deux ; le report du soir ne la recopie plus. Les anciens doublons s’effacent seuls : ici « 5 min de piano » était en double, il n’en reste qu’une.','today'],
   ['7/12 · Toucher = le menu','Au téléphone : touche une tâche (ou une habitude, une routine) : son menu s’ouvre, comme le clic droit ; « Ouvrir la fiche » y est.','today'],
-  ['7/12 · Appui long = glisser','Au téléphone : garde le doigt sur une tâche, elle se soulève : glisse-la ailleurs (ou lâche-la sur place : le menu).','today'],
+  ['7/12 · Appui long = glisser, sans menu en plus','Au téléphone : garde le doigt sur une tâche, elle se soulève : glisse-la ailleurs, le menu ne s’ouvre PAS en même temps. Lâchée sur place sans bouger : là seulement, le menu.','today'],
   ['7/12 · Glisser vers un autre jour','Semaine : glisse une tâche vers un autre jour, à la souris ou au doigt (au téléphone, tiens-la près du bord : on passe au jour suivant).','week'],
   ['7/12 · Lâcher dans le vide','Semaine : lâche une tâche dans le vide en bas d’une colonne, elle va dans ce jour. Aujourd’hui : lâchée sous la dernière tâche, elle passe en dernier.','week'],
   ['7/12 · Changer le jour','Ouvre une tâche de routine et change son jour : elle part vraiment, sans rester en double. Une tâche à heure fixe garde son heure. Menu rapide : « Autre jour » (calendrier).','week'],

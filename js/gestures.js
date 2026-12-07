@@ -89,9 +89,10 @@ function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===s
    on le glisse pour le déplacer (autre jour, autre place, projet…), ou on le lâche sur place pour son menu. */
 let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne doit pas ouvrir l'élément par-dessus
 let touchHeld=0; // moment où un appui long a soulevé un élément (le balayage jour ± l'ignore)
+let touchStartAt=0,gestAt=0; // début du toucher en cours ; dernier glisser / réordonnancement (le toucher qui suit ne doit rien ouvrir)
 let dragBegin=null; // fourni par le moteur du glisser plus bas
 const LIFT_MS=400;
-(function(){let lp=null,hold=null,tpid=null,lastTouch=0;
+(function(){let lp=null,hold=null,tpid=null,lastTouch=0,touchOn=false;
  const clear=()=>{if(lp){clearTimeout(lp.t);lp=null}};
  const drop=()=>{if(hold){hold.it.el.classList.remove('lifted');hold=null}};
  const start=(el,x,y,touch)=>{clear();if(!el.closest||el.closest(GEST_SKIP+',[data-tgrip],[data-sgrip]')||!itemAt(el))return;
@@ -106,7 +107,7 @@ const LIFT_MS=400;
   touchHeld=Date.now();it.el.classList.add('lifted')}
  const move=(x,y)=>{if(lp&&Math.abs(x-lp.x)+Math.abs(y-lp.y)>10)clear()};
  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){tpid=e.pointerId;lastTouch=Date.now()}},true);
- document.addEventListener('touchstart',e=>{lastTouch=Date.now();if(e.touches.length!==1){drop();return clear()}const t=e.touches[0];start(e.target,t.clientX,t.clientY,true)},{passive:true});
+ document.addEventListener('touchstart',e=>{touchOn=true;lastTouch=touchStartAt=Date.now();if(e.touches.length!==1){drop();return clear()}const t=e.touches[0];start(e.target,t.clientX,t.clientY,true)},{passive:true});
  document.addEventListener('touchmove',e=>{const t=e.touches[0];if(!t)return;move(t.clientX,t.clientY);
   // soulevé : le doigt déplace l'élément, la page ne défile pas
   if(hold||document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow')){if(e.cancelable)e.preventDefault()}
@@ -114,8 +115,8 @@ const LIFT_MS=400;
    if(h.dsrc&&dragBegin)dragBegin(h.dsrc,tpid,h.x,h.y);
    else if(h.sort&&!SRT)SRT={box:h.sort.box,it:h.sort.it,x0:h.x,y0:h.y,pid:tpid,on:false}}},{passive:false});
  // lâché sans bouger : le menu de l'élément
- document.addEventListener('touchend',()=>{clear();if(hold){const it=hold.it;drop();lpSheetAt=Date.now();itemMenu(it)}});
- document.addEventListener('touchcancel',()=>{clear();drop()});
+ document.addEventListener('touchend',e=>{if(!e.touches||!e.touches.length)touchOn=false;clear();if(hold){const it=hold.it;drop();if(gestAt>=touchStartAt||document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow'))return;lpSheetAt=Date.now();itemMenu(it)}});
+ document.addEventListener('touchcancel',()=>{touchOn=false;clear();drop()});
  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;start(e.target,e.clientX,e.clientY,false)});
  document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')move(e.clientX,e.clientY)});
  document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')clear()});
@@ -125,7 +126,7 @@ const LIFT_MS=400;
  document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
   if(Date.now()-lpSheetAt<900){e.preventDefault();return} // le téléphone envoie aussi un clic droit après l'appui long : le menu est déjà là
   const it=itemAt(e.target);if(!it)return;e.preventDefault();
-  if(hold||lp||Date.now()-lastTouch<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
+  if(hold||lp||touchOn||Date.now()-lastTouch<1500||Date.now()-gestAt<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
   clear();itemMenu(it)});
 })();
 
@@ -135,6 +136,8 @@ const LIFT_MS=400;
  document.addEventListener('pointerdown',e=>{ptr=e.pointerType||'mouse'},true);
  document.addEventListener('click',e=>{if(ptr==='mouse'||e.defaultPrevented||!e.target.closest)return;
   if(typeof lpMode!=='undefined'&&lpMode&&msel.size)return;
+  // ce toucher a soulevé ou glissé un élément : il a déjà fait son travail, pas de menu en plus
+  if(touchHeld>=touchStartAt||gestAt>=touchStartAt||Date.now()-lpSheetAt<900){e.preventDefault();e.stopPropagation();return}
   if(e.target.closest(GEST_SKIP+',[data-tgrip],[data-sgrip],#modal,.focus'))return;
   const it=itemAt(e.target);if(!it||it.kind==='proj')return;
   e.preventDefault();e.stopPropagation();itemMenu(it)},true);
@@ -160,7 +163,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
  dragBegin=(src,pid,x,y)=>{if(G)return;G={src,mouse:false,id:pid,x,y,on:false,dt:null,ghost:null,dx:0,dy:0}};
  document.addEventListener('pointermove',e=>{if(!G||e.pointerId!==G.id)return;const x=e.clientX,y=e.clientY;
   if(!G.on){if(Math.hypot(x-G.x,y-G.y)<5){if(!G.mouse)e.preventDefault();return}
-   G.on=true;G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
+   G.on=true;if(!G.mouse)gestAt=Date.now();G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
    const r=G.src.getBoundingClientRect(),gh=G.src.cloneNode(true);gh.classList.add('touchghost');gh.classList.remove('dragging');{const id=(G.src.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){gh.classList.add('dragmulti');gh.setAttribute('data-n',msel.size)}}
    gh.style.width=r.width+'px';G.dx=G.x-r.left;G.dy=G.y-r.top;document.body.appendChild(gh);G.ghost=gh;document.body.classList.add('touchdrag');if(!G.mouse)try{navigator.vibrate&&navigator.vibrate(10)}catch(err){}}
   e.preventDefault();G.ghost.style.transform=`translate(${x-G.dx}px,${y-G.dy}px)`;
@@ -174,7 +177,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
   const dir=x<r.left+m?-1:x>r.right-m?1:0;if(!dir){G.hsAt=0;return}const now=Date.now();if(!G.hsAt){G.hsAt=now;return}if(now-G.hsAt<450)return;G.hsAt=now;
   const col=hs.firstElementChild,step=col?col.getBoundingClientRect().width+(parseFloat(getComputedStyle(hs).columnGap)||0):r.width*.8;
   hs.scrollBy({left:dir*step,behavior:lvMotion()?'smooth':'auto'})}
- const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
+ const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;if(t.on&&!t.mouse)gestAt=Date.now();clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
   if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
   const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
   fire(t.src.isConnected?t.src:document.body,'dragend',e.clientX,e.clientY,t.dt);
@@ -193,9 +196,9 @@ let SRT=null;
   else if(mouse&&!(e.ctrlKey||e.metaKey||e.shiftKey)){it=e.target.closest('[data-sid]');if(!it||e.target.closest(GEST_SKIP)&&it.contains(e.target.closest(GEST_SKIP)))return;const dg=e.target.closest('[data-drag]');if(dg&&it.contains(dg))return}
   const box=it&&it.closest('[data-sort]');if(!box||it.parentElement!==box)return;
   if(g)e.preventDefault();
-  SRT={box,it,x0:e.clientX,y0:e.clientY,pid:e.pointerId,on:false};
+  SRT={box,it,x0:e.clientX,y0:e.clientY,pid:e.pointerId,on:false,mouse};
   if(g)srtOn()});
- function srtOn(){SRT.on=true;SRT.it.classList.add('sorting');document.body.classList.add('sortingnow');try{getSelection().removeAllRanges()}catch(err){}}
+ function srtOn(){SRT.on=true;if(!SRT.mouse)gestAt=Date.now();SRT.it.classList.add('sorting');document.body.classList.add('sortingnow');try{getSelection().removeAllRanges()}catch(err){}}
  document.addEventListener('pointermove',e=>{if(!SRT||e.pointerId!==SRT.pid)return;
   if(!SRT.on){if(Math.hypot(e.clientX-SRT.x0,e.clientY-SRT.y0)<5)return;srtOn()}
   e.preventDefault();const {box,it}=SRT;

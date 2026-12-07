@@ -3251,6 +3251,9 @@ def _(c):
         T_('touchEnd'); pg.wait_for_timeout(300)
         assert pg.evaluate("()=>T('wk1').day") == tgt, (w, pg.evaluate("()=>T('wk1').day"), tgt)
         assert pg.locator('#modal:not(.hidden)').count() == 0, (w, 'un menu s’est ouvert après le glisser')
+        # comme un vrai téléphone : après le glisser, il peut encore envoyer un clic et un clic droit sur la tâche lâchée
+        pg.evaluate("()=>{const c=document.querySelector('#main .card[data-id=\"wk1\"] .ctitle');c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));c.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}"); tick(pg, 150)
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (w, 'appui long : le menu s’ouvre en plus du glisser')
         assert pg.evaluate("()=>view") == 'week', (w, 'le glisser a changé de semaine')
         assert pg.locator('.lifted,.touchghost').count() == 0
         assert not errs, errs; ctx.close()
