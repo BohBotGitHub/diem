@@ -2332,12 +2332,13 @@ def _(c):
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
     assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').getAttribute('aria-label')") == 'Reprendre'
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
-    assert st(pg, f"T('{id}').done") and st(pg, "!pipWin")
+    # terminée dans la petite fenêtre : elle propose la suivante (▶), comme le grand focus
+    id2 = st(pg, "dayTasks(today()).filter(t=>!t.done&&!t.evId)[0].id")
+    assert st(pg, f"T('{id}').done") and st(pg, "!!pipWin") and st(pg, f"{P}.querySelector('[data-pa=next]')!==null")
+    assert id2 in st(pg, "focusNext.next") and pg.locator('#focus .fnextgo').count() == 1
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=next]').click()"); tick(pg, 300)
+    assert st(pg, "focusOn") == id2 and st(pg, "!!S.running") and st(pg, f"{P}.querySelector('[data-pa=done]')!==null")
     # « Quitter » le focus ferme aussi la fenêtre flottante
-    id2 = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
-    pg.evaluate(f"()=>document.getElementById('tfocus').dataset.id='{id2}'")
-    pg.click('#tfocus'); tick(pg, 300)
-    assert st(pg, "!!pipWin")
     pg.click('#focus [data-act="focusclose"]'); tick(pg, 200)
     assert st(pg, "!pipWin")
     assert not errs, errs; ctx.close()
@@ -3115,6 +3116,67 @@ def _(c):
     r = pg.evaluate("""()=>{const a=newTask({title:'Tâche inédite'}),b=newTask({title:'X',recurId:'R1'});S.recurring.find(x=>x.id==='R1').est=25;const c=newTask({title:'Y',recurId:'R1'});
       return [a.est,a.catAuto,b.est,c.est]}""")
     assert r == [15, 1, 15, 25], r
+    assert not errs, errs; ctx.close()
+
+@test('Focus : cocher une fois suffit, puis proposer la tâche suivante (7/12)')
+def _(c):
+    for w, h in ((1440, 900), (390, 800)):
+        ctx, pg, errs = new_page(c['b'], w=w, h=h, clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        ids = st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.id)")
+        assert len(ids) >= 3, ids
+        # une tâche avec une seule sous-tâche : la cocher termine la tâche (avant, il fallait cocher une 2e fois)
+        pg.evaluate(f"()=>{{const t=S.tasks.find(t=>t.id==='{ids[0]}');t.subtasks=[{{id:'s1',t:'Étape A',d:false}}];window.diem.save()}}".replace('S.tasks', 'window.diem.state.tasks'))
+        pg.evaluate(f"()=>openFocus('{ids[0]}')"); tick(pg)
+        pg.click('#focus [data-act="focussubdone"]'); tick(pg)
+        assert st(pg, f"S.tasks.find(t=>t.id==='{ids[0]}').done"), 'pas terminée en un clic'
+        # on reste dans le focus : proposition de la suivante, pas de retour à l'accueil
+        assert 'hidden' not in pg.get_attribute('#focus', 'class') and st(pg, "focusNext.next") == ids[1]
+        assert ids[1] and pg.locator('#focus .fnextcard').count() == 1
+        pg.click('#focus .fnextgo'); tick(pg)
+        assert st(pg, "focusOn") == ids[1] and st(pg, "S.running.taskId") == ids[1]
+        # sans sous-tâche : un seul clic sur la grande coche, puis la suivante proposée
+        pg.click('#focus .fdonebox [data-act="focusdone"]'); tick(pg)
+        assert st(pg, f"S.tasks.find(t=>t.id==='{ids[1]}').done") and st(pg, "focusNext.next") == ids[2]
+        # Revenir à la journée ferme le focus
+        pg.click('#focus .fnextacts [data-act="focusclose"]'); tick(pg)
+        assert 'hidden' in pg.get_attribute('#focus', 'class') and st(pg, "!focusNext")
+        # dernière sous-tâche cochée dans la liste du focus : terminée aussi
+        pg.evaluate(f"()=>{{const t=window.diem.state.tasks.find(t=>t.id==='{ids[2]}');t.subtasks=[{{id:'a',t:'Un',d:true}},{{id:'b',t:'Deux',d:false}}];window.diem.save()}}")
+        pg.evaluate(f"()=>openFocus('{ids[2]}')"); tick(pg)
+        pg.click('#focus .subs [data-act="subt"][data-s="b"]'); tick(pg)
+        assert st(pg, f"S.tasks.find(t=>t.id==='{ids[2]}').done") and st(pg, "!!focusNext")
+        pg.keyboard.press('Escape'); tick(pg)
+        assert 'hidden' in pg.get_attribute('#focus', 'class')
+        assert not errs, errs; ctx.close()
+
+@test('Habitudes et routines : jamais en double le même jour (autre appareil, report) (7/12)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const t0=today();
+      S.habits.push({id:'HD',name:'Lecture',kind:'build',freq:'daily',days:[],n:1,channel:null,icon:'book',est:20,toDay:true,paused:false,log:{},skip:[],created:Date.now(),order:9});
+      S.recurring.push({id:'RD',title:'Vaisselle',rule:'daily',from:t0,skip:[],kind:'task',est:10});
+      genRecurring();
+      const mine=S.tasks.filter(t=>t.habitId==='HD'&&t.day===t0),rm=S.tasks.filter(t=>t.recurId==='RD'&&t.day===t0);
+      // numéro fixe : un autre appareil crée la même tâche
+      const ids=[mine.length&&mine[0].id,rm.length&&rm[0].id];
+      // doublons arrivés d'un autre appareil (anciens numéros), l'un déjà fait
+      const a=JSON.parse(JSON.stringify(mine[0]));a.id='zz1';a.done=true;S.tasks.push(a);
+      const b=JSON.parse(JSON.stringify(rm[0]));b.id='zz2';S.tasks.push(b);
+      genRecurring();
+      const h=S.tasks.filter(t=>t.habitId==='HD'&&t.day===t0),rr=S.tasks.filter(t=>t.recurId==='RD'&&t.day===t0);
+      // report du soir des tâches passées : la tâche d'habitude d'hier ne vient pas doubler celle d'aujourd'hui
+      const y=addDays(t0,-1),old=newTask({title:'Lecture',habitId:'HD',day:y,est:20});S.tasks.push(old);rolloverAll(t0);
+      const h2=S.tasks.filter(t=>t.habitId==='HD'&&t.day===t0);
+      return {ids,h:h.map(t=>[t.id,t.done]),rr:rr.length,h2:h2.length,left:S.tasks.filter(t=>t.habitId==='HD'&&t.day===y).length}}""")
+    assert r['ids'][0] == 'gh-HD-' + d() and r['ids'][1] == 'gr-RD-' + d(), r
+    assert r['h'] == [['zz1', True]], r   # on garde celle qui est faite
+    assert r['rr'] == 1 and r['h2'] == 1 and r['left'] == 0, r
+    # déplacer une tâche d'habitude sur un jour qui l'a déjà : une seule reste
+    r = pg.evaluate("""()=>{const t1=addDays(today(),1),a=S.tasks.find(t=>t.habitId==='HD'&&t.day===addDays(today(),2));moveTask(a.id,t1,true);return new Promise(ok=>setTimeout(()=>ok(S.tasks.filter(t=>t.habitId==='HD'&&t.day===t1).length),20))}""")
+    tick(pg, 50)
+    assert st(pg, "S.tasks.filter(t=>t.habitId==='HD'&&t.day===addDays(today(),1)).length") == 1
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):

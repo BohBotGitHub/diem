@@ -300,10 +300,21 @@ function ritNext(){
 }
 
 /* ---------- mode focus ---------- */
+// tâche terminée dans le focus : on reste dans le focus et on propose de lancer la suivante (au lieu de revenir à la journée)
+let focusNext=null; // {done: id de la tâche finie, next: id de la suivante ou null}
+const focusNextTask=skip=>dayTasks(today()).find(t=>!t.done&&t.id!==skip&&!t.evId)||null;
+function focusAfterDone(id){const nx=focusNextTask(id);focusOn=null;focusSub=null;focusMin=null;focusNext={done:id,next:nx?nx.id:null};renderFocus();render();
+ setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}
+function focusNextHtml(){const d=T(focusNext.done),n=focusNext.next&&T(focusNext.next),c=n&&ch(n.channel);
+ return `<div class="fwrap fnextwrap"><div class="ftop"><span class="ftopacts"><button class="sm ghost" data-act="focusclose" title="Revenir à la journée" aria-label="Revenir à la journée">${ico('x')}<span class="fl">Quitter</span></button></span></div>
+ <div class="fnext"><div class="fsub">${d?'« '+esc(d.title)+' » terminée':'Terminée'}</div>
+ ${n?`<h1 class="ftitle">Bravo ! On enchaîne ?</h1><div class="fnextcard">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<b>${esc(n.title)}</b>${n.est?`<span class="mute">${fmtMin(n.est)}</span>`:''}</div>
+ <div class="fnextacts"><button class="pri big fnextgo" data-act="openfocus" data-id="${n.id}">${ico('play')} Lancer le focus</button><button class="ghost" data-act="focusclose">Revenir à la journée</button></div>`
+ :`<h1 class="ftitle">Bravo ! Tout est fait pour aujourd’hui.</h1><div class="fnextacts"><button class="pri big fnextgo" data-act="focusclose">Revenir à la journée</button></div>`}</div></div>`}
 function openFocus(id,sub){
  const t=T(id);if(!t)return;
  if(!$('#modal').classList.contains('hidden')){$('#modal').classList.add('hidden');modalTask=null;ritual=null}
- focusOn=id;const fs=sub&&t.subtasks.find(x=>x.id===sub)||t.subtasks.find(x=>!x.d);focusSub=fs?fs.id:null;const fresh=!S.running||S.running.taskId!==id;if(fresh){startTimer(id);chime(523)}activate(t);renderFocus();if(fresh)breathe();
+ focusNext=null;focusOn=id;const fs=sub&&t.subtasks.find(x=>x.id===sub)||t.subtasks.find(x=>!x.d);focusSub=fs?fs.id:null;const fresh=!S.running||S.running.taskId!==id;if(fresh){startTimer(id);chime(523)}activate(t);renderFocus();if(fresh)breathe();
  // la fenêtre flottante s'ouvre toute seule : le navigateur l'autorise seulement juste après un clic ou une touche (le geste qui lance le focus)
  if(pipOk()&&(!navigator.userActivation||navigator.userActivation.isActive))focusPip(id,true);
 }
@@ -345,6 +356,7 @@ function lampSvg(t,run){
 function renderFocus(){
  if(pipWin)setTimeout(pipRender,0);
  const el=$('#focus');
+ if(!focusOn&&focusNext&&T(focusNext.done)){el.classList.remove('hidden');el.classList.add('lamp');el.innerHTML=focusNextHtml();return}
  if(!focusOn){el.classList.add('hidden');return}
  const t=T(focusOn);if(!t){focusOn=null;el.classList.add('hidden');return}
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
@@ -365,7 +377,7 @@ function renderFocus(){
 }
 
 /* ---------- focus flottant : une petite fenêtre qui reste au premier plan, par-dessus les autres applis (Chrome, Edge) ---------- */
-let pipWin=null,pipId=null;
+let pipWin=null,pipId=null,pipNext=false; // pipNext : la petite fenêtre propose la tâche suivante
 const pipOk=()=>'documentPictureInPicture' in window;
 async function focusPip(id,auto){
  if(!pipOk()){if(!auto)toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
@@ -377,7 +389,8 @@ async function focusPip(id,auto){
   d.title='Diem · focus';
   d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]');if(!b)return;const tt=T(pipId);if(!tt)return;
    if(b.dataset.pa==='timer'){if(S.running&&S.running.taskId===tt.id)stopTimer();else startTimer(tt.id);render();renderFocus();pipRender()}
-   else if(b.dataset.pa==='done'){await toggleDone(tt.id);if(focusOn===tt.id){focusOn=null;renderFocus()}pipClose();toast('Bravo !')}
+   else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
+   else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
    else if(b.dataset.pa==='back'){window.focus();if(!focusOn){focusOn=tt.id;renderFocus()}}});
   pipWin.addEventListener('pagehide',()=>{pipWin=null});
  }
@@ -386,8 +399,10 @@ async function focusPip(id,auto){
 function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
 function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
  pipWin.document.body.className='pipbody';
+ if(pipNext&&!focusOn&&focusNext&&focusNext.next===t.id){pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">Suivante : ${esc(t.title)}</div><div class="pipmain"><button class="pipb pri" data-pa="next" aria-label="Lancer le focus" title="Lancer le focus">${ico('play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`;return}
+ pipNext=false;
  pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
-function pipTick(){if(!pipWin)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
+function pipTick(){if(!pipWin||pipNext)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
 
 /* ---------- boucle d'une seconde ---------- */
 setInterval(()=>{

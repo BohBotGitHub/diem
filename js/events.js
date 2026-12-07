@@ -20,10 +20,10 @@ document.addEventListener('click',async e=>{
   case'play':openFocus(id);break;
   case'openfocus':openFocus(id);break;
   case'focusnext':{if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();const t=dayTasks(cur).find(t=>!t.done);t?openFocus(t.id):toast('Aucune tâche à faire ce jour-là');break}
-  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
+  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;focusNext=null;renderFocus();render();break;
   case'focusmin':{focusMin=focusOn;focusOn=null;renderFocus();render();break}
   case'focusmax':{const fid=id||focusMin;focusMin=null;if(fid)openFocus(fid);break}
-  case'focusdone':{genieWish();await toggleDone(id);const nx=dayTasks(cur).find(t=>!t.done);focusOn=null;renderFocus();toast(nx?'Bravo ! Prochaine : '+nx.title:'Bravo ! Tout est fait.');break}
+  case'focusdone':{genieWish();await toggleDone(id);if(pipWin&&pipId===id){const nx=focusNextTask(id);if(nx){pipId=nx.id;pipNext=true}}focusAfterDone(id);if(pipNext)pipRender();else pipClose();break}
   case'focuspip':focusPip(b.dataset.id);break;
   case'timer':if(S.running&&S.running.taskId===id){stopTimer();render()}else{startTimer(id);const tt=T(id);if(tt)activate(tt)}renderFocus();break;
   case'prev':cur=addDays(cur,-1);render();daySlide(-1);break;
@@ -80,7 +80,10 @@ document.addEventListener('click',async e=>{
   case'unblock':{const t=T(modalTask);if(t){clearBlock(t);openTask(t.id)}break}
   case'pushtodo':{const t=T(id);if(t)pushTodo(t);break}
   case'subtotask':{closeModal();const t=subToTask(b.dataset.tid,b.dataset.s);if(t){save();render();toast('« '+t.title+' » est devenue une tâche · ⌘/Ctrl Z pour annuler')}break}
-  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else{t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);subsSync(t,true)}save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
+  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d;
+   // dans le focus, la dernière sous-tâche cochée termine la tâche
+   if(s&&s.d&&focusOn===t.id&&!t.done&&t.subtasks.every(z=>z.d)){genieWish();await toggleDone(t.id);focusAfterDone(t.id);pipClose();break}
+   if(s&&focusOn===t.id&&focusSub===s.id&&s.d){const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null}}else{t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);subsSync(t,true)}save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
   case'objtoggle':{const o=S.objectives.find(o=>o.id===id);if(o){o.done=!o.done;save();render();if(ritual)renderRitual()}break}
   case'objdel':S.objectives=S.objectives.filter(o=>o.id!==id);S.tasks.forEach(t=>{if(t.objId===id)t.objId=null});save();render();if(ritual)renderRitual();break;
   case'objcarry':{const o=S.objectives.find(o=>o.id===id);if(o){S.objectives.push({id:uid(),week:monday(ritual.day),title:o.title,done:false});save();renderRitual()}break}
@@ -146,7 +149,10 @@ document.addEventListener('click',async e=>{
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
   case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
-  case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null;save();render();renderFocus();toast(nx?'Suivante : '+nx.t:'Toutes les sous-tâches sont faites')}break}
+  case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);
+   // dernière sous-tâche cochée : la tâche est terminée du même coup (plus besoin de cocher une 2e fois)
+   if(!nx){await toggleDone(t.id);focusAfterDone(t.id);pipClose();break}
+   focusSub=nx.id;save();render();renderFocus();toast('Suivante : '+nx.t)}break}
   case'nodue':{const t=T(modalTask);if(t){t.due=null;save();openTask(t.id)}break}
   case'tplnew':editTpl('');break;
   case'tpledit':editTpl(id);break;
@@ -553,7 +559,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('[data-pal]');if
 /* ---------- clavier ---------- */
 // sélection et rangement au clavier : Maj+↑↓ étend la sélection, ⌘/Ctrl+A tout sélectionner, Alt+↑↓ déplace la tâche, Suppr efface la sélection
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn)return;
+ if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn||focusNext)return;
  if(!['today','week','backlog','projects'].includes(view))return;
  const cs=kbCards(),ids=cs.map(c=>c.dataset.id);if(!ids.length)return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();mselReset('task');ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
@@ -563,8 +569,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.keep==='ai'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.target.form.requestSubmit()}});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else document.body.classList.remove('side-open');return}
- if(e.target.matches('input,textarea,select')||focusOn||!$('#modal').classList.contains('hidden'))return;
+ if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(focusNext){focusNext=null;renderFocus()}else document.body.classList.remove('side-open');return}
+ if(e.target.matches('input,textarea,select')||focusOn||focusNext||!$('#modal').classList.contains('hidden'))return;
  if((e.metaKey||e.ctrlKey)&&!(['d','x','enter'].includes(e.key.toLowerCase())&&kbSel))return;
  if(e.altKey)return;
  const k=e.key.toLowerCase();

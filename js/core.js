@@ -281,6 +281,8 @@ function moveTask(id,to,noRender){
   if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&!(h.skip||[]).includes(t.day))h.skip=(h.skip||[]).concat(t.day)}}
  if(t.block&&ymd(new Date(t.block.start))!==day)clearBlock(t,true);
  t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);save();if(!noRender)render();
+ // arrivée sur un jour qui a déjà la tâche de cette routine ou habitude : une seule reste (après coup, pour ne rien casser chez l'appelant)
+ if(day&&(t.habitId||t.recurId)&&S.tasks.some(x=>x!==t&&genKey(x)===genKey(t)))setTimeout(()=>{if(dedupGen()){save();render()}},0);
 }
 function deleteTask(id){
  const t=T(id);if(!t)return;
@@ -292,8 +294,9 @@ function deleteTask(id){
  S.tasks=S.tasks.filter(x=>x!==t);save();
 }
 function rolloverAll(to){
- for(const t of pastUndone()){if(t.recurId&&!recKeep(t))deleteTask(t.id);else moveTask(t.id,to,true)}
- save();render();
+ // comme le report du matin : une tâche d'habitude ou de routine passée ne se reporte pas (elle revient à son jour), sinon elle ferait doublon
+ for(const t of pastUndone()){if((t.recurId&&!recKeep(t))||t.habitId)deleteTask(t.id);else moveTask(t.id,to,true)}
+ dedupGen();save();render();
 }
 // une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
 function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);if(typeof subsSync==='function')subsSync(p,true);
@@ -362,11 +365,26 @@ function genRecurring(){
    else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;
    if(!r.channel)r.channel=catGuess(r.title);
-   S.tasks.push(tplTask(r,day,{recurId:r.id,order:recOrder(r,day)}));changed=true;
+   S.tasks.push(tplTask(r,day,{id:genId('r',r.id,day),recurId:r.id,order:recOrder(r,day)}));changed=true;
   }}
  if(typeof genHabitTasks==='function'&&genHabitTasks())changed=true;
+ if(dedupGen())changed=true;
  if(changed)save();
 }
+// tâches créées toutes seules (routine, tâche récurrente, habitude) : un numéro fixe par modèle et par jour,
+// pour que deux appareils qui la créent chacun de leur côté retombent sur la même tâche à la synchro
+function genId(k,src,day){const id='g'+k+'-'+src+'-'+day;return T(id)?uid():id}
+// une seule tâche par routine, tâche récurrente ou habitude et par jour (doublons venus d'un autre appareil ou d'un report) :
+// on garde la plus avancée (faite, en cours, sous-tâches cochées, temps passé), sinon toujours la même (numéro le plus petit)
+const genKey=t=>!t.day?null:t.habitId?'h|'+t.habitId+'|'+t.day:t.recurId?'r|'+t.recurId+'|'+t.day:null;
+function genRank(t){return [t.done?1:0,S.running&&S.running.taskId===t.id?1:0,(t.subtasks||[]).filter(s=>s.d).length,t.actual||0]}
+function dedupGen(){const keep=new Map(),drop=[];
+ for(const t of S.tasks){const k=genKey(t);if(!k)continue;const o=keep.get(k);if(!o){keep.set(k,t);continue}
+  const a=genRank(t),b=genRank(o);let c=0;for(let i=0;i<a.length&&!c;i++)c=a[i]-b[i];if(!c)c=t.id<o.id?1:-1;
+  if(c>0){drop.push(o);keep.set(k,t)}else drop.push(t)}
+ if(!drop.length)return false;
+ for(const t of drop)if(t.block)clearBlock(t,true);
+ S.tasks=S.tasks.filter(t=>!drop.includes(t));return true}
 function setRecur(t,rule,o){
  let r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
  if(!rule){
