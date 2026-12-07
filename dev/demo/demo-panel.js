@@ -7,7 +7,7 @@
   ['7/12 · Espace lance le focus','Sur Aujourd’hui, appuie sur Espace : le focus s’ouvre sur la tâche en cours (sinon la prochaine). Dans le focus, Espace = pause.','today'],
   ['7/12 · Inspire / Expire se passe','Au début du focus, un toucher ou une touche efface la respiration tout de suite ; Échap revient dans l’appli.','focusone'],
   ['7/12 · Fenêtre flottante','Un clic n’importe où dans la petite fenêtre (hors boutons) ramène dans Diem (Chrome, Edge sur ordinateur, pas dans la démo intégrée).','today'],
-  ['7/12 · Plus d’habitude en double','« 5 min de piano » était là deux fois (comme venue de deux appareils) : il n’en reste qu’une dans Aujourd’hui.','today'],
+  ['7/12 · Plus d’habitude en double','Corrigé à la source : la tâche d’une habitude ou d’une routine a désormais un numéro fixe par jour, donc PC et téléphone retombent sur la même au lieu d’en créer deux ; le report du soir ne la recopie plus. Les anciens doublons s’effacent seuls : ici « 5 min de piano » était en double, il n’en reste qu’une.','today'],
   ['7/12 · Un seul geste au doigt','Au téléphone : toucher = ouvrir ; appui long = saisir puis glisser, ou lâcher sur place pour le menu.','today'],
   ['7/12 · Glisser vers un autre jour','Semaine : glisse une tâche vers un autre jour (au bord, ça passe au jour suivant). Le menu rapide a aussi « Autre jour ».','week'],
   ['v3.7 · Durées des sous-tâches','Ouvre une tâche : chaque sous-tâche a sa petite durée ; dès qu’il y en a une, la durée de la tâche devient leur somme (la liste de durée est alors grisée, avec l’explication). Pareil dans une routine, et une sous-tâche transformée en tâche garde sa durée.','today'],
@@ -25,7 +25,10 @@
   ['v3.6 · Icônes','Lance un focus : ▶ / ⏸ qui bascule. « Aujourd’hui » = soleil, « Modifier » = crayon ; la même icône pour la même action dans tous les menus.','today'],
   ['v3.6 · Réglages allégés','Réglages : un réglage par ligne ; la Journée type tient en 5 lignes. Tout en bas de la liste des sections : « Les mots de Diem ».','settings'],
   ['v3.6 · Pages harmonisées','Même en-tête et mêmes espacements sur toutes les pages (compare Projets, Habitudes et Statistiques).','projects']];
- const K='diem.demo37.checks';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ // les coches repartent de zéro à chaque nouvelle démo : la clé dépend du contenu de la liste « à tester »
+ const K='diem.demo.checks.'+[...JSON.stringify(ITEMS)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7).toString(36);
+ try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)&&k!==K).forEach(k=>localStorage.removeItem(k))}catch(e){}
+ let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  if(MINI){if(BC)BC.onmessage=e=>{if(e.data&&e.data.show)show(e.data.show)};return}
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
@@ -73,6 +76,6 @@
   if(d==='tog'){min=!min;draw()}
   if(d==='show'){show(b.dataset.k);if(BC)BC.postMessage({show:b.dataset.k})}
   if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['diem.v1','diem.demo','diem.demo37.checks'].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo',K].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();

@@ -46,7 +46,7 @@ function hbAdd(id,d){const h=H(id);if(!h)return;
  const ex=S.tasks.find(t=>t.day===d&&habitOfTask(t)===h);
  if(ex){toast('« '+h.name+' » est déjà dans ta journée');const c=document.querySelector(`#main .card[data-id="${ex.id}"]`);if(c){c.scrollIntoView({block:'nearest'});c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),900)}return}
  const pre=undoSnap();h.skip=(h.skip||[]).filter(x=>x!==d);
- const t=autoCat(tplTask(h,d,{est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
+ const t=autoCat(tplTask(h,d,{id:genId('h',h.id,d),est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
  S.tasks.push(t);placeNew(t);undoCommit(pre,'hbadd');save();render();toast('« '+h.name+' » ajoutée à ta journée · ⌘/Ctrl Z pour annuler')}
 // tâches des habitudes « placées dans ma journée » (jours prévus, à partir d'aujourd'hui, sur 7 jours)
 function genHabitTasks(){
