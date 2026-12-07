@@ -279,8 +279,12 @@ function moveTask(id,to,noRender){
  // une tâche de routine ou d'habitude déplacée : son jour d'origine est marqué « fait ailleurs », pour qu'aucun appareil ne la recrée
  if(t.day&&day!==t.day){if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&r.rule!=='after'&&!(r.skip||[]).includes(t.day))r.skip=(r.skip||[]).concat(t.day)}
   if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&!(h.skip||[]).includes(t.day))h.skip=(h.skip||[]).concat(t.day)}}
+ // une tâche à heure fixe garde son heure le nouveau jour
+ const keep=t.pinned&&t.block&&day&&day!==t.day?new Date(t.block.start):null;
  if(t.block&&ymd(new Date(t.block.start))!==day)clearBlock(t,true);
- t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);save();if(!noRender)render();
+ t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);
+ if(keep&&typeof setBlock==='function'){const dt=parseYmd(day);dt.setHours(keep.getHours(),keep.getMinutes(),0,0);setBlock(t,dt,true)}
+ save();if(!noRender)render();
  // arrivée sur un jour qui a déjà la tâche de cette routine ou habitude : une seule reste (après coup, pour ne rien casser chez l'appelant)
  if(day&&(t.habitId||t.recurId)&&S.tasks.some(x=>x!==t&&genKey(x)===genKey(t)))setTimeout(()=>{if(dedupGen()){save();render()}},0);
 }

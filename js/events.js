@@ -309,7 +309,7 @@ document.addEventListener('change',async e=>{
    case'channel':catManual(t,el.value);t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
    case'proj':if(el.value&&!canProj(t)){toast(NOPROJ_MSG);break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=projPo(t.proj);autoCat(t);break;
    case'est':setEst(t,+el.value);break;
-   case'day':{const nd=allowedDay(t,el.value||null);if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;if(nd)t.order=nextOrder(nd);break}
+   case'day':moveTask(t.id,el.value||'backlog',true);break; // même chemin que le glisser et le menu : routine / habitude pas recréées, heure fixe gardée
    case'time':if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day)}else{t.pinned=false;if(!flowOn())clearBlock(t,true)}break;
    case'obj':t.objId=el.value||null;break;
    case'due':{t.due=el.value||null;if(t.due&&t.day&&t.day>t.due){const nd=t.due<today()?today():t.due;if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;t.order=nextOrder(nd);toast('Date prévue avancée au '+fmtDay(nd,{weekday:'long',day:'numeric'})+' pour tenir l’échéance')}break}
@@ -326,6 +326,7 @@ document.addEventListener('change',async e=>{
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
  if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
  if(el.hasAttribute('data-tips')){lsSet('diem.tips',el.checked?'on':'off');renderTip();return}
+ if(el.dataset.sheetday){const t=T(el.dataset.sheetday);if(t&&el.value&&t.day!==el.value){const pre=undoSnap();closeModal();moveTask(t.id,el.value,true);undoCommit(pre,'sheetmv');save();render();toast('Déplacée au '+fmtDay(T(t.id).day||el.value,{weekday:'long',day:'numeric',month:'short'})+' · ⌘/Ctrl Z pour annuler')}return}
  if(el.dataset.sheettime){const t=T(el.dataset.sheettime);if(t&&el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day);save();closeModal();render();toast('Heure fixée à '+el.value)}return}
  if(el.dataset.cal){S.settings.cals=S.settings.cals||{};S.settings.cals[el.dataset.cal]=el.checked;save();gEvents={};render();return}
  if(el.dataset.ncal!==undefined){const n=node(el.dataset.ncal);if(n){n.cal=el.value||null;save();relocateBlocks();toast('Agenda de « '+n.name+' » enregistré')}return}

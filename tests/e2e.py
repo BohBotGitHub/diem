@@ -540,8 +540,11 @@ def _(c):
     assert pg.locator('.mtl .card').count() == 3
     pg.evaluate("()=>window.diem.fn&&0")
     cid = pg.locator('.mtl .card').nth(1).get_attribute('data-id')
+    # v3.7 : l'appui long soulève la tâche ; lâchée sans bouger, son menu s'ouvre
     pg.evaluate(f"()=>{{const el=document.querySelector('.card[data-id=\"{cid}\"] .ctitle');const t=new Touch({{identifier:1,target:el,clientX:100,clientY:300}});el.dispatchEvent(new TouchEvent('touchstart',{{touches:[t],bubbles:true}}))}}")
     tick(pg, 600)
+    assert pg.locator(f'.card[data-id="{cid}"].lifted').count() == 1, 'la tâche ne se soulève pas'
+    pg.evaluate("()=>document.dispatchEvent(new TouchEvent('touchend',{touches:[],bubbles:true}))"); tick(pg, 100)
     assert pg.locator('.menu [data-act="mvup"]').count() == 1, 'pas de menu à l’appui long'
     pg.click('.menu [data-act="mvup"]'); tick(pg)
     assert st(pg, "dayTasks(today())[0].id") == cid
@@ -3177,6 +3180,67 @@ def _(c):
     r = pg.evaluate("""()=>{const t1=addDays(today(),1),a=S.tasks.find(t=>t.habitId==='HD'&&t.day===addDays(today(),2));moveTask(a.id,t1,true);return new Promise(ok=>setTimeout(()=>ok(S.tasks.filter(t=>t.habitId==='HD'&&t.day===t1).length),20))}""")
     tick(pg, 50)
     assert st(pg, "S.tasks.filter(t=>t.habitId==='HD'&&t.day===addDays(today(),1)).length") == 1
+@test('v3.7 : au doigt, appui long puis glisser une tâche vers un autre jour de la Semaine (tablette et téléphone)')
+def _(c):
+    for w in (820, 390):
+        ctx = c['b'].new_context(viewport={'width': w, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
+        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
+        pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.day!==today());S.tasks.push(mk({id:'wk1',title:'Lessive',day:today(),est:20,order:1}));save();go('week');render()}"); tick(pg, 200)
+        cdp = ctx.new_cdp_session(pg)
+        T_ = lambda typ, x=0, y=0: cdp.send('Input.dispatchTouchEvent', {'type': typ, 'touchPoints': [] if typ == 'touchEnd' else [{'x': x, 'y': y}]})
+        bb = pg.locator('#main .card[data-id="wk1"]').bounding_box(); sx, sy = bb['x'] + 30, bb['y'] + bb['height'] / 2
+        T_('touchStart', sx, sy); pg.wait_for_timeout(520)
+        assert pg.locator('#main .card[data-id="wk1"].lifted').count() == 1, (w, 'pas soulevée')
+        tgt = d(2)
+        if w == 820:
+            lb = pg.locator(f'#main .list[data-drop="day:{tgt}"]').bounding_box(); tx, ty = lb['x'] + lb['width'] / 2, lb['y'] + 20
+            for k in range(1, 11): T_('touchMove', sx + (tx - sx) * k / 10, sy + (ty - sy) * k / 10); pg.wait_for_timeout(25)
+        else:
+            # au téléphone, un jour à la fois : près du bord droit, la bande des jours défile
+            ex = w - 12
+            for k in range(1, 8): T_('touchMove', sx + (ex - sx) * k / 7, sy); pg.wait_for_timeout(25)
+            for _ in range(120):
+                T_("touchMove", ex, sy + (_ % 2)); pg.wait_for_timeout(40)
+                lb = pg.locator(f'#main .list[data-drop="day:{tgt}"]').bounding_box()
+                if lb and lb['x'] + lb['width'] / 2 < w * 0.6: break
+            lb = pg.locator(f'#main .list[data-drop="day:{tgt}"]').bounding_box(); tx, ty = lb['x'] + lb['width'] / 2, lb['y'] + 20
+            for k in range(1, 6): T_('touchMove', ex + (tx - ex) * k / 5, sy + (ty - sy) * k / 5); pg.wait_for_timeout(25)
+        T_('touchEnd'); pg.wait_for_timeout(300)
+        assert pg.evaluate("()=>T('wk1').day") == tgt, (w, pg.evaluate("()=>T('wk1').day"), tgt)
+        assert pg.locator('#modal:not(.hidden)').count() == 0, (w, 'un menu s’est ouvert après le glisser')
+        assert pg.evaluate("()=>view") == 'week', (w, 'le glisser a changé de semaine')
+        assert pg.locator('.lifted,.touchghost').count() == 0
+        assert not errs, errs; ctx.close()
+
+@test('v3.7 : changer le jour d’une tâche (fiche ou menu) la déplace vraiment — routine pas recréée, heure fixe gardée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{S.recurring.push({id:'R9',kind:'task',title:'Arroser',rule:'daily',from:today(),skip:[],est:10,subs:[]});genRecurring();go('week');render()}"); tick(pg, 200)
+    rid = st(pg, "S.tasks.find(t=>t.recurId==='R9'&&t.day===today()).id")
+    pg.click(f'#main .card[data-id="{rid}"] .ctitle'); tick(pg, 200)
+    pg.fill('#modal [data-f="day"]', d(2)); pg.dispatch_event('#modal [data-f="day"]', 'change'); tick(pg, 200)
+    pg.keyboard.press('Escape'); tick(pg, 200); pg.evaluate("()=>{genRecurring();render()}"); tick(pg, 200)
+    assert st(pg, f"T('{rid}').day") == d(2)
+    assert st(pg, f"S.tasks.filter(t=>t.recurId==='R9'&&t.day===today()).length") == 0, 'la routine est recréée le jour quitté'
+    assert pg.evaluate(f"()=>document.querySelector('#main .card[data-id=\"{rid}\"]').closest('.list').dataset.drop") == 'day:' + d(2)
+    # heure fixe : elle reste à 15:00 le nouveau jour
+    pg.evaluate("()=>{S.tasks.push(mk({id:'pin',title:'Appel',day:today(),est:30,order:9}));save();render()}"); tick(pg, 100)
+    pg.evaluate("()=>openTask('pin')"); tick(pg, 150)
+    pg.fill('#modal [data-f="time"]', '15:00'); pg.dispatch_event('#modal [data-f="time"]', 'change'); tick(pg, 150)
+    pg.fill('#modal [data-f="day"]', d(3)); pg.dispatch_event('#modal [data-f="day"]', 'change'); tick(pg, 200)
+    pg.keyboard.press('Escape'); tick(pg, 200)
+    r = st(pg, "[T('pin').day,T('pin').pinned,T('pin').block&&new Date(T('pin').block.start).getHours()]")
+    assert r == [d(3), True, 15], r
+    # menu rapide : « Autre jour »
+    pg.click('#main .card[data-id="pin"]', button='right'); tick(pg, 150)
+    pg.fill('#modal [data-sheetday="pin"]', d(5)); pg.dispatch_event('#modal [data-sheetday="pin"]', 'change'); tick(pg, 200)
+    assert st(pg, "T('pin').day") == d(5) and pg.locator('#modal:not(.hidden)').count() == 0
+    assert pg.evaluate("()=>undoStack.length&&undoStack[undoStack.length-1].a") == 'sheetmv'
+    pg.evaluate("()=>undoPop()"); tick(pg, 150); assert st(pg, "T('pin').day") == d(3)
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):

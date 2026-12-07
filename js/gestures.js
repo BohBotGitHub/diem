@@ -1,8 +1,8 @@
 // Diem — gestes communs : un seul code pour tous les éléments
 /* Tâches, sous-tâches, créneaux de l'agenda, tâches des projets, projets, routines, habitudes, listes :
    les mêmes gestes partout, à la souris comme au doigt.
-   - clic droit = appui long (doigt ou souris) : le menu de l'élément, le même que son bouton ⋯
-   - glisser : à la souris, on attrape l'élément n'importe où ; au doigt, par la poignée ⋮⋮ (le reste de l'écran défile)
+   - souris : clic droit = appui long = le menu de l'élément, le même que son bouton ⋯ ; on attrape l'élément n'importe où pour le glisser
+   - doigt : toucher = ouvrir ; garder le doigt = l'élément se soulève, on le glisse ou on le lâche pour son menu ; la poignée ⋮⋮ glisse tout de suite
    - plusieurs tâches : ⌘/Ctrl ou Maj + clic, ou « Sélectionner plusieurs » dans le menu
    Un correctif fait ici vaut pour tous les éléments et tous les appareils. */
 
@@ -83,17 +83,40 @@ function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===s
   <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après sa tâche</small></button>
   <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button></div></div>`)}
 
-/* ---------- clic droit = appui long ---------- */
+/* ---------- clic droit = appui long ----------
+   À la souris : appui long = clic droit = le menu.
+   Au doigt (v3.7) : UN seul geste. Toucher = ouvrir ; garder le doigt = l'élément se soulève :
+   on le glisse pour le déplacer (autre jour, autre place, projet…), ou on le lâche sur place pour son menu. */
 let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne doit pas ouvrir l'élément par-dessus
-(function(){let lp=null;
+let touchHeld=0; // moment où un appui long a soulevé un élément (le balayage jour ± l'ignore)
+let dragBegin=null; // fourni par le moteur du glisser plus bas
+const LIFT_MS=400;
+(function(){let lp=null,hold=null,tpid=null,lastTouch=0;
  const clear=()=>{if(lp){clearTimeout(lp.t);lp=null}};
- const start=(el,x,y)=>{clear();if(!el.closest||el.closest(GEST_SKIP+',[data-tgrip],[data-sgrip]')||!itemAt(el))return;
-  lp={x,y,t:setTimeout(()=>{lp=null;const it=itemAt(el);if(!it||!el.isConnected)return;lpSheetAt=Date.now();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}itemMenu(it)},480)}};
+ const drop=()=>{if(hold){hold.it.el.classList.remove('lifted');hold=null}};
+ const start=(el,x,y,touch)=>{clear();if(!el.closest||el.closest(GEST_SKIP+',[data-tgrip],[data-sgrip]')||!itemAt(el))return;
+  lp={x,y,t:setTimeout(()=>{lp=null;const it=itemAt(el);if(!it||!el.isConnected)return;try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+   if(touch){lift(it,x,y);return}
+   lpSheetAt=Date.now();itemMenu(it)},touch?LIFT_MS:480)}};
+ // l'élément se soulève : ce qu'on pourra en faire en le glissant
+ function lift(it,x,y){
+  const dsrc=it.el.matches('[data-drag]')?it.el:it.el.closest('[data-drag]');
+  const si=it.el.closest('[data-sid]'),box=si&&si.parentElement&&si.parentElement.matches('[data-sort]')?si.parentElement:null;
+  hold={it,x,y,dsrc:it.kind==='task'||it.kind==='sub'?dsrc:null,sort:box?{box,it:si}:null};
+  touchHeld=Date.now();it.el.classList.add('lifted')}
  const move=(x,y)=>{if(lp&&Math.abs(x-lp.x)+Math.abs(y-lp.y)>10)clear()};
- document.addEventListener('touchstart',e=>{if(e.touches.length!==1)return clear();const t=e.touches[0];start(e.target,t.clientX,t.clientY)},{passive:true});
- document.addEventListener('touchmove',e=>{const t=e.touches[0];if(t)move(t.clientX,t.clientY)},{passive:true});
- document.addEventListener('touchend',clear);document.addEventListener('touchcancel',clear);
- document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;start(e.target,e.clientX,e.clientY)});
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){tpid=e.pointerId;lastTouch=Date.now()}},true);
+ document.addEventListener('touchstart',e=>{lastTouch=Date.now();if(e.touches.length!==1){drop();return clear()}const t=e.touches[0];start(e.target,t.clientX,t.clientY,true)},{passive:true});
+ document.addEventListener('touchmove',e=>{const t=e.touches[0];if(!t)return;move(t.clientX,t.clientY);
+  // soulevé : le doigt déplace l'élément, la page ne défile pas
+  if(hold||document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow')){if(e.cancelable)e.preventDefault()}
+  if(hold&&Math.hypot(t.clientX-hold.x,t.clientY-hold.y)>6){const h=hold;drop();
+   if(h.dsrc&&dragBegin)dragBegin(h.dsrc,tpid,h.x,h.y);
+   else if(h.sort&&!SRT)SRT={box:h.sort.box,it:h.sort.it,x0:h.x,y0:h.y,pid:tpid,on:false}}},{passive:false});
+ // lâché sans bouger : le menu de l'élément
+ document.addEventListener('touchend',()=>{clear();if(hold){const it=hold.it;drop();lpSheetAt=Date.now();itemMenu(it)}});
+ document.addEventListener('touchcancel',()=>{clear();drop()});
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;start(e.target,e.clientX,e.clientY,false)});
  document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')move(e.clientX,e.clientY)});
  document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')clear()});
  document.addEventListener('dragstart',clear,true);
@@ -101,7 +124,9 @@ let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne d
  document.addEventListener('click',e=>{if(Date.now()-lpSheetAt<900){e.preventDefault();e.stopPropagation();lpSheetAt=0}},true);
  document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
   if(Date.now()-lpSheetAt<900){e.preventDefault();return} // le téléphone envoie aussi un clic droit après l'appui long : le menu est déjà là
-  const it=itemAt(e.target);if(!it)return;e.preventDefault();clear();itemMenu(it)});
+  const it=itemAt(e.target);if(!it)return;e.preventDefault();
+  if(hold||lp||Date.now()-lastTouch<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
+  clear();itemMenu(it)});
 })();
 
 // le clic qui suit le relâcher d'un glisser ne doit pas ouvrir l'élément (un seul clic, juste après)
@@ -113,12 +138,15 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
 (function(){let G=null;
  const fire=(el,type,x,y,dt)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(ev,'clientX',{value:x});Object.defineProperty(ev,'clientY',{value:y});Object.defineProperty(ev,'dataTransfer',{value:dt});el.dispatchEvent(ev);return ev};
  const mkDT=()=>{try{return new DataTransfer()}catch(e){const d={};return{setData:(k,v)=>{d[k]=v},getData:k=>d[k]||'',setDragImage(){},effectAllowed:'move',dropEffect:'move',types:[]}}};
+ const hscroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return n}return null};
  const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement};
  document.addEventListener('pointerdown',e=>{if(G||e.button>0)return;const mouse=e.pointerType==='mouse';let src,g=null;
   if(mouse){if(e.ctrlKey||e.metaKey||e.shiftKey)return;src=e.target.closest('[data-drag]');const sk=e.target.closest(DRAG_SKIP);if(!src||(sk&&src.contains(sk)))return;
    const s=e.target.closest('[data-sid]');if(s&&src.contains(s)&&s!==src)return}
   else{g=e.target.closest('[data-tgrip]');src=g&&g.closest('[data-drag]');if(!src)return;e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(err){}}
   G={src,mouse,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,dt:null,ghost:null,dx:0,dy:0}},{passive:false});
+ // appui long au doigt (plus haut) : l'élément soulevé se glisse avec le même moteur
+ dragBegin=(src,pid,x,y)=>{if(G)return;G={src,mouse:false,id:pid,x,y,on:false,dt:null,ghost:null,dx:0,dy:0}};
  document.addEventListener('pointermove',e=>{if(!G||e.pointerId!==G.id)return;const x=e.clientX,y=e.clientY;
   if(!G.on){if(Math.hypot(x-G.x,y-G.y)<5){if(!G.mouse)e.preventDefault();return}
    G.on=true;G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
@@ -129,7 +157,12 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
   // défilement automatique près des bords (à la souris, dragover s'en charge déjà dans la liste)
   const m=70;if(!G.mouse&&(y<m||y>innerHeight-m)){const sc=scroller(document.elementFromPoint(x,y)||document.body);if(sc)sc.scrollTop+=y<m?-14:14}},{passive:false});
   // comme le glisser natif : la cible est revue régulièrement même sans mouvement (la liste s'écarte en s'animant)
- function over(){if(!G||!G.on)return;const el=document.elementFromPoint(G.lx,G.ly);if(el)fire(el,'dragover',G.lx,G.ly,G.dt);clearTimeout(G.ti);G.ti=setTimeout(over,80)}
+ function over(){if(!G||!G.on)return;const el=document.elementFromPoint(G.lx,G.ly);if(el)fire(el,'dragover',G.lx,G.ly,G.dt);hEdge(el);clearTimeout(G.ti);G.ti=setTimeout(over,80)}
+ // de côté (la Semaine : au téléphone un jour à la fois) : tenu près du bord, la bande passe au jour suivant / précédent
+ function hEdge(el){const hs=hscroller(el)||hscroller(G.src);if(!hs)return;const r=hs.getBoundingClientRect(),m=Math.min(48,r.width/6),x=G.lx;
+  const dir=x<r.left+m?-1:x>r.right-m?1:0;if(!dir){G.hsAt=0;return}const now=Date.now();if(!G.hsAt){G.hsAt=now;return}if(now-G.hsAt<450)return;G.hsAt=now;
+  const col=hs.firstElementChild,step=col?col.getBoundingClientRect().width+(parseFloat(getComputedStyle(hs).columnGap)||0):r.width*.8;
+  hs.scrollBy({left:dir*step,behavior:lvMotion()?'smooth':'auto'})}
  const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
   if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
   const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
@@ -181,12 +214,12 @@ let SRT=null;
   const t=e.touches[0],el=e.target;
   if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn)return;
   if(t.clientX<24||t.clientX>innerWidth-24||sideScroll(el))return;
-  W={x:t.clientX,y:t.clientY,dx:0,dy:0}},{passive:true});
+  W={x:t.clientX,y:t.clientY,dx:0,dy:0,t0:Date.now()}},{passive:true});
  document.addEventListener('touchmove',e=>{if(!W)return;if(e.touches.length!==1){W=null;return}const t=e.touches[0];W.dx=t.clientX-W.x;W.dy=t.clientY-W.y;
   if(Math.abs(W.dy)>40&&Math.abs(W.dy)>Math.abs(W.dx))W=null},{passive:true}); // on fait défiler la page : ce n'est pas un balayage
  document.addEventListener('touchend',()=>{const w=W;W=null;if(!w)return;
   // pendant un glisser, un réordonnancement ou juste après un appui long : rien
-  if(document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow')||SRT||Date.now()-lpSheetAt<900)return;
+  if(document.body.classList.contains('touchdrag')||document.body.classList.contains('sortingnow')||SRT||Date.now()-lpSheetAt<900||touchHeld>=w.t0)return;
   if(Math.abs(w.dx)<60||Math.abs(w.dx)<Math.abs(w.dy)*1.6)return;
   dayStep(w.dx<0?1:-1)},{passive:true});
  document.addEventListener('touchcancel',()=>{W=null});
