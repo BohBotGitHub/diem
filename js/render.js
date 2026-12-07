@@ -292,18 +292,34 @@ function ritNext(){
  if(!ritKeep())return;
  if(ritual.type==='express'){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''});if(typeof runFlow==='function')runFlow()}
  if(ritual.type==='plan'&&ritual.step===6){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''})}
- if(ritual.type==='shutdown'&&ritual.step===3){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer()}
+ if(ritual.type==='shutdown'&&ritual.step===3){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer();ritual.rolled=closeDayRoll(d)}
  if(ritual.type==='weekplan'&&ritual.step===2){const w=monday(d);S.weeks[w]=Object.assign(S.weeks[w]||{},{planned:true})}
  save();
- if(ritual.step>=n-1){const ty=ritual.type;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown')chime(520);return}
+ if(ritual.step>=n-1){const ty=ritual.type,nr=ritual.rolled||0,rd=ritual.day;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée'+(nr?' : '+nr+' tâche'+(nr>1?'s':'')+' passée'+(nr>1?'s':'')+' à demain':'')+'. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown'){chime(520);render()}
+  // journée planifiée : on enchaîne sur le focus de la première tâche, au lieu de revenir à l'accueil
+  if((ty==='plan'||ty==='express')&&rd===today()&&!focusOn){const nx=focusNextTask(null);if(nx){focusNext={done:null,next:nx.id,intro:1};renderFocus();setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}}
+  return}
  ritual.step++;renderRitual();
 }
 
 /* ---------- mode focus ---------- */
+// tâche terminée dans le focus : on reste dans le focus et on propose de lancer la suivante (au lieu de revenir à la journée)
+let focusNext=null; // {done: id de la tâche finie, next: id de la suivante ou null}
+const focusNextTask=skip=>dayTasks(today()).find(t=>!t.done&&t.id!==skip&&!t.evId)||null;
+function focusAfterDone(id){const nx=focusNextTask(id);focusOn=null;focusSub=null;focusMin=null;focusNext={done:id,next:nx?nx.id:null};renderFocus();render();
+ setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}
+// la tâche du focus est terminée, d'où qu'on la coche (grand focus, pastille réduite, liste, touche C) : la fenêtre flottante et le focus proposent la suivante
+function focusChain(id){if(typeof pipWin!=='undefined'&&pipWin&&pipId===id){const nx=focusNextTask(id);if(nx){pipId=nx.id;pipNext=true}}focusAfterDone(id);if(typeof pipNext!=='undefined'&&pipNext)pipRender();else if(typeof pipClose==='function')pipClose()}
+function focusNextHtml(){const d=T(focusNext.done),n=focusNext.next&&T(focusNext.next),c=n&&ch(n.channel);
+ return `<div class="fwrap fnextwrap"><div class="ftop"><span class="ftopacts"><button class="sm ghost" data-act="focusclose" title="Revenir à la journée" aria-label="Revenir à la journée">${ico('x')}<span class="fl">Quitter</span></button></span></div>
+ <div class="fnext"><div class="fsub">${focusNext.intro?'Journée planifiée':d?'« '+esc(d.title)+' » terminée':'Terminée'}</div>
+ ${n?`<h1 class="ftitle">${focusNext.intro?'On commence ?':'Bravo ! On enchaîne ?'}</h1><div class="fnextcard">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<b>${esc(n.title)}</b>${n.est?`<span class="mute">${fmtMin(n.est)}</span>`:''}</div>
+ <div class="fnextacts"><button class="pri big fnextgo" data-act="openfocus" data-id="${n.id}">${ico('play')} Lancer le focus</button><button class="ghost" data-act="focusclose">Revenir à la journée</button></div>`
+ :`<h1 class="ftitle">Bravo ! Tout est fait pour aujourd’hui.</h1><div class="fnextacts"><button class="pri big fnextgo" data-act="focusclose">Revenir à la journée</button></div>`}</div></div>`}
 function openFocus(id,sub){
  const t=T(id);if(!t)return;
  if(!$('#modal').classList.contains('hidden')){$('#modal').classList.add('hidden');modalTask=null;ritual=null}
- focusOn=id;const fs=sub&&t.subtasks.find(x=>x.id===sub)||t.subtasks.find(x=>!x.d);focusSub=fs?fs.id:null;const fresh=!S.running||S.running.taskId!==id;if(fresh){startTimer(id);chime(523)}activate(t);renderFocus();if(fresh)breathe();
+ focusNext=null;focusOn=id;const fs=sub&&t.subtasks.find(x=>x.id===sub)||t.subtasks.find(x=>!x.d);focusSub=fs?fs.id:null;const fresh=!S.running||S.running.taskId!==id;if(fresh){startTimer(id);chime(523)}activate(t);renderFocus();if(fresh)breathe();
  // la fenêtre flottante s'ouvre toute seule : le navigateur l'autorise seulement juste après un clic ou une touche (le geste qui lance le focus)
  if(pipOk()&&(!navigator.userActivation||navigator.userActivation.isActive))focusPip(id,true);
 }
@@ -345,6 +361,7 @@ function lampSvg(t,run){
 function renderFocus(){
  if(pipWin)setTimeout(pipRender,0);
  const el=$('#focus');
+ if(!focusOn&&focusNext&&(T(focusNext.done)||focusNext.intro)){el.classList.remove('hidden');el.classList.add('lamp');el.innerHTML=focusNextHtml();return}
  if(!focusOn){el.classList.add('hidden');return}
  const t=T(focusOn);if(!t){focusOn=null;el.classList.add('hidden');return}
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
@@ -358,14 +375,14 @@ function renderFocus(){
   <div class="fmeta">${t.est?'sur '+fmtMin(t.est):'pas de durée prévue · un tour = 1 h'}${(t.subtasks||[]).length?` · ${nd}/${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''}`:''}</div>
   <div class="fctl"><button class="${run?'ghost':'pri'} big ftog" data-act="timer" data-id="${t.id}" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause (Espace)':'Reprendre (Espace)'}">${ico(run?'pause':'play')}</button><button class="freset" data-act="timerreset" data-id="${t.id}" aria-label="Remettre à zéro (met en pause)" title="Remettre à zéro (met en pause)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><span class="fadj"><button data-act="timeradj" data-id="${t.id}" data-v="-5" aria-label="Retirer 5 minutes" title="Retirer 5 minutes">−5 min</button><button data-act="timeradj" data-id="${t.id}" data-v="5" aria-label="Ajouter 5 minutes" title="Ajouter 5 minutes">+5 min</button></span></div></div>
  </div>
- <div class="fdonebox">${focusSub?`<button class="fchk" data-act="focussubdone" aria-label="Cocher la sous-tâche" title="Cocher la sous-tâche">${FCHK}</button><span class="fchkl">Sous-tâche faite</span><button class="ghost sm fall" data-act="focusdone" data-id="${t.id}">Tout terminer</button>`:`<button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée">${FCHK}</button><span class="fchkl">Terminée</span>`}</div>
+ <div class="fdonebox">${focusSub?`<button class="fchk" data-act="focussubdone" aria-label="Cocher la sous-tâche" title="Cocher la sous-tâche (C)">${FCHK}</button><span class="fchkl">Sous-tâche faite</span><button class="ghost sm fall" data-act="focusdone" data-id="${t.id}">Tout terminer</button>`:`<button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée (C)">${FCHK}</button><span class="fchkl">Terminée</span>`}</div>
  </div>
  <div class="subs"><div class="fsubh"><h4>Sous-tâches</h4>${genieBtn('focus',t.id,'Je bloque')}</div><div>${subsHtml(t)}</div><form data-form="sub" data-tid="${t.id}"><input name="t" data-keep="fsub" placeholder="Ajouter une sous-tâche" autocomplete="off"></form></div>
  <textarea class="fnotes" data-fnotes="${t.id}" placeholder="Notes…">${esc(t.notes)}</textarea></div>`;
 }
 
 /* ---------- focus flottant : une petite fenêtre qui reste au premier plan, par-dessus les autres applis (Chrome, Edge) ---------- */
-let pipWin=null,pipId=null;
+let pipWin=null,pipId=null,pipNext=false; // pipNext : la petite fenêtre propose la tâche suivante
 const pipOk=()=>'documentPictureInPicture' in window;
 async function focusPip(id,auto){
  if(!pipOk()){if(!auto)toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
@@ -375,10 +392,11 @@ async function focusPip(id,auto){
   const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
   [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
   d.title='Diem · focus';
-  d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]');if(!b)return;const tt=T(pipId);if(!tt)return;
+  d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]')||{dataset:{pa:'back'}};const tt=T(pipId);if(!tt)return; // un clic ailleurs que sur un bouton : retour dans Diem
    if(b.dataset.pa==='timer'){if(S.running&&S.running.taskId===tt.id)stopTimer();else startTimer(tt.id);render();renderFocus();pipRender()}
-   else if(b.dataset.pa==='done'){await toggleDone(tt.id);if(focusOn===tt.id){focusOn=null;renderFocus()}pipClose();toast('Bravo !')}
-   else if(b.dataset.pa==='back'){window.focus();if(!focusOn){focusOn=tt.id;renderFocus()}}});
+   else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
+   else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
+   else if(b.dataset.pa==='back'){window.focus();if(!focusOn&&!pipNext){focusOn=tt.id;focusMin=null;renderFocus();render()}}});
   pipWin.addEventListener('pagehide',()=>{pipWin=null});
  }
  pipRender();
@@ -386,8 +404,10 @@ async function focusPip(id,auto){
 function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
 function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
  pipWin.document.body.className='pipbody';
+ if(pipNext&&!focusOn&&focusNext&&focusNext.next===t.id){pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">Suivante : ${esc(t.title)}</div><div class="pipmain"><button class="pipb pri" data-pa="next" aria-label="Lancer le focus" title="Lancer le focus">${ico('play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`;return}
+ pipNext=false;
  pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
-function pipTick(){if(!pipWin)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
+function pipTick(){if(!pipWin||pipNext)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
 
 /* ---------- boucle d'une seconde ---------- */
 setInterval(()=>{
@@ -402,7 +422,11 @@ setInterval(()=>{
 
 // une respiration avant de commencer : le cercle grandit (inspire) puis se resserre (expire), puis s'efface ; ne bloque rien
 function breathe(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const f=document.getElementById('focus');if(!f||f.classList.contains('hidden'))return;
- const o=document.createElement('div');o.className='breathe';o.setAttribute('aria-hidden','true');o.innerHTML='<i></i><span class="in">Inspire</span><span class="out">Expire</span>';f.appendChild(o);setTimeout(()=>o.remove(),9000)}catch(e){}}
+ const o=document.createElement('div');o.className='breathe';o.setAttribute('aria-hidden','true');o.innerHTML='<i></i><span class="in">Inspire</span><span class="out">Expire</span><small class="brskip">Toucher ou une touche pour passer</small>';f.appendChild(o);
+ // la respiration ne retient jamais : un toucher, un clic ou une touche l'efface tout de suite (Échap réduit le focus comme d'habitude)
+ const kd=e=>{if(e.key!=='Escape'){e.preventDefault();e.stopPropagation()}end()},end=()=>{o.remove();document.removeEventListener('keydown',kd,true)};
+ o.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();end()});o.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+ document.addEventListener('keydown',kd,true);setTimeout(end,9000)}catch(e){}}
 
 // agenda 0 h – 24 h : s'ouvre sur le moment présent (aujourd'hui) ou sur le début de ta journée (autres jours), placé au tiers haut
 function calFocus(sc,isToday){const n=new Date(),h=isToday?n.getHours()+n.getMinutes()/60:Math.max(0,(S.settings.workStart||9)-0.5);return Math.max(0,h*PX-sc.clientHeight/3)}

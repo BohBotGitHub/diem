@@ -67,7 +67,13 @@ function stamp(){
  const lim=now-60*864e5;for(const k in S.deleted)if(S.deleted[k]<lim)delete S.deleted[k];
  snap=next;
 }
-function mergeState(L,R){
+// braindump et discussion du Génie écrits sur deux appareils : fusion ligne par ligne / message par message, au lieu de « le plus récent écrase l'autre ».
+// base = l'état au dernier passage de synchro sur cet appareil : une ligne qui y était et qu'un côté a retirée est retirée ; une ligne ajoutée d'un côté est gardée.
+function mergeLines(b,l,r){const B=new Set(b),L=new Set(l),R=new Set(r);const out=l.filter(x=>!(B.has(x)&&!R.has(x)));for(const x of r)if(!L.has(x)&&!B.has(x))out.push(x);return out}
+const dumpLines=s=>(s||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+const chatKey=m=>(m&&m.at||0)+'|'+(m&&m.role||'');
+const mergeBase=()=>({dump:S.dump||'',chat:(S.chat||[]).map(chatKey)});
+function mergeState(L,R,base){
  // fusion élément par élément : pour chaque tâche, objectif, jour… la version la plus récente gagne ; les suppressions sont respectées
  const out=Object.assign({},L),del=Object.assign({},L.deleted||{});
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
@@ -81,6 +87,12 @@ function mergeState(L,R){
   for(const k of new Set([...Object.keys(ls),...Object.keys(rs)])){const lu=lsu['set.'+k]||0,ru=rsu['set.'+k]||0;
    if(!(k in ls))st[k]=rs[k];else if(!(k in rs))st[k]=ls[k];else if(ru>lu){st[k]=rs[k];out.su['set.'+k]=ru}else if(lu>ru){st[k]=ls[k];out.su['set.'+k]=lu}else st[k]=(out.settings||{})[k]!==undefined?out.settings[k]:ls[k]}
   out.settings=st}
+ if(base){const lu=(L.su||{}),ru=(R.su||{});
+  if(typeof base.dump==='string'&&(L.dump||'')!==(R.dump||'')&&(L.dump||'')!==base.dump&&(R.dump||'')!==base.dump){
+   out.dump=mergeLines(dumpLines(base.dump),dumpLines(L.dump),dumpLines(R.dump)).join('\n');out.su.dump=Math.max(lu.dump||0,ru.dump||0)}
+  if(Array.isArray(base.chat)){const bk=base.chat.join(),lk=(L.chat||[]).map(chatKey),rk=(R.chat||[]).map(chatKey);
+   if(lk.join()!==rk.join()&&lk.join()!==bk&&rk.join()!==bk){const all=new Map();[...(L.chat||[]),...(R.chat||[])].forEach(m=>all.set(chatKey(m),m));
+    const keep=new Set(mergeLines(base.chat,lk,rk));out.chat=[...all.values()].filter(m=>keep.has(chatKey(m))).sort((a,b)=>(a.at||0)-(b.at||0)).slice(-30);out.su.chat=Math.max(lu.chat||0,ru.chat||0)}}}
  // la clé Claude n'est jamais effacée par un appareil qui ne l'a pas encore
  out.settings=Object.assign({},out.settings||{});if(!(out.settings.aiKey||'').trim())out.settings.aiKey=((L.settings||{}).aiKey||(R.settings||{}).aiKey||'');
  out.deleted=del;out.seeded=true;return out;
@@ -279,8 +291,14 @@ function moveTask(id,to,noRender){
  // une tâche de routine ou d'habitude déplacée : son jour d'origine est marqué « fait ailleurs », pour qu'aucun appareil ne la recrée
  if(t.day&&day!==t.day){if(t.recurId){const r=S.recurring.find(x=>x.id===t.recurId);if(r&&r.rule!=='after'&&!(r.skip||[]).includes(t.day))r.skip=(r.skip||[]).concat(t.day)}
   if(t.habitId&&typeof H==='function'){const h=H(t.habitId);if(h&&!(h.skip||[]).includes(t.day))h.skip=(h.skip||[]).concat(t.day)}}
+ // une tâche à heure fixe garde son heure le nouveau jour
+ const keep=t.pinned&&t.block&&day&&day!==t.day?new Date(t.block.start):null;
  if(t.block&&ymd(new Date(t.block.start))!==day)clearBlock(t,true);
- t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);save();if(!noRender)render();
+ t.day=day;if(day)t.inbox=false;t.order=nextOrder(day);
+ if(keep&&typeof setBlock==='function'){const dt=parseYmd(day);dt.setHours(keep.getHours(),keep.getMinutes(),0,0);setBlock(t,dt,true)}
+ save();if(!noRender)render();
+ // arrivée sur un jour qui a déjà la tâche de cette routine ou habitude : une seule reste (après coup, pour ne rien casser chez l'appelant)
+ if(day&&(t.habitId||t.recurId)&&S.tasks.some(x=>x!==t&&genKey(x)===genKey(t)))setTimeout(()=>{if(dedupGen()){save();render()}},0);
 }
 function deleteTask(id){
  const t=T(id);if(!t)return;
@@ -292,8 +310,9 @@ function deleteTask(id){
  S.tasks=S.tasks.filter(x=>x!==t);save();
 }
 function rolloverAll(to){
- for(const t of pastUndone()){if(t.recurId&&!recKeep(t))deleteTask(t.id);else moveTask(t.id,to,true)}
- save();render();
+ // comme le report du matin : une tâche d'habitude ou de routine passée ne se reporte pas (elle revient à son jour), sinon elle ferait doublon
+ for(const t of pastUndone()){if((t.recurId&&!recKeep(t))||t.habitId)deleteTask(t.id);else moveTask(t.id,to,true)}
+ dedupGen();save();render();
 }
 // une sous-tâche devient une tâche (menu ou glisser) : même catégorie, projet et priorité que sa tâche ; juste après elle, sauf « loose » (le glisser la place)
 function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x.id===sid);if(!s)return null;p.subtasks=p.subtasks.filter(x=>x!==s);if(typeof subsSync==='function')subsSync(p,true);
@@ -362,11 +381,26 @@ function genRecurring(){
    else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;
    if(!r.channel)r.channel=catGuess(r.title);
-   S.tasks.push(tplTask(r,day,{recurId:r.id,order:recOrder(r,day)}));changed=true;
+   S.tasks.push(tplTask(r,day,{id:genId('r',r.id,day),recurId:r.id,order:recOrder(r,day)}));changed=true;
   }}
  if(typeof genHabitTasks==='function'&&genHabitTasks())changed=true;
+ if(dedupGen())changed=true;
  if(changed)save();
 }
+// tâches créées toutes seules (routine, tâche récurrente, habitude) : un numéro fixe par modèle et par jour,
+// pour que deux appareils qui la créent chacun de leur côté retombent sur la même tâche à la synchro
+function genId(k,src,day){const id='g'+k+'-'+src+'-'+day;return T(id)?uid():id}
+// une seule tâche par routine, tâche récurrente ou habitude et par jour (doublons venus d'un autre appareil ou d'un report) :
+// on garde la plus avancée (faite, en cours, sous-tâches cochées, temps passé), sinon toujours la même (numéro le plus petit)
+const genKey=t=>!t.day?null:t.habitId?'h|'+t.habitId+'|'+t.day:t.recurId?'r|'+t.recurId+'|'+t.day:null;
+function genRank(t){return [t.done?1:0,S.running&&S.running.taskId===t.id?1:0,(t.subtasks||[]).filter(s=>s.d).length,t.actual||0]}
+function dedupGen(){const keep=new Map(),drop=[];
+ for(const t of S.tasks){const k=genKey(t);if(!k)continue;const o=keep.get(k);if(!o){keep.set(k,t);continue}
+  const a=genRank(t),b=genRank(o);let c=0;for(let i=0;i<a.length&&!c;i++)c=a[i]-b[i];if(!c)c=t.id<o.id?1:-1;
+  if(c>0){drop.push(o);keep.set(k,t)}else drop.push(t)}
+ if(!drop.length)return false;
+ for(const t of drop)if(t.block)clearBlock(t,true);
+ S.tasks=S.tasks.filter(t=>!drop.includes(t));return true}
 function setRecur(t,rule,o){
  let r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
  if(!rule){

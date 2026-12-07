@@ -46,7 +46,7 @@ function hbAdd(id,d){const h=H(id);if(!h)return;
  const ex=S.tasks.find(t=>t.day===d&&habitOfTask(t)===h);
  if(ex){toast('« '+h.name+' » est déjà dans ta journée');const c=document.querySelector(`#main .card[data-id="${ex.id}"]`);if(c){c.scrollIntoView({block:'nearest'});c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),900)}return}
  const pre=undoSnap();h.skip=(h.skip||[]).filter(x=>x!==d);
- const t=autoCat(tplTask(h,d,{est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
+ const t=autoCat(tplTask(h,d,{id:genId('h',h.id,d),est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
  S.tasks.push(t);placeNew(t);undoCommit(pre,'hbadd');save();render();toast('« '+h.name+' » ajoutée à ta journée · ⌘/Ctrl Z pour annuler')}
 // tâches des habitudes « placées dans ma journée » (jours prévus, à partir d'aujourd'hui, sur 7 jours)
 function genHabitTasks(){
@@ -59,11 +59,11 @@ function genHabitTasks(){
  for(const h of S.habits||[]){if(!live(h))continue;
   if(h.freq==='week'){
    if(wkOpen(h)&&!hbDone(h,t0)&&!(h.skip||[]).includes(t0)&&!has(h,t0)){
-    S.tasks.push(tplTask(h,t0,{habitId:h.id,done:false,order:nextOrder(t0)}));ch=true}
+    S.tasks.push(tplTask(h,t0,{id:genId('h',h.id,t0),habitId:h.id,done:false,order:nextOrder(t0)}));ch=true}
    continue}
   for(let i=0;i<7;i++){const d=addDays(t0,i);if(!hbDue(h,d)||(h.skip||[]).includes(d))continue;
    if(has(h,d))continue;
-   S.tasks.push(tplTask(h,d,{habitId:h.id,done:hbDone(h,d),order:nextOrder(d)}));ch=true}}
+   S.tasks.push(tplTask(h,d,{id:genId('h',h.id,d),habitId:h.id,done:hbDone(h,d),order:nextOrder(d)}));ch=true}}
  // une habitude qu'on ne place plus dans la journée : ses tâches à venir (non faites) disparaissent
  const keep=t=>{if(!t.habitId||t.hbManual)return true;if(t.done||(t.day&&t.day<t0))return true;const h=H(t.habitId);if(!live(h)||viaRec(t))return false;
   return h.freq==='week'?(t.day===t0&&wkOpen(h)):hbDue(h,t.day)};

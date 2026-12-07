@@ -15,15 +15,15 @@ document.addEventListener('click',async e=>{
  const a=b.dataset.act,id=b.dataset.id;
  const pre=UNDO_ACTS.has(a)?undoSnap():null;
  switch(a){
-  case'toggle':{const rr=b.getBoundingClientRect(),keep=keepUnder(b);await toggleDone(id);keep();if(ritual)renderRitual();const tt=T(id);if(tt&&tt.done){rippleAt(rr);celebrate(id)}break}
+  case'toggle':{const rr=b.getBoundingClientRect(),keep=keepUnder(b),inFocus=!focusOn&&!ritual&&(focusMin===id||(S.running&&S.running.taskId===id));await toggleDone(id);keep();if(ritual)renderRitual();const tt=T(id);if(tt&&tt.done){rippleAt(rr);celebrate(id);if(inFocus)focusChain(id)}break}
   case'open':if(!e.target.closest('.chk'))openTask(id);break;
   case'play':openFocus(id);break;
   case'openfocus':openFocus(id);break;
   case'focusnext':{if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();const t=dayTasks(cur).find(t=>!t.done);t?openFocus(t.id):toast('Aucune tâche à faire ce jour-là');break}
-  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;renderFocus();render();break;
+  case'focusclose':pipClose();focusOn=null;focusSub=null;focusMin=null;focusNext=null;renderFocus();render();break;
   case'focusmin':{focusMin=focusOn;focusOn=null;renderFocus();render();break}
   case'focusmax':{const fid=id||focusMin;focusMin=null;if(fid)openFocus(fid);break}
-  case'focusdone':{genieWish();await toggleDone(id);const nx=dayTasks(cur).find(t=>!t.done);focusOn=null;renderFocus();toast(nx?'Bravo ! Prochaine : '+nx.title:'Bravo ! Tout est fait.');break}
+  case'focusdone':{genieWish();await toggleDone(id);focusChain(id);break}
   case'focuspip':focusPip(b.dataset.id);break;
   case'timer':if(S.running&&S.running.taskId===id){stopTimer();render()}else{startTimer(id);const tt=T(id);if(tt)activate(tt)}renderFocus();break;
   case'prev':cur=addDays(cur,-1);render();daySlide(-1);break;
@@ -80,7 +80,10 @@ document.addEventListener('click',async e=>{
   case'unblock':{const t=T(modalTask);if(t){clearBlock(t);openTask(t.id)}break}
   case'pushtodo':{const t=T(id);if(t)pushTodo(t);break}
   case'subtotask':{closeModal();const t=subToTask(b.dataset.tid,b.dataset.s);if(t){save();render();toast('« '+t.title+' » est devenue une tâche · ⌘/Ctrl Z pour annuler')}break}
-  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d}else{t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);subsSync(t,true)}save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
+  case'subt':case'subd':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(a==='subt'){const s=t.subtasks.find(s=>s.id===b.dataset.s);if(s)s.d=!s.d;
+   // dans le focus, la dernière sous-tâche cochée termine la tâche
+   if(s&&s.d&&focusOn===t.id&&!t.done&&t.subtasks.every(z=>z.d)){genieWish();await toggleDone(t.id);focusAfterDone(t.id);pipClose();break}
+   if(s&&focusOn===t.id&&focusSub===s.id&&s.d){const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null}}else{t.subtasks=t.subtasks.filter(s=>s.id!==b.dataset.s);subsSync(t,true)}save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render();break}
   case'objtoggle':{const o=S.objectives.find(o=>o.id===id);if(o){o.done=!o.done;save();render();if(ritual)renderRitual()}break}
   case'objdel':S.objectives=S.objectives.filter(o=>o.id!==id);S.tasks.forEach(t=>{if(t.objId===id)t.objId=null});save();render();if(ritual)renderRitual();break;
   case'objcarry':{const o=S.objectives.find(o=>o.id===id);if(o){S.objectives.push({id:uid(),week:monday(ritual.day),title:o.title,done:false});save();renderRitual()}break}
@@ -146,7 +149,10 @@ document.addEventListener('click',async e=>{
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
   case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
-  case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);focusSub=nx?nx.id:null;save();render();renderFocus();toast(nx?'Suivante : '+nx.t:'Toutes les sous-tâches sont faites')}break}
+  case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);
+   // dernière sous-tâche cochée : la tâche est terminée du même coup (plus besoin de cocher une 2e fois)
+   if(!nx){await toggleDone(t.id);focusAfterDone(t.id);pipClose();break}
+   focusSub=nx.id;save();render();renderFocus();toast('Suivante : '+nx.t)}break}
   case'nodue':{const t=T(modalTask);if(t){t.due=null;save();openTask(t.id)}break}
   case'tplnew':editTpl('');break;
   case'tpledit':editTpl(id);break;
@@ -303,7 +309,7 @@ document.addEventListener('change',async e=>{
    case'channel':catManual(t,el.value);t.aiCat=false;if(r)r.channel=t.channel;if(t.block)pushBlock(t);break;
    case'proj':if(el.value&&!canProj(t)){toast(NOPROJ_MSG);break}t.proj=el.value||null;if(t.proj&&t.po==null)t.po=projPo(t.proj);autoCat(t);break;
    case'est':setEst(t,+el.value);break;
-   case'day':{const nd=allowedDay(t,el.value||null);if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;if(nd)t.order=nextOrder(nd);break}
+   case'day':moveTask(t.id,el.value||'backlog',true);break; // même chemin que le glisser et le menu : routine / habitude pas recréées, heure fixe gardée
    case'time':if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day)}else{t.pinned=false;if(!flowOn())clearBlock(t,true)}break;
    case'obj':t.objId=el.value||null;break;
    case'due':{t.due=el.value||null;if(t.due&&t.day&&t.day>t.due){const nd=t.due<today()?today():t.due;if(t.block&&ymd(new Date(t.block.start))!==nd)clearBlock(t,true);t.day=nd;t.order=nextOrder(nd);toast('Date prévue avancée au '+fmtDay(nd,{weekday:'long',day:'numeric'})+' pour tenir l’échéance')}break}
@@ -320,6 +326,7 @@ document.addEventListener('change',async e=>{
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
  if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
  if(el.hasAttribute('data-tips')){lsSet('diem.tips',el.checked?'on':'off');renderTip();return}
+ if(el.dataset.sheetday){const t=T(el.dataset.sheetday);if(t&&el.value&&t.day!==el.value){const pre=undoSnap();closeModal();moveTask(t.id,el.value,true);undoCommit(pre,'sheetmv');save();render();toast('Déplacée au '+fmtDay(T(t.id).day||el.value,{weekday:'long',day:'numeric',month:'short'})+' · ⌘/Ctrl Z pour annuler')}return}
  if(el.dataset.sheettime){const t=T(el.dataset.sheettime);if(t&&el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day);save();closeModal();render();toast('Heure fixée à '+el.value)}return}
  if(el.dataset.cal){S.settings.cals=S.settings.cals||{};S.settings.cals[el.dataset.cal]=el.checked;save();gEvents={};render();return}
  if(el.dataset.ncal!==undefined){const n=node(el.dataset.ncal);if(n){n.cal=el.value||null;save();relocateBlocks();toast('Agenda de « '+n.name+' » enregistré')}return}
@@ -389,7 +396,11 @@ function lvFlip(sn){if(!sn||!lvMotion())return;document.querySelectorAll('#main 
  k.style.transition='none';k.style.transform=`translateY(${dy}px)`;k.offsetHeight;k.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';k.style.transform='';k.addEventListener('transitionend',()=>{k.style.transition=''},{once:true})})}
 // zone de dépôt : aussi juste au-dessus d'une liste (pour placer en première position)
 const LISTZ='#main .list[data-drop^="day:"],#main .list[data-drop^="proj:"]';
-function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;for(const l of document.querySelectorAll(LISTZ)){const r=l.getBoundingClientRect();if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.top)return l}return null}
+function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;
+ // dans une colonne de la Semaine, n'importe où (en-tête, vide du bas) : sa liste
+ {const c=e.target.closest&&e.target.closest('#main .wcol'),l=c&&c.querySelector('.list[data-drop^="day:"]');if(l)return l}
+ // juste au-dessus d'une liste (première place) ou dans le vide sous elle (dernière place)
+ const tp=e.target.closest&&e.target.closest('section.proj');for(const l of document.querySelectorAll(LISTZ)){const r=l.getBoundingClientRect(),lp=l.closest('section.proj');if(tp&&lp&&tp!==lp)continue;if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.bottom+120)return l}return null}
 document.addEventListener('dragover',e=>{
  if(drag&&drag.startsWith('sub|')){const row=e.target.closest('.csub,.sub');document.querySelectorAll('.subbefore,.subafter').forEach(x=>{if(x!==row)x.classList.remove('subbefore','subafter')});
   if(row&&row.dataset.drag&&row.dataset.drag!==drag){e.preventDefault();const r=row.getBoundingClientRect(),cls=e.clientY<r.top+r.height/2?'subbefore':'subafter';row.classList.remove('subbefore','subafter');row.classList.add(cls);return}}
@@ -455,7 +466,7 @@ async function dropGroup(grp,z,dz,e){
  if(!flowOn())reflow(day);save();render();toast(n+' tâches déplacées · ⌘/Ctrl Z pour annuler');
 }
 /* ---------- interactions fluides liste ↔ agenda ---------- */
-const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
+const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
 function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
 function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<720){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
@@ -553,7 +564,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('[data-pal]');if
 /* ---------- clavier ---------- */
 // sélection et rangement au clavier : Maj+↑↓ étend la sélection, ⌘/Ctrl+A tout sélectionner, Alt+↑↓ déplace la tâche, Suppr efface la sélection
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn)return;
+ if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn||focusNext)return;
  if(!['today','week','backlog','projects'].includes(view))return;
  const cs=kbCards(),ids=cs.map(c=>c.dataset.id);if(!ids.length)return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();mselReset('task');ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
@@ -563,8 +574,10 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.keep==='ai'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.target.form.requestSubmit()}});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else document.body.classList.remove('side-open');return}
- if(e.target.matches('input,textarea,select')||focusOn||!$('#modal').classList.contains('hidden'))return;
+ if(e.key==='Escape'){if(!$('#modal').classList.contains('hidden'))closeModal();else if(focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(focusNext){focusNext=null;renderFocus()}else document.body.classList.remove('side-open');return}
+ // dans le focus, C coche (la sous-tâche en cours, sinon la tâche), comme C dans la liste
+ if(focusOn&&e.key.toLowerCase()==='c'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.matches('input,textarea,select,[contenteditable]')&&$('#modal').classList.contains('hidden')){const b=document.querySelector('#focus .fdonebox .fchk');if(b){e.preventDefault();b.click()}return}
+ if(e.target.matches('input,textarea,select')||focusOn||focusNext||!$('#modal').classList.contains('hidden'))return;
  if((e.metaKey||e.ctrlKey)&&!(['d','x','enter'].includes(e.key.toLowerCase())&&kbSel))return;
  if(e.altKey)return;
  const k=e.key.toLowerCase();
@@ -592,11 +605,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&
 
 // annuler la remise à zéro du minuteur (Ctrl/⌘+Z dans les 10 s)
 let timerUndo=null;
-document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,button,[contenteditable]'))return;
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
+ // un bouton de la page qui a gardé la main (après un clic) ne vole pas l'Espace ; dans le focus, une fenêtre ou la palette, il garde son rôle
+ if(e.target.matches('button,[role=button]')&&(e.target.closest('#modal,#focus,#pal,#pop')||!e.target.closest('#main,#nav,#side,#phonebar,header')))return;
  // en grand, ou réduit en pastille (fenêtre fermée) : Espace met en pause et relance
  if(!focusOn&&kbSel&&T(kbSel)&&['today','week','backlog','projects'].includes(view))return;
- const big=focusOn&&!$('#focus').classList.contains('hidden'),mini=!focusOn&&$('#modal').classList.contains('hidden')&&(focusMin||S.running);if(!big&&!mini)return;
- e.preventDefault();const id=big?focusOn:(focusMin||S.running.taskId);if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini()});
+ const big=focusOn&&!$('#focus').classList.contains('hidden');
+ // dans le focus : pause / reprise. Ailleurs (accueil…) : Espace lance le focus de la tâche en cours (sinon la prochaine à faire)
+ if(big){e.preventDefault();const id=focusOn;if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini();return}
+ if(focusOn||focusNext||!$('#modal').classList.contains('hidden')||(typeof pal!=='undefined'&&pal))return;
+ const run=S.running&&T(S.running.taskId),t=(run&&!run.done&&run)||(focusMin&&T(focusMin)&&!T(focusMin).done&&T(focusMin))||focusNextTask(null);
+ e.preventDefault();if(t)openFocus(t.id);else toast('Aucune tâche à faire aujourd’hui')});
 function undoTimer(){if(!timerUndo)return;const t=T(timerUndo.id);if(t){t.actual=timerUndo.a;if(timerUndo.run)startTimer(t.id);save();renderFocus();render();toast('Minuteur rétabli')}timerUndo=null}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')){if(timerUndo&&Date.now()-timerUndo.at<15000)undoTimer();else undoPop();e.preventDefault()}});
 

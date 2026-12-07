@@ -20,20 +20,21 @@ async function driveSync(light){
   if(f){remoteMod=f.modifiedTime;
    const remote=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
    const base=S.syncedAt?S:Object.assign({},S,{tasks:S.tasks.filter(t=>!/^Exemple : /.test(t.title))});
-   const merged=mergeState(base,remote);
+   let mb=null;try{mb=JSON.parse(lsGet('diem.mbase')||'null')}catch(e){}
+   const merged=mergeState(base,remote,mb);
    if(dataJson(merged)!==dataJson(S)){const run0=S.running&&S.running.taskId;S=Object.assign(defaults(),merged);S.settings=Object.assign(defaults().settings,merged.settings||{});snap=null;stamp();
     // focus lancé ou arrêté sur un autre appareil
     {const run1=S.running&&S.running.taskId;if(run1!==run0){if(run1&&T(run1))toast('Focus en cours sur un autre appareil : '+T(run1).title);else if(run0&&typeof focusOn!=='undefined'&&focusOn===run0&&typeof renderFocus==='function')renderFocus()}}
     if(hasTree())treeColors();genRecurring();render()}
    else S.archive=merged.archive; // un ancien appareil peut encore envoyer l'historique dans le fichier principal
-   S.syncedAt=Date.now();persist();
+   S.syncedAt=Date.now();persist();lsSet('diem.mbase',JSON.stringify(mergeBase()));
    if(dataJson(S)!==dataJson(Object.assign(defaults(),remote))){const up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:local()})).json().catch(()=>({}));if(up.modifiedTime)remoteMod=up.modifiedTime}
    syncState='Synchronisé à '+hm(new Date());
    if(!light)await archSync();
   }else{
    const b='diem'+Date.now(),meta=JSON.stringify({name:'journee.json',parents:['appDataFolder']});
    await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${local()}\r\n--${b}--`});
-   S.syncedAt=Date.now();persist();syncState='Synchronisé';
+   S.syncedAt=Date.now();persist();lsSet('diem.mbase',JSON.stringify(mergeBase()));syncState='Synchronisé';
   }
  }catch(e){syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
  finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
