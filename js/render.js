@@ -295,7 +295,10 @@ function ritNext(){
  if(ritual.type==='shutdown'&&ritual.step===3){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer();ritual.rolled=closeDayRoll(d)}
  if(ritual.type==='weekplan'&&ritual.step===2){const w=monday(d);S.weeks[w]=Object.assign(S.weeks[w]||{},{planned:true})}
  save();
- if(ritual.step>=n-1){const ty=ritual.type,nr=ritual.rolled||0;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée'+(nr?' : '+nr+' tâche'+(nr>1?'s':'')+' passée'+(nr>1?'s':'')+' à demain':'')+'. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown'){chime(520);render()}return}
+ if(ritual.step>=n-1){const ty=ritual.type,nr=ritual.rolled||0,rd=ritual.day;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée'+(nr?' : '+nr+' tâche'+(nr>1?'s':'')+' passée'+(nr>1?'s':'')+' à demain':'')+'. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown'){chime(520);render()}
+  // journée planifiée : on enchaîne sur le focus de la première tâche, au lieu de revenir à l'accueil
+  if((ty==='plan'||ty==='express')&&rd===today()&&!focusOn){const nx=focusNextTask(null);if(nx){focusNext={done:null,next:nx.id,intro:1};renderFocus();setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}}
+  return}
  ritual.step++;renderRitual();
 }
 
@@ -305,10 +308,12 @@ let focusNext=null; // {done: id de la tâche finie, next: id de la suivante ou 
 const focusNextTask=skip=>dayTasks(today()).find(t=>!t.done&&t.id!==skip&&!t.evId)||null;
 function focusAfterDone(id){const nx=focusNextTask(id);focusOn=null;focusSub=null;focusMin=null;focusNext={done:id,next:nx?nx.id:null};renderFocus();render();
  setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}
+// la tâche du focus est terminée, d'où qu'on la coche (grand focus, pastille réduite, liste, touche C) : la fenêtre flottante et le focus proposent la suivante
+function focusChain(id){if(typeof pipWin!=='undefined'&&pipWin&&pipId===id){const nx=focusNextTask(id);if(nx){pipId=nx.id;pipNext=true}}focusAfterDone(id);if(typeof pipNext!=='undefined'&&pipNext)pipRender();else if(typeof pipClose==='function')pipClose()}
 function focusNextHtml(){const d=T(focusNext.done),n=focusNext.next&&T(focusNext.next),c=n&&ch(n.channel);
  return `<div class="fwrap fnextwrap"><div class="ftop"><span class="ftopacts"><button class="sm ghost" data-act="focusclose" title="Revenir à la journée" aria-label="Revenir à la journée">${ico('x')}<span class="fl">Quitter</span></button></span></div>
- <div class="fnext"><div class="fsub">${d?'« '+esc(d.title)+' » terminée':'Terminée'}</div>
- ${n?`<h1 class="ftitle">Bravo ! On enchaîne ?</h1><div class="fnextcard">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<b>${esc(n.title)}</b>${n.est?`<span class="mute">${fmtMin(n.est)}</span>`:''}</div>
+ <div class="fnext"><div class="fsub">${focusNext.intro?'Journée planifiée':d?'« '+esc(d.title)+' » terminée':'Terminée'}</div>
+ ${n?`<h1 class="ftitle">${focusNext.intro?'On commence ?':'Bravo ! On enchaîne ?'}</h1><div class="fnextcard">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<b>${esc(n.title)}</b>${n.est?`<span class="mute">${fmtMin(n.est)}</span>`:''}</div>
  <div class="fnextacts"><button class="pri big fnextgo" data-act="openfocus" data-id="${n.id}">${ico('play')} Lancer le focus</button><button class="ghost" data-act="focusclose">Revenir à la journée</button></div>`
  :`<h1 class="ftitle">Bravo ! Tout est fait pour aujourd’hui.</h1><div class="fnextacts"><button class="pri big fnextgo" data-act="focusclose">Revenir à la journée</button></div>`}</div></div>`}
 function openFocus(id,sub){
@@ -356,7 +361,7 @@ function lampSvg(t,run){
 function renderFocus(){
  if(pipWin)setTimeout(pipRender,0);
  const el=$('#focus');
- if(!focusOn&&focusNext&&T(focusNext.done)){el.classList.remove('hidden');el.classList.add('lamp');el.innerHTML=focusNextHtml();return}
+ if(!focusOn&&focusNext&&(T(focusNext.done)||focusNext.intro)){el.classList.remove('hidden');el.classList.add('lamp');el.innerHTML=focusNextHtml();return}
  if(!focusOn){el.classList.add('hidden');return}
  const t=T(focusOn);if(!t){focusOn=null;el.classList.add('hidden');return}
  const c=ch(t.channel),run=S.running&&S.running.taskId===t.id;
@@ -370,7 +375,7 @@ function renderFocus(){
   <div class="fmeta">${t.est?'sur '+fmtMin(t.est):'pas de durée prévue · un tour = 1 h'}${(t.subtasks||[]).length?` · ${nd}/${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''}`:''}</div>
   <div class="fctl"><button class="${run?'ghost':'pri'} big ftog" data-act="timer" data-id="${t.id}" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause (Espace)':'Reprendre (Espace)'}">${ico(run?'pause':'play')}</button><button class="freset" data-act="timerreset" data-id="${t.id}" aria-label="Remettre à zéro (met en pause)" title="Remettre à zéro (met en pause)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><span class="fadj"><button data-act="timeradj" data-id="${t.id}" data-v="-5" aria-label="Retirer 5 minutes" title="Retirer 5 minutes">−5 min</button><button data-act="timeradj" data-id="${t.id}" data-v="5" aria-label="Ajouter 5 minutes" title="Ajouter 5 minutes">+5 min</button></span></div></div>
  </div>
- <div class="fdonebox">${focusSub?`<button class="fchk" data-act="focussubdone" aria-label="Cocher la sous-tâche" title="Cocher la sous-tâche">${FCHK}</button><span class="fchkl">Sous-tâche faite</span><button class="ghost sm fall" data-act="focusdone" data-id="${t.id}">Tout terminer</button>`:`<button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée">${FCHK}</button><span class="fchkl">Terminée</span>`}</div>
+ <div class="fdonebox">${focusSub?`<button class="fchk" data-act="focussubdone" aria-label="Cocher la sous-tâche" title="Cocher la sous-tâche (C)">${FCHK}</button><span class="fchkl">Sous-tâche faite</span><button class="ghost sm fall" data-act="focusdone" data-id="${t.id}">Tout terminer</button>`:`<button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée (C)">${FCHK}</button><span class="fchkl">Terminée</span>`}</div>
  </div>
  <div class="subs"><div class="fsubh"><h4>Sous-tâches</h4>${genieBtn('focus',t.id,'Je bloque')}</div><div>${subsHtml(t)}</div><form data-form="sub" data-tid="${t.id}"><input name="t" data-keep="fsub" placeholder="Ajouter une sous-tâche" autocomplete="off"></form></div>
  <textarea class="fnotes" data-fnotes="${t.id}" placeholder="Notes…">${esc(t.notes)}</textarea></div>`;

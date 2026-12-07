@@ -2,6 +2,10 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['7/12 · Cocher depuis la pastille','Lance un focus, réduis-le (Échap), puis coche la tâche dans la petite pastille en bas : le focus propose la suivante, comme dans le grand focus.','focusone'],
+  ['7/12 · Fin du rituel du matin','Planifie la journée jusqu’au bout (P) : au lieu de revenir à l’accueil, Diem propose « On commence ? » avec le focus de la première tâche.','today'],
+  ['7/12 · C dans le focus','Dans le focus, la touche C coche (la sous-tâche en cours, sinon la tâche), comme C dans la liste.','focusone'],
+  ['7/12 · Deux appareils','Braindump et discussion du Génie écrits sur le PC et le téléphone : les deux sont gardés, plus rien d’écrasé. « Lire mes mails » n’est plus créée deux fois le matin (pas testable dans la démo).','today'],
   ['7/12 · Statistiques au téléphone','Rétrécis la fenêtre (ou ouvre sur téléphone) : les valeurs au-dessus des barres « Temps suivi par semaine » tiennent sur une ligne, centrées sur leur barre.','stats'],
   ['7/12 · Projets au téléphone','Date de fin, Terminé, lampe et corbeille tiennent sur une seule ligne sous le titre du projet.','projects'],
   ['7/12 · La clôture reporte à demain','Clôture la journée jusqu’au bout (« Journée terminée ») : tout ce qui n’est pas coché passe à demain, en tête de liste, comme le report automatique du matin. Habitudes et routines non faites ne sont pas recopiées, elles reviennent à leur jour.','shutdown'],

@@ -3331,6 +3331,40 @@ def _(c):
     assert pg.evaluate("()=>typeof mergeBase==='function'&&mergeBase().dump===(S.dump||'')")
     assert not errs, errs; ctx.close()
 
+@test('7/12 : la tâche en cours cochée depuis la pastille propose la suivante ; fin du rituel du matin = proposer le focus ; C coche dans le focus')
+def _(c):
+    for w, h in ((1440, 900), (390, 800)):
+        ctx, pg, errs = new_page(c['b'], w=w, h=h, clock=at(9, 2))
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        ids = st(pg, "dayTasks(today()).filter(t=>!t.done&&!t.evId).map(t=>t.id)")
+        assert len(ids) >= 3, ids
+        # C dans le focus coche la tâche
+        pg.evaluate(f"()=>openFocus('{ids[0]}')"); tick(pg)
+        pg.keyboard.press('Shift'); tick(pg)  # la première touche passe la respiration
+        pg.keyboard.press('c'); tick(pg)
+        assert st(pg, f"S.tasks.find(t=>t.id==='{ids[0]}').done") and st(pg, "focusNext.next") == ids[1], 'C dans le focus'
+        pg.click('#focus .fnextgo'); tick(pg)
+        # focus réduit en pastille, puis coché depuis la pastille : la suivante est proposée
+        pg.keyboard.press('Escape'); tick(pg)
+        assert st(pg, "focusMin") == ids[1]
+        pg.click('#minifocus .mfchk'); tick(pg)
+        assert st(pg, f"S.tasks.find(t=>t.id==='{ids[1]}').done"), 'pas cochée'
+        assert 'hidden' not in pg.get_attribute('#focus', 'class') and st(pg, "focusNext.next") == ids[2], 'pastille : pas de suite proposée'
+        pg.click('#focus .fnextacts [data-act="focusclose"]'); tick(pg)
+        # une tâche cochée dans la liste sans focus en cours : pas de proposition
+        pg.evaluate(f"()=>{{if(S.running)stopTimer()}}")
+        pg.evaluate(f"()=>{{const b=document.querySelector('#main .card[data-id=\"{ids[2]}\"] .chk');if(b)b.click()}}"); tick(pg)
+        assert st(pg, "!focusNext"), 'proposition sans focus en cours'
+        # fin du rituel du matin : « On commence ? » avec la première tâche à faire
+        pg.evaluate("()=>addTask('Écrire le bilan 30m',today())"); tick(pg)
+        pg.evaluate("()=>{startRitual('plan',today());ritual.step=RIT.plan.length-1;renderRitual()}"); tick(pg)
+        pg.evaluate("()=>ritNext()"); tick(pg)
+        nx = st(pg, "focusNext&&focusNext.next")
+        assert nx and st(pg, "!!focusNext.intro") and 'On commence' in pg.inner_text('#focus'), 'rituel : pas de focus proposé'
+        pg.click('#focus .fnextgo'); tick(pg)
+        assert st(pg, "focusOn") == nx
+        assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
