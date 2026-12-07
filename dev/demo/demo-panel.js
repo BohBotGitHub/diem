@@ -2,6 +2,7 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['7/12 · La clôture reporte à demain','Clôture la journée jusqu’au bout (« Journée terminée ») : tout ce qui n’est pas coché passe à demain, en tête de liste, comme le report automatique du matin. Habitudes et routines non faites ne sont pas recopiées, elles reviennent à leur jour.','shutdown'],
   ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer la valise » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
   ['7/12 · Enchaîner les focus','Tâche finie dans le focus : il reste ouvert et propose la suivante, « Lancer le focus » ou « Revenir à la journée ». La petite fenêtre flottante (Chrome, Edge) propose aussi la suivante.','focusone'],
   ['7/12 · Espace lance le focus','Sur Aujourd’hui, appuie sur Espace : le focus s’ouvre sur la tâche en cours (sinon la prochaine). Dans le focus, Espace = pause.','today'],

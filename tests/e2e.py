@@ -305,6 +305,14 @@ def _(c):
     pg.fill('[data-note]', 'Bonne journée'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
     assert st(pg, "S.tasks.filter(t=>t.day===addDays(today(),1)).length") == 3
     assert st(pg, 'S.days[today()].note') == 'Bonne journée'
+    # 7/12 : en terminant la clôture, tout ce qui reste passe à demain (comme le report automatique), sans revenir au prochain lancement
+    pg.evaluate("()=>{const t0=today();S.tasks.push(window.diem.fn.newTask?window.diem.fn.newTask({title:'Reste',day:t0}):Object.assign({},S.tasks[0],{id:'rest1',title:'Reste',day:t0,done:false,block:null}))}")
+    left = st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).map(t=>t.id)")
+    assert left, 'rien à reporter dans le test'
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).length") == 0
+    assert all(st(pg, f"S.tasks.find(t=>t.id==='{i}').day") == d(1) for i in left)
+    assert st(pg, "unrollOver()") == 0, 'le retour automatique ne doit pas les ramener'
     assert not errs, errs; ctx.close()
 
 @test('v3.0 : zone d’ajout unique (A, ⌘K) : plusieurs lignes, doublons, aller à, Génie')

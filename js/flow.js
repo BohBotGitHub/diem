@@ -57,6 +57,16 @@ function rollOver(){
  putFront(moved,t0);
  return n;
 }
+// clôture du soir : ce qui reste du jour passe au lendemain, comme le report automatique du matin
+// (habitude, routine : rien à reporter, elles reviennent à leur jour ; rendez-vous passé : compté fait). Pas de marque rb : rien ne la ramène
+function closeDayRoll(d){const to=addDays(d,1),moved=[];
+ for(const t of S.tasks.filter(x=>x.day===d&&!x.done)){
+  if((t.recurId&&!recKeep(t))||t.habitId){deleteTask(t.id);continue}
+  if(t.evId&&t.block){t.done=true;t.doneAt=+new Date(t.block.end);continue}
+  if(S.running&&S.running.taskId===t.id)stopTimer();
+  if(t.block)clearBlock(t,true);
+  t.roll=(t.roll||0)+1;t.pinned=false;t.day=to;t.order=nextOrder(to);moved.push(t.id)}
+ putFront(moved,to);if(typeof dedupGen==='function')dedupGen();return moved.length}
 // placement théorique d'une journée : [tâche, début, fin] dans l'ordre de la liste
 function simFlow(d){
  const t0=today(),H=dayHours(d),base=+parseYmd(d),ws=base+H.s*3600e3,now=Date.now(),r=runningTask(),frozen=(S.days[d]||{}).frozen;
