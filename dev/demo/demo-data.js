@@ -1,12 +1,15 @@
 // Démo Diem : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
 (function(){
- const KEY='diem.v1',VER='demo-37';
+ const KEY='diem.v1',VER='demo-38';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const t0=ymd(d),y=ymd(new Date(d.getTime()-864e5)),id=()=>Math.random().toString(36).slice(2,10);
  const mk=(title,channel,est,o={})=>Object.assign({id:id(),title,notes:'',channel,est,actual:0,day:t0,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
  const tasks=[
   mk('Appeler la mutuelle pour comprendre pourquoi le remboursement de la séance de kiné du mois dernier n’est toujours pas arrivé','c-admin',0),
+  mk('Préparer la valise','d-foyer',20,{subtasks:[{id:'dv1',t:'Plier les vêtements',d:false}]}),
+  // 7/12 : doublon d'habitude venu d'un « autre appareil » : Diem n'en garde qu'une
+  mk('5 min de piano','c-piano',5,{habitId:'h1'}),mk('5 min de piano','c-piano',5,{habitId:'h1'}),
   mk('Relire le devis lumière pour le spectacle','c-villette',10,{prio:'high',due:ymd(new Date(d.getTime()+864e5))}),
   mk('Natation 1 km','c-natation',45),
   mk('Mesures du salon pour l’étagère','d-foyer',10),
@@ -32,7 +35,7 @@
  // habitudes fictives, avec un historique sur 2 mois
  const back=n=>ymd(new Date(d.getTime()-n*864e5)),lg=(p)=>{const o={};for(let i=1;i<62;i++)if(p(i))o[back(i)]=1;return o};
  const habits=[
-  {id:'h1',name:'5 min de piano',kind:'build',freq:'daily',channel:'c-piano',icon:'piano',est:5,toDay:false,log:lg(i=>i%5!==0&&i<40),created:d.getTime()-62*864e5,order:1},
+  {id:'h1',name:'5 min de piano',kind:'build',freq:'daily',channel:'c-piano',icon:'piano',est:5,toDay:true,log:lg(i=>i%5!==0&&i<40),created:d.getTime()-62*864e5,order:1},
   {id:'h2',name:'Lecture',kind:'build',freq:'days',days:[1,3,5],channel:null,icon:'book',log:lg(i=>i%2===0),created:d.getTime()-62*864e5,order:2},
   {id:'h3',name:'Natation',kind:'build',freq:'week',n:2,channel:'c-natation',icon:'swim',log:lg(i=>i%4===1),created:d.getTime()-62*864e5,order:3},
   {id:'h4',name:'Pas d’écran après 23 h',kind:'quit',freq:'daily',icon:'nophone',log:lg(i=>i%3!==0),created:d.getTime()-62*864e5,order:4}];

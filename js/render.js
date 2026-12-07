@@ -387,11 +387,11 @@ async function focusPip(id,auto){
   const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
   [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
   d.title='Diem · focus';
-  d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]');if(!b)return;const tt=T(pipId);if(!tt)return;
+  d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]')||{dataset:{pa:'back'}};const tt=T(pipId);if(!tt)return; // un clic ailleurs que sur un bouton : retour dans Diem
    if(b.dataset.pa==='timer'){if(S.running&&S.running.taskId===tt.id)stopTimer();else startTimer(tt.id);render();renderFocus();pipRender()}
    else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
    else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
-   else if(b.dataset.pa==='back'){window.focus();if(!focusOn){focusOn=tt.id;renderFocus()}}});
+   else if(b.dataset.pa==='back'){window.focus();if(!focusOn&&!pipNext){focusOn=tt.id;focusMin=null;renderFocus();render()}}});
   pipWin.addEventListener('pagehide',()=>{pipWin=null});
  }
  pipRender();
@@ -417,7 +417,11 @@ setInterval(()=>{
 
 // une respiration avant de commencer : le cercle grandit (inspire) puis se resserre (expire), puis s'efface ; ne bloque rien
 function breathe(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const f=document.getElementById('focus');if(!f||f.classList.contains('hidden'))return;
- const o=document.createElement('div');o.className='breathe';o.setAttribute('aria-hidden','true');o.innerHTML='<i></i><span class="in">Inspire</span><span class="out">Expire</span>';f.appendChild(o);setTimeout(()=>o.remove(),9000)}catch(e){}}
+ const o=document.createElement('div');o.className='breathe';o.setAttribute('aria-hidden','true');o.innerHTML='<i></i><span class="in">Inspire</span><span class="out">Expire</span><small class="brskip">Toucher ou une touche pour passer</small>';f.appendChild(o);
+ // la respiration ne retient jamais : un toucher, un clic ou une touche l'efface tout de suite (Échap réduit le focus comme d'habitude)
+ const kd=e=>{if(e.key!=='Escape'){e.preventDefault();e.stopPropagation()}end()},end=()=>{o.remove();document.removeEventListener('keydown',kd,true)};
+ o.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();end()});o.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+ document.addEventListener('keydown',kd,true);setTimeout(end,9000)}catch(e){}}
 
 // agenda 0 h – 24 h : s'ouvre sur le moment présent (aujourd'hui) ou sur le début de ta journée (autres jours), placé au tiers haut
 function calFocus(sc,isToday){const n=new Date(),h=isToday?n.getHours()+n.getMinutes()/60:Math.max(0,(S.settings.workStart||9)-0.5);return Math.max(0,h*PX-sc.clientHeight/3)}

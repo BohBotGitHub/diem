@@ -2,6 +2,14 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer la valise » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
+  ['7/12 · Enchaîner les focus','Tâche finie dans le focus : il reste ouvert et propose la suivante, « Lancer le focus » ou « Revenir à la journée ». La petite fenêtre flottante (Chrome, Edge) propose aussi la suivante.','focusone'],
+  ['7/12 · Espace lance le focus','Sur Aujourd’hui, appuie sur Espace : le focus s’ouvre sur la tâche en cours (sinon la prochaine). Dans le focus, Espace = pause.','today'],
+  ['7/12 · Inspire / Expire se passe','Au début du focus, un toucher ou une touche efface la respiration tout de suite ; Échap revient dans l’appli.','focusone'],
+  ['7/12 · Fenêtre flottante','Un clic n’importe où dans la petite fenêtre (hors boutons) ramène dans Diem (Chrome, Edge sur ordinateur, pas dans la démo intégrée).','today'],
+  ['7/12 · Plus d’habitude en double','« 5 min de piano » était là deux fois (comme venue de deux appareils) : il n’en reste qu’une dans Aujourd’hui.','today'],
+  ['7/12 · Un seul geste au doigt','Au téléphone : toucher = ouvrir ; appui long = saisir puis glisser, ou lâcher sur place pour le menu.','today'],
+  ['7/12 · Glisser vers un autre jour','Semaine : glisse une tâche vers un autre jour (au bord, ça passe au jour suivant). Le menu rapide a aussi « Autre jour ».','week'],
   ['v3.7 · Durées des sous-tâches','Ouvre une tâche : chaque sous-tâche a sa petite durée ; dès qu’il y en a une, la durée de la tâche devient leur somme (la liste de durée est alors grisée, avec l’explication). Pareil dans une routine, et une sous-tâche transformée en tâche garde sa durée.','today'],
   ['v3.7 · Lampe d’or','Toutes les actions du Génie (Affiner, Organiser, découper…) et la pastille « catégorie devinée » ont la même lampe dorée, plus d’étoiles ni de baguettes.','today'],
   ['v3.7 · Une pastille par niveau','Sur les tuiles : le pilier est une pastille colorée, le domaine un carré en gras, la catégorie un rond. « Foyer » ne ressemble plus à « Gestion › Administratif ».','today'],
@@ -46,6 +54,7 @@
   if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
+  if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer la valise'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
   if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());

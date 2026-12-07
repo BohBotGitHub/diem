@@ -979,9 +979,10 @@ def _(c):
     assert 'hidden' not in pg.get_attribute('#focus', 'class') and pg.locator('#minifocus .mfexp').count() == 0
     pg.keyboard.press('Escape'); tick(pg, 150)
     assert pg.locator('#minifocus .mfexp').count() == 1, 'Échap réduit'
-    run = st(pg, "!!S.running"); pg.keyboard.press('Space'); tick(pg, 150)
-    assert st(pg, "!!S.running") is (not run), 'Espace marche aussi en pastille'
-    pg.click('#minifocus .mfexp'); tick(pg, 100); pg.click('#focus [data-act="focusclose"]'); tick(pg, 150)
+    # 7/12 : Espace sur l'accueil rouvre le focus de la tâche en cours (avant : pause en pastille)
+    pg.keyboard.press('Space'); tick(pg, 150)
+    assert 'hidden' not in pg.get_attribute('#focus', 'class') and st(pg, "focusOn") == tid, 'Espace rouvre le focus'
+    pg.click('#focus [data-act="focusclose"]'); tick(pg, 150)
     # Quitter : si le minuteur tourne encore, la pastille le rappelle ; en pause, elle disparaît
     assert pg.locator('#minifocus .mfexp').count() == (1 if st(pg, "!!S.running") else 0)
     if st(pg, "!!S.running"): pg.click('#minifocus .mfplay'); tick(pg, 150)
@@ -1526,8 +1527,12 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(10, 0))
     pg.evaluate("()=>{S.running=null;openFocus(dayTasks(today()).find(t=>!t.done).id)}"); tick(pg, 300)
     assert pg.locator('#focus .breathe').count() == 1
-    assert pg.evaluate("getComputedStyle(document.querySelector('#focus .breathe')).pointerEvents") == 'none'
     tick(pg, 9500); assert pg.locator('#focus .breathe').count() == 0
+    # elle ne retient jamais : un toucher l'efface tout de suite, une touche aussi (7/12)
+    pg.evaluate("()=>breathe()"); assert pg.locator('#focus .breathe').count() == 1
+    pg.click('#focus .breathe'); tick(pg, 50); assert pg.locator('#focus .breathe').count() == 0
+    pg.evaluate("()=>breathe()"); pg.keyboard.press('Escape'); tick(pg, 50)
+    assert pg.locator('#focus .breathe').count() == 0 and 'hidden' in pg.get_attribute('#focus', 'class'), 'Échap revient dans l’appli'
     assert not errs, errs; ctx.close()
 
 @test('Surprises : ciel du jour, onde de la coche, journée accomplie')
@@ -3152,6 +3157,33 @@ def _(c):
         pg.keyboard.press('Escape'); tick(pg)
         assert 'hidden' in pg.get_attribute('#focus', 'class')
         assert not errs, errs; ctx.close()
+
+@test('Espace sur l’accueil lance le focus de la tâche en cours ; un clic dans la fenêtre flottante ramène à Diem (7/12)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    ids = st(pg, "dayTasks(today()).filter(t=>!t.done&&!t.evId).map(t=>t.id)")
+    # rien en cours : la prochaine à faire ; un bouton qui a gardé la main ne bloque pas
+    pg.evaluate("()=>{S.running=null;const b=document.querySelector('#main button');if(b)b.focus()}")
+    pg.keyboard.press('Space'); tick(pg)
+    assert st(pg, "focusOn") == ids[0] and st(pg, "S.running.taskId") == ids[0]
+    # dans le focus, Espace = pause ; Échap réduit ; Espace sur l'accueil y revient (tâche en cours)
+    pg.keyboard.press('Escape'); tick(pg, 50)
+    pg.evaluate(f"()=>{{startTimer('{ids[1]}')}}"); tick(pg)
+    pg.keyboard.press('Escape'); tick(pg, 50)
+    assert st(pg, "!focusOn")
+    pg.keyboard.press('Space'); tick(pg)
+    assert st(pg, "focusOn") == ids[1] and st(pg, "S.running.taskId") == ids[1]
+    if pg.locator('#focus .breathe').count(): pg.click('#focus .breathe'); tick(pg, 50)
+    pg.keyboard.press('Space'); tick(pg)
+    assert st(pg, "!S.running") and st(pg, "focusOn") == ids[1], 'Espace dans le focus = pause'
+    # fenêtre flottante simulée : un clic sur le titre ramène dans Diem, focus affiché
+    pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return {document:d,close(){},addEventListener(){}}}},configurable:true})}""")
+    pg.evaluate(f"()=>focusPip('{ids[1]}')"); tick(pg, 200)
+    pg.keyboard.press('Escape'); tick(pg, 50); assert st(pg, "!focusOn")
+    pg.evaluate("()=>pipWin.document.querySelector('.piptitle').click()"); tick(pg, 200)
+    assert st(pg, "focusOn") == ids[1]
+    assert not errs, errs; ctx.close()
 
 @test('Habitudes et routines : jamais en double le même jour (autre appareil, report) (7/12)')
 def _(c):

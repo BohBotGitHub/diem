@@ -599,11 +599,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&
 
 // annuler la remise à zéro du minuteur (Ctrl/⌘+Z dans les 10 s)
 let timerUndo=null;
-document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,button,[contenteditable]'))return;
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
+ // un bouton de la page qui a gardé la main (après un clic) ne vole pas l'Espace ; dans le focus, une fenêtre ou la palette, il garde son rôle
+ if(e.target.matches('button,[role=button]')&&(e.target.closest('#modal,#focus,#pal,#pop')||!e.target.closest('#main,#nav,#side,#phonebar,header')))return;
  // en grand, ou réduit en pastille (fenêtre fermée) : Espace met en pause et relance
  if(!focusOn&&kbSel&&T(kbSel)&&['today','week','backlog','projects'].includes(view))return;
- const big=focusOn&&!$('#focus').classList.contains('hidden'),mini=!focusOn&&$('#modal').classList.contains('hidden')&&(focusMin||S.running);if(!big&&!mini)return;
- e.preventDefault();const id=big?focusOn:(focusMin||S.running.taskId);if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini()});
+ const big=focusOn&&!$('#focus').classList.contains('hidden');
+ // dans le focus : pause / reprise. Ailleurs (accueil…) : Espace lance le focus de la tâche en cours (sinon la prochaine à faire)
+ if(big){e.preventDefault();const id=focusOn;if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini();return}
+ if(focusOn||focusNext||!$('#modal').classList.contains('hidden')||(typeof pal!=='undefined'&&pal))return;
+ const run=S.running&&T(S.running.taskId),t=(run&&!run.done&&run)||(focusMin&&T(focusMin)&&!T(focusMin).done&&T(focusMin))||focusNextTask(null);
+ e.preventDefault();if(t)openFocus(t.id);else toast('Aucune tâche à faire aujourd’hui')});
 function undoTimer(){if(!timerUndo)return;const t=T(timerUndo.id);if(t){t.actual=timerUndo.a;if(timerUndo.run)startTimer(t.id);save();renderFocus();render();toast('Minuteur rétabli')}timerUndo=null}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')){if(timerUndo&&Date.now()-timerUndo.at<15000)undoTimer();else undoPop();e.preventDefault()}});
 
