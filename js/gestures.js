@@ -2,7 +2,7 @@
 /* Tâches, sous-tâches, créneaux de l'agenda, tâches des projets, projets, routines, habitudes, listes :
    les mêmes gestes partout, à la souris comme au doigt.
    - souris : clic droit = appui long = le menu de l'élément, le même que son bouton ⋯ ; on attrape l'élément n'importe où pour le glisser
-   - doigt : toucher = ouvrir ; garder le doigt = l'élément se soulève, on le glisse ou on le lâche pour son menu ; la poignée ⋮⋮ glisse tout de suite
+   - doigt : toucher = le menu (d'où « Ouvrir la fiche ») ; garder le doigt = l'élément se soulève, on le glisse ou on le lâche pour son menu ; la poignée ⋮⋮ glisse tout de suite
    - plusieurs tâches : ⌘/Ctrl ou Maj + clic, ou « Sélectionner plusieurs » dans le menu
    Un correctif fait ici vaut pour tous les éléments et tous les appareils. */
 
@@ -85,7 +85,7 @@ function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===s
 
 /* ---------- clic droit = appui long ----------
    À la souris : appui long = clic droit = le menu.
-   Au doigt (v3.7) : UN seul geste. Toucher = ouvrir ; garder le doigt = l'élément se soulève :
+   Au doigt (v3.7) : toucher = le menu (comme le clic droit) ; garder le doigt = l'élément se soulève :
    on le glisse pour le déplacer (autre jour, autre place, projet…), ou on le lâche sur place pour son menu. */
 let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne doit pas ouvrir l'élément par-dessus
 let touchHeld=0; // moment où un appui long a soulevé un élément (le balayage jour ± l'ignore)
@@ -127,6 +127,17 @@ const LIFT_MS=400;
   const it=itemAt(e.target);if(!it)return;e.preventDefault();
   if(hold||lp||Date.now()-lastTouch<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
   clear();itemMenu(it)});
+})();
+
+/* ---------- au doigt : toucher un élément = son menu (le même que le clic droit), d'où « Ouvrir la fiche » ----------
+   Pas en sélection multiple (le toucher ajoute à la sélection), ni sur une case, un bouton, un champ, une poignée. */
+(function(){let ptr='mouse';
+ document.addEventListener('pointerdown',e=>{ptr=e.pointerType||'mouse'},true);
+ document.addEventListener('click',e=>{if(ptr==='mouse'||e.defaultPrevented||!e.target.closest)return;
+  if(typeof lpMode!=='undefined'&&lpMode&&msel.size)return;
+  if(e.target.closest(GEST_SKIP+',[data-tgrip],[data-sgrip],#modal,.focus'))return;
+  const it=itemAt(e.target);if(!it||it.kind==='proj')return;
+  e.preventDefault();e.stopPropagation();itemMenu(it)},true);
 })();
 
 // le clic qui suit le relâcher d'un glisser ne doit pas ouvrir l'élément (un seul clic, juste après)

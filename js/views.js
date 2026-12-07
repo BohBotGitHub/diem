@@ -45,7 +45,7 @@ function mobileTimeline(d){
  return `<div class="mtl" data-drop="day:${d}">${rows||'<div class="empty">Rien de prévu. Ajoute une tâche ci-dessus.</div>'}${!nowDone&&d===today()&&items.length?'<div class="mnow"><span>'+hm(new Date())+'</span></div>':''}</div>
  ${rest.length?`<div class="rsec">Sans créneau</div><div class="list">${rest.map(card).join('')}</div>`:''}
  ${done.length?`<div class="rsec">Terminées</div><div class="list">${done.map(card).join('')}</div>`:''}
- <p class="mute" style="font-size:12.5px;margin-top:10px">Astuce : touche une tâche pour l’ouvrir ; garde le doigt dessus pour la saisir, puis glisse-la ailleurs ou lâche-la pour son menu.</p>`;
+ <p class="mute" style="font-size:12.5px;margin-top:10px">Astuce : touche une tâche pour son menu (et sa fiche) ; garde le doigt dessus pour la glisser ailleurs.</p>`;
 }
 let sheetTid=null;
 // même jeu de destinations partout (menu d'une tâche, tâche reportée, sélection, rituel) : une seule ligne

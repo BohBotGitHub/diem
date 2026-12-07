@@ -3275,6 +3275,35 @@ def _(c):
     pg.evaluate("()=>undoPop()"); tick(pg, 150); assert st(pg, "T('pin').day") == d(3)
     assert not errs, errs; ctx.close()
 
+@test('v3.7 : lâcher une tâche dans le vide du bas d’un jour (Semaine, Aujourd’hui) ; au doigt, toucher = le menu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{S.tasks.push(mk({id:'e1',title:'Vide',day:today(),est:10,order:99}));save();go('week');render()}"); tick(pg, 200)
+    src = pg.locator('#main .card[data-id="e1"]').bounding_box(); col = pg.locator(f'#main .wcol:has(.list[data-drop="day:{d(3)}"])').bounding_box()
+    tx, ty = col['x'] + col['width'] / 2, col['y'] + col['height'] - 15
+    pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
+    pg.mouse.move(tx, ty, steps=10); pg.wait_for_timeout(150); pg.mouse.move(tx + 1, ty); pg.mouse.up(); tick(pg, 300)
+    assert st(pg, "T('e1').day") == d(3), st(pg, "T('e1').day")
+    # Aujourd'hui : sous la dernière tâche = en dernier
+    pg.evaluate("()=>{T('e1').day=today();T('e1').order=-5;renorm(today());save();go('today');render()}"); tick(pg, 200)
+    lst = pg.locator('#main .list[data-drop^="day:"]').last.bounding_box(); src = pg.locator('#main .card[data-id="e1"]').bounding_box()
+    tx, ty = lst['x'] + lst['width'] / 2, lst['y'] + lst['height'] + 40
+    pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
+    pg.mouse.move(tx, ty, steps=10); pg.wait_for_timeout(150); pg.mouse.move(tx + 1, ty); pg.mouse.up(); tick(pg, 300)
+    o = st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.id)"); assert o[-1] == 'e1', o
+    assert not errs, errs; ctx.close()
+    # téléphone : toucher une tâche ouvre son menu (comme le clic droit), d'où la fiche
+    ctx = c['b'].new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.locator('#main .card[data-id]:not(.done) .ctitle').first.tap(); tick(pg, 200)
+    assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1, 'le toucher n’ouvre pas le menu'
+    pg.locator('#modal [data-act="open"]').first.tap(); tick(pg, 200)
+    assert pg.locator('#modal:not(.hidden) [data-f="day"]').count() == 1, 'pas de fiche depuis le menu'
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

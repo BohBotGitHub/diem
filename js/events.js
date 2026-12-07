@@ -396,7 +396,11 @@ function lvFlip(sn){if(!sn||!lvMotion())return;document.querySelectorAll('#main 
  k.style.transition='none';k.style.transform=`translateY(${dy}px)`;k.offsetHeight;k.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';k.style.transform='';k.addEventListener('transitionend',()=>{k.style.transition=''},{once:true})})}
 // zone de dépôt : aussi juste au-dessus d'une liste (pour placer en première position)
 const LISTZ='#main .list[data-drop^="day:"],#main .list[data-drop^="proj:"]';
-function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;for(const l of document.querySelectorAll(LISTZ)){const r=l.getBoundingClientRect();if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.top)return l}return null}
+function dropZone(e){const z=e.target.closest('[data-drop]');if(z)return z;
+ // dans une colonne de la Semaine, n'importe où (en-tête, vide du bas) : sa liste
+ {const c=e.target.closest&&e.target.closest('#main .wcol'),l=c&&c.querySelector('.list[data-drop^="day:"]');if(l)return l}
+ // juste au-dessus d'une liste (première place) ou dans le vide sous elle (dernière place)
+ const tp=e.target.closest&&e.target.closest('section.proj');for(const l of document.querySelectorAll(LISTZ)){const r=l.getBoundingClientRect(),lp=l.closest('section.proj');if(tp&&lp&&tp!==lp)continue;if(r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-56&&e.clientY<r.bottom+120)return l}return null}
 document.addEventListener('dragover',e=>{
  if(drag&&drag.startsWith('sub|')){const row=e.target.closest('.csub,.sub');document.querySelectorAll('.subbefore,.subafter').forEach(x=>{if(x!==row)x.classList.remove('subbefore','subafter')});
   if(row&&row.dataset.drag&&row.dataset.drag!==drag){e.preventDefault();const r=row.getBoundingClientRect(),cls=e.clientY<r.top+r.height/2?'subbefore':'subafter';row.classList.remove('subbefore','subafter');row.classList.add(cls);return}}
