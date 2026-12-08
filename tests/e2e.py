@@ -1293,7 +1293,7 @@ def _(c):
     assert st(pg, "[...msel]") == ['k2'] and st(pg, "lpMode")
     pg.wait_for_timeout(950); pg.click('#main .card[data-id="k3"] .ctitle'); tick(pg, 100)
     assert set(st(pg, "[...msel]")) == {'k2', 'k3'} and pg.locator('#modal:not(.hidden)').count() == 0
-    pg.click('#mselbar .mselx'); tick(pg, 100); assert not st(pg, "lpMode")
+    pg.click('#mselbar .xclose'); tick(pg, 100); assert not st(pg, "lpMode")
     # filtre du backlog
     pg.evaluate("()=>go('backlog')"); tick(pg, 150)
     pg.fill('[data-blf]', 'garage'); tick(pg, 100)
@@ -1394,8 +1394,8 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.tasks.push(mk({id:'q1',title:'Un',day:today(),order:-2}),mk({id:'q2',title:'Deux',day:today(),order:-1}));save();render()}"); tick(pg, 150)
     pg.click('#main .card[data-id="q1"] .ctitle', button='right'); tick(pg, 150)
-    assert pg.locator('#modal:not(.hidden) .sheetx').count() == 1
-    pg.click('#modal .sheetx'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
+    assert pg.locator('#modal:not(.hidden) .xclose').count() == 1
+    pg.click('#modal .xclose'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
     assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
@@ -1664,8 +1664,8 @@ def _(c):
     pg.click('#nav [data-view="today"]'); tick(pg, 200)
     assert st(pg, "cur===today()")
     pg.click('[data-act="daymenu"]'); tick(pg, 150)
-    assert pg.locator('#sheet .mclose').count() == 1
-    pg.click('#sheet .mclose'); tick(pg, 150)
+    assert pg.locator('#sheet .xclose').count() == 1
+    pg.click('#sheet .xclose'); tick(pg, 150)
     assert pg.locator('#modal.hidden').count() == 1
     assert not errs, errs; ctx.close()
 

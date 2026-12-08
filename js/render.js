@@ -74,9 +74,11 @@ function go(v){
 }
 
 /* ---------- modale ---------- */
+// LE cadre des menus d'un élément (tâche, projet, habitude, sous-tâche, sélection) : croix, titre, sous-titre, liste. Un changement de cadre se fait ici.
+function menuSheet(o){return `<div class="rit tsheet${o.cls?' '+o.cls:''}">${closeBtn()}<h2>${o.titre}</h2>${o.sub?`<p class="mute sheetsub">${o.sub}</p>`:''}<div class="menu">${o.menu}</div></div>`}
 function showModal(html){const was=$('#modal').classList.contains('hidden');$('#sheet').innerHTML=html;
  // toujours une façon visible de fermer (téléphone surtout)
- if(!$('#sheet').querySelector('.sheetx,[data-act="close"]'))$('#sheet').insertAdjacentHTML('afterbegin','<button class="x mclose" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button>');
+ if(!$('#sheet').querySelector('.xclose,[data-act="close"]'))$('#sheet').insertAdjacentHTML('afterbegin',closeBtn());
  $('#modal').classList.remove('hidden');iconize($('#sheet'));
  // le bouton « retour » du téléphone ferme la fenêtre au lieu de quitter l'appli
  if(was&&!navigator.webdriver){try{history.pushState({m:1},'')}catch(e){}}}

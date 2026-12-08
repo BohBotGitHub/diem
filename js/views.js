@@ -88,7 +88,7 @@ function taskSheet(arg){
   prio=PRIOS.map(([v,l])=>`<button class="mvico pbtn${p0===v?' on':''}" ${M('p:'+v)} aria-label="${l}" title="${l}">${flagSvg(v)}</button>`).join('');
   cat=M('cat');pj=M('proj')}
  const c1=one&&ch(t.channel),p1=one&&t.proj&&proj(t.proj);
- showModal(`<div class="rit tsheet${one?'':' mselsheet'}"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${one?esc(t.title):n+' tâches sélectionnées'}</h2><div class="menu">
+ showModal(menuSheet({cls:one?'':'mselsheet',titre:one?esc(t.title):n+' tâches sélectionnées',menu:`
   ${mv}
   ${R('est',dur)}
   ${R('day',days)}
@@ -101,13 +101,13 @@ function taskSheet(arg){
   ${one&&!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
   ${one&&['today','week','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
   <button class="danger" ${one?`data-act="rmsheet" data-id="${t.id}"`:M('del')}>Supprimer</button>
- </div></div>`);
+ `}));
 }
 // choisir le projet d'une ou plusieurs tâches
 function projPick(ids){ids=ids.filter(x=>canProj(T(x)));if(!ids.length){toast(NOPROJ_MSG);return}const cur0=ids.every(x=>T(x).proj===T(ids[0]).proj)?T(ids[0]).proj:undefined;
- showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${tfl('proj')}${ids.length>1?' de '+ids.length+' tâches':' de « '+esc(T(ids[0]).title)+' »'}</h2><div class="menu">
+ showModal(menuSheet({titre:`${tfl('proj')}${ids.length>1?' de '+ids.length+' tâches':' de « '+esc(T(ids[0]).title)+' »'}`,menu:`
   ${(S.projects||[]).filter(p=>!p.done).sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(p=>`<button class="hasic${cur0===p.id?' on':''}" data-act="setproj" data-v="${esc(p.id)}" data-ids="${ids.join(',')}" style="--c:${esc(projColor(p))}">${PROJ_MARK}${esc(p.name)}</button>`).join('')||'<p class="mute">Aucun projet en cours.</p>'}
-  <button class="hasic${cur0===null?' on':''}" data-act="setproj" data-v="" data-ids="${ids.join(',')}">Aucun</button></div></div>`)}
+  <button class="hasic${cur0===null?' on':''}" data-act="setproj" data-v="" data-ids="${ids.join(',')}">Aucun</button>`}))}
 function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!canProj(t))return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=projPo(t.proj);else delete t.po;autoCat(t)})}
 function swapTask(id,dir){const t=T(id);if(!t)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t),j=i+dir;if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o;renorm(d);if(!flowOn())reflow(d);save();render()}
 document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id]');if(c&&isMobile()){e.preventDefault()}});
@@ -131,7 +131,7 @@ function summaryHtml(d,isT){
  else if(open==='due')det=`<div class="row" style="flex-wrap:wrap">${soon.map(t=>`<button class="sm ghost" data-act="open" data-id="${t.id}">${esc(t.title)} · ${dueLabel(t).replace(/<[^>]+>/g,'').replace('⏰ ','')}</button>`).join('')}</div>`;
  else if(open==='obj')det=objChips(monday(d))||'';
  else if(open==='left'){const H=dayHours(d),L=loadInfo(d);det=`<div class="row dhours" style="flex-wrap:wrap;gap:10px;align-items:end"><label>Début<input type="time" step="900" data-dh="s" data-day="${d}" value="${hhmm(H.s)}"></label><span style="padding-bottom:8px">→</span><label>Fin<input type="time" step="900" data-dh="e" data-day="${d}" value="${hhmm(H.end)}"></label><span class="mute" style="font-size:13px;padding-bottom:8px">${fmtMin(L.task)} de tâches${L.meet?' · '+fmtMin(L.meet)+' de rendez-vous':''} pour ${fmtMin(L.cap)} disponibles${H.set?'':' · heures habituelles (Réglages)'}</span></div>`}
- return `<div class="summary">${chips}</div>${det?`<div class="sumdet"><button class="x sumx" data-act="sum" data-k="${open}" aria-label="Fermer">×</button>${det}</div>`:''}`;
+ return `<div class="summary">${chips}</div>${det?`<div class="sumdet">${closeBtn('sum',{k:open})}${det}</div>`:''}`;
 }
 let uiOpen='',uiDoneOpen=false;
 // bascule liste ⇄ grand agenda : une icône, toujours au même endroit dans l'en-tête
@@ -266,7 +266,7 @@ function tplSuggestions(){
 }
 function editTpl(id){
  const tp=id?(S.templates||[]).find(x=>x.id===id):{id:'',name:'',items:[]};if(!tp)return;modalTask=null;ritual=null;
- showModal(`<div class="mhead"><input class="mtitle" data-tplname value="${esc(tp.name)}" placeholder="Nom du modèle (ex. Routine du matin)" aria-label="Nom du modèle"><button class="x" data-act="close" aria-label="Fermer">×</button></div>
+ showModal(`<div class="mhead"><input class="mtitle" data-tplname value="${esc(tp.name)}" placeholder="Nom du modèle (ex. Routine du matin)" aria-label="Nom du modèle">${closeBtn()}</div>
  <label class="full">Une tâche par ligne · « 15m », « #catégorie » compris · une ligne qui commence par « - » devient une sous-tâche de la précédente<textarea data-tpltext rows="10" placeholder="Vaisselle 15m #ménage&#10;Lessive 10m&#10;Préparer le sac 10m&#10;- Gourde&#10;- Affaires de sport">${esc(tplText(tp))}</textarea></label>
  <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button><button class="ghost" data-act="selmany" data-k="tpl" data-id="${esc(id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
 }

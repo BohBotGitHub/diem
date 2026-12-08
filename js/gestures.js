@@ -58,30 +58,30 @@ function sortRow(k,id){const ids=sortIds(k,id);return mvRowHtml(ids.indexOf(id),
 // menu d'un projet (clic droit ou appui long sur le projet)
 // menu rapide d'une habitude : la fiche, la pause, la sélection, la suppression
 function hbSheet(id){const h=H(id);if(!h)return;
- showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(h.name)}</h2><div class="menu">
+ showModal(menuSheet({titre:esc(h.name),menu:`
   ${sortRow('hab',h.id)}
   <button data-act="hbopen" data-h="${esc(h.id)}">Ouvrir la fiche</button>
   <button data-act="hbpz" data-h="${esc(h.id)}">${h.paused?'Reprendre':'Mettre en pause'}</button>
   ${selManyBtn('hab',h.id)}
-  <button class="danger" data-act="hbdelq" data-h="${esc(h.id)}">Supprimer l’habitude</button></div></div>`)}
+  <button class="danger" data-act="hbdelq" data-h="${esc(h.id)}">Supprimer l’habitude</button>`}))}
 function projSheet(id){const p=proj(id);if(!p)return;
- showModal(`<div class="rit tsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(p.name)}</h2><div class="menu">
+ showModal(menuSheet({titre:esc(p.name),menu:`
   ${p.done?'':sortRow('proj',p.id)}
   <button data-act="projfold" data-id="${esc(p.id)}">${p.fold?'Déplier le projet':'Replier le projet'}</button>
   <button data-act="projcat" data-id="${esc(p.id)}">Catégorie…</button>
   <button data-act="projdone" data-id="${esc(p.id)}">${p.done?'Reprendre le projet':'Marquer terminé'}</button>
   ${selManyBtn('proj',p.id)}
-  <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button></div></div>`)}
+  <button class="danger" data-act="projdel" data-id="${esc(p.id)}">Supprimer le projet</button>`}))}
 // « Sélectionner plusieurs » : même bouton dans tous les menus (au doigt, on touche ensuite les autres éléments)
 const selManyBtn=(k,id)=>`<button data-act="selmany" data-k="${k}" data-id="${esc(id)}">Sélectionner plusieurs</button>`;
 
 // menu d'une sous-tâche : la cocher, la lancer, en faire une tâche, la supprimer
 function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;
- showModal(`<div class="rit tsheet subsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${esc(s.t)}</h2><p class="mute sheetsub">Sous-tâche de « ${esc(t.title)} »</p><div class="menu">
+ showModal(menuSheet({cls:'subsheet',titre:esc(s.t),sub:`Sous-tâche de « ${esc(t.title)} »`,menu:`
   <button data-act="subt" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">${s.d?'Décocher':'Cocher'}</button>
   ${s.d?'':`<button data-act="focussub" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Focus</button>`}
   <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après sa tâche</small></button>
-  <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button></div></div>`)}
+  <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button>`}))}
 
 /* ---------- clic droit = appui long ----------
    À la souris : appui long = clic droit = le menu.
