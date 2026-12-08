@@ -397,6 +397,7 @@ async function focusPip(id,auto){
    else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
    else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
    else if(b.dataset.pa==='back'){window.focus();if(!focusOn&&!pipNext){focusOn=tt.id;focusMin=null;renderFocus();render()}}});
+  d.addEventListener('pointerdown',markActive,true); // la fenêtre flottante compte comme « utilisé »
   pipWin.addEventListener('pagehide',()=>{pipWin=null});
  }
  pipRender();

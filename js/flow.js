@@ -139,11 +139,27 @@ function runFlow(){
 }
 const remindMin=()=>{const v=+S.settings.remind;return v>0?v:5};
 const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permission==='granted';
-function notify(key,title,body){
+/* ---------- rappels sur UN seul appareil (v3.9) ----------
+   Par défaut : l'appareil utilisé en dernier (toucher, clic, touche, ou Diem remise à l'écran), connu des autres par la synchro.
+   Réglages › Notifications : « tous mes appareils » ou « seulement cet appareil ». */
+const devId=(()=>{let v=lsGet('diem.dev');if(!v){v='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);lsSet('diem.dev',v)}return v})();
+const devKind=()=>/Android|iPhone|iPod|Mobi/i.test(navigator.userAgent)?'téléphone':/iPad|Tablet/i.test(navigator.userAgent)?'tablette':'ordinateur';
+function markActive(){const l=S.settings.lastDev;if(l&&l.id===devId)return;S.settings.lastDev={id:devId,kind:devKind(),at:Date.now()};save()}
+function ringDev(){const s=S.settings,w=s.notifWhere||'last';if(w==='all')return null;const x=w==='one'?s.notifDev:s.lastDev;return x&&x.id?x:null}
+const ringHere=()=>{const x=ringDev();return !x||x.id===devId};
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,markActive,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markActive()});
+function notify(key,title,body,force){
+ // la clé est retenue même quand un autre appareil sonne : on ne rejoue pas un rappel déjà donné ailleurs
  const d=today();let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(e){n={}}if(n.d!==d)n={d,k:[]};if(n.k.includes(key))return;n.k.push(key);lsSet('diem.notified',JSON.stringify(n));
  const opt={body,icon:'lampe-192.png',badge:'lampe-badge.png',tag:key};
- if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{try{new Notification(title,opt)}catch(e){}});
- else{try{new Notification(title,opt)}catch(e){}}
+ const show=()=>{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{try{new Notification(title,opt)}catch(e){}});
+  else{try{new Notification(title,opt)}catch(e){}}};
+ if(force)return show();
+ if(!ringHere())return;
+ // Diem en arrière-plan ne se synchronise pas : on vérifie d'abord qu'un autre appareil n'a pas pris le relais
+ if(document.hidden&&gTok()&&typeof driveSync==='function'&&(S.settings.notifWhere||'last')!=='all'){Promise.resolve(driveSync(true)).catch(()=>{}).then(()=>{if(ringHere())show()});return}
+ show();
 }
 function notifyTick(){
  if(!notifOk())return;const d=today(),now=Date.now(),s=S.settings,info=S.days[d]||{},base=+parseYmd(d);
