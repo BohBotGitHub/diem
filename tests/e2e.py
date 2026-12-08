@@ -3592,6 +3592,8 @@ def _(c):
     # Semaine : une suggestion, vers le jour le moins chargé
     pg.evaluate("()=>{go('week')}"); tick(pg, 200)
     assert pg.locator('#main .sugrow .sugchip').count() == 1 and 'À planifier' in pg.inner_text('#main .sugrow')
+    assert not errs, errs; ctx.close()
+
 @test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=1440, h=900)
