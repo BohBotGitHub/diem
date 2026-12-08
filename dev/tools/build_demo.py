@@ -14,7 +14,7 @@ s=s.replace('</body>','<script src="demo-events.js"></script>\n<script src="demo
 open(f'{D}/index.html','w').write(s)
 m=open(f'{D}/js/main.js').read()
 m=m.replace("if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}",'')
-m=m.replace("&&h0>=4&&h0<S.settings.workEnd&&!savedRit()","&&!savedRit()").replace("$('#modal').classList.contains('hidden')&&!navigator.webdriver)","$('#modal').classList.contains('hidden'))")
+# 8/12 : plus de rituel du matin forcé dans la démo (elle s'ouvre sur une journée entamée, cf. demo-data.js)
 open(f'{D}/js/main.js','w').write(m);print('démo construite dans',D)
 
 # --ecrans : la démo sur 3 écrans (ordinateur en haut, tablette et téléphone en dessous), « Montrer » va au même endroit sur les trois
