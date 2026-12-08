@@ -303,10 +303,10 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .wkb b{position:absolute;top:-18px;font-size:10.5px;font-weight:600;color:var(--mute)}
 .brow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stsec .brow{grid-template-columns:150px minmax(0,1fr) 120px}
-@media (max-width:720px){
+@media (max-width:760px){
 .stsec .brow{grid-template-columns:90px minmax(0,1fr) 92px}
 }
-@media (max-width:720px){
+@media (max-width:760px){
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wkb small{display:none}
 }
@@ -354,7 +354,7 @@ details.adv .set{margin-top:8px}
 .mev.free{background:transparent;border:1px dashed var(--evi)}
 .mnow{position:relative;height:0;border-top:2px solid var(--warn);margin:4px 0}
 .mnow span{position:absolute;left:-60px;top:-9px;width:44px;text-align:right;font-size:11px;color:var(--warn);font-weight:700}
-@media (max-width:720px){
+@media (max-width:760px){
 .card{-webkit-touch-callout:none;user-select:none}
 .head .acts{width:100%}
 .head .acts button:first-child{flex:1}
@@ -376,7 +376,7 @@ body.side-open #side{transform:none}
 }
 .stabs .closeside{display:none;margin-left:auto}
 .stabs .mset{display:none}
-@media (max-width:720px){
+@media (max-width:760px){
 kbd.k,.tip,.navsearch,#nav .navset,#nav .navrefresh,#nav .navver{display:none!important}
 .stabs .mset{display:inline-flex;margin-left:auto}
 .stabs .mset+.closeside{margin-left:0}
@@ -556,7 +556,7 @@ form.add:focus-within .addhint{display:block}
 .pkgrid{flex:1;min-height:0}
 .layoutbtn{width:40px;min-width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .layoutbtn svg{width:20px;height:20px}
-@media (max-width:720px){
+@media (max-width:760px){
 .layoutbtn{display:none}
 }
 .fclockrow{display:flex;align-items:center;gap:12px}
@@ -808,7 +808,7 @@ code{white-space:nowrap}
 .sidegrip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:5}
 .sidegrip:hover,.sizing .sidegrip{background:color-mix(in srgb,var(--acc) 35%,transparent)}
 body.sizing{cursor:col-resize;user-select:none}
-@media (max-width:720px){
+@media (max-width:760px){
 .sumchip .lg{display:none}
 }
 form.add:has(.qprev:not(:empty)) .addhint{display:none!important}
@@ -861,7 +861,7 @@ form.add .qprev{order:3;flex-basis:100%;margin-top:0}
 .adbtn select{border:0;background:transparent;min-height:0;padding:0;font-size:14px;width:auto;color:var(--ink)}
 .adbtn span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .addsheet .mfoot small{font-size:12.5px}
-@media (max-width:720px){
+@media (max-width:760px){
 .addsheet .mfoot small{display:none}
 }
 /* boutons des volets */
@@ -931,7 +931,7 @@ body.sidecollapse .sidegrip{background:var(--warn)!important}
 .hsun{transition:none}
 }
 body:has(#mselbar:not(.hidden)) #toast{bottom:84px}
-@media(max-width:720px){
+@media(max-width:760px){
 body:has(#mselbar:not(.hidden)) #toast{bottom:138px}
 }
 .dragimg.dragmulti,.touchghost.dragmulti{box-shadow:6px 6px 0 -1px var(--panel),6px 6px 0 0 var(--line),12px 12px 0 -1px var(--panel),12px 12px 0 0 var(--line),0 12px 32px rgba(0,0,0,.25)}
@@ -1347,7 +1347,7 @@ body.hidenav #main{padding-left:clamp(16px,3vw,40px)}
 .sumdet{position:relative}
 .sumdet .sumx{position:absolute;top:6px;right:6px;z-index:2}
 .nownext{grid-template-columns:1fr!important}
-@media (max-width:720px){
+@media (max-width:760px){
 .head .dline .dnav button{min-width:40px;width:40px;height:40px;min-height:40px}
 }
 /* v1.9.3 — menu replié : le logo reste visible ; le bouton du volet apparaît à son survol, comme dans Claude */
@@ -1578,7 +1578,7 @@ details.mmore .grid2{margin-top:8px}
 .focus.lamp button.ok:hover{border-color:var(--gold)}
 .focus.lamp .fnotes{background:var(--panel);border-color:var(--line)}
 .focus.lamp .breathe{background:color-mix(in srgb,#141418 92%,transparent)}
-@media (max-width:720px){
+@media (max-width:760px){
 .fhero{grid-template-columns:1fr;gap:10px}
 .flampsvg{max-width:190px}
 .focus.lamp .finfo{align-items:center;text-align:center}
@@ -1655,7 +1655,7 @@ textarea.adt{resize:none;min-height:46px;font:inherit;line-height:1.45}
 .recrow{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r1)}
 .recrow .mute{font-size:13px}
 #nav button.navadd{display:none}
-@media (max-width:720px){
+@media (max-width:760px){
 #nav button.navadd{display:flex}
 }
 .admatch .admh{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:var(--r1);background:var(--panel2);font-size:13px}
@@ -1680,7 +1680,7 @@ textarea.adt{resize:none;min-height:46px;font:inherit;line-height:1.45}
 #nav button.navkeys kbd{margin-left:auto;font-size:11px}
 #nav button.navkeys:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
 body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{display:none}
-@media (max-width:720px){
+@media (max-width:760px){
 #nav button.navkeys{display:none!important}
 }
 /* v3.0 · focus : une grande case à cocher à la place de « Terminer » */
@@ -1790,7 +1790,7 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .focus .ftop{flex-wrap:nowrap;gap:10px}
 .focus .ftop .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .focus .ftopacts{flex:none}
-@media (max-width:720px){
+@media (max-width:760px){
 .focus .ftopacts .fl{display:none}
 .focus .ftopacts button{min-width:44px;min-height:44px;justify-content:center;padding:0}
 .focus .fbtns{justify-content:center}
@@ -1817,7 +1817,7 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .focus .fdonebox .fchk svg{width:52px;height:52px}
 .focus .fdonebox .fchkl{font-size:15px;color:var(--mute);font-weight:500}
 .focus .fdonebox .fall{margin-top:2px}
-@media (max-width:720px){
+@media (max-width:760px){
 .focus .fhead{text-align:center}
 .focus .fhead .ftitle{text-align:center}
 .focus .fhero{grid-template-columns:1fr;gap:22px;justify-items:center}
@@ -1830,7 +1830,7 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .focus .fctl .fadj button{min-height:44px}
 }
 .focus .fctl .fadj{flex-direction:row}
-@media (max-width:720px){
+@media (max-width:760px){
 .focus .fhead,.focus .fhead .ftitle{text-align:left}
 }
 /* v3.2 : horloge du jour — petit cadran fin à côté de la date */
@@ -1857,7 +1857,7 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .daysugs .hbpill,.daysugs .sugchip{height:32px}
 .daysugs .sugchip{border-radius:999px}
 .daysugs .sugchip button{min-height:0;height:100%}
-@media (max-width:720px){
+@media (max-width:760px){
 .daysugs .dslbl{width:100%}
 }
 .dclock svg{width:26px;height:26px}
@@ -1865,11 +1865,11 @@ body.hidenav #nav button.navkeys .ll,body.hidenav #nav button.navkeys kbd{displa
 .daysugs .sugchip{max-width:100%;min-width:0}
 .daysugs .sugchip button[data-act="sugadd"]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:30px}
 .daysugs .sugchip small{margin-left:6px}
-@media (max-width:720px){
+@media (max-width:760px){
 .daysugs .sugchip small{display:none}
 }
 /* bouton de bascule liste / grand agenda : toujours au même endroit, juste à gauche du bouton du volet de droite */
-@media (min-width:721px){
+@media (min-width:761px){
 #main .head .layoutbtn{position:fixed;z-index:31;top:18px;right:52px;width:34px;min-width:34px;height:34px;min-height:34px;border:0;background:transparent;color:var(--mute);border-radius:8px;box-shadow:none}
 #main .head .layoutbtn:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
 #main .head .layoutbtn svg{width:18px;height:18px}
@@ -1897,7 +1897,7 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .recsec{align-items:baseline;gap:10px;margin:30px 0 8px}
 .recsec .prsec{margin:0}
 .recsub{font-size:13px}
-@media (max-width:720px){
+@media (max-width:760px){
 .recsub{display:none}
 }
 /* habitude : une semaine type au lieu du mois */
@@ -1914,7 +1914,7 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .hbgrid.hbweek .hbc b{font-size:13px;opacity:1}
 .calday+.calday .calhead{border-top:1px solid var(--line)}
 .calmore{text-align:center;color:var(--mute);padding:6px}
-@media (min-width:721px){
+@media (min-width:761px){
 .daysugs .hbpills,.daysugs .sugrow{position:relative;padding-left:92px}
 .daysugs .dslbl{position:absolute;left:0;top:9px;width:86px}
 }
@@ -2048,7 +2048,7 @@ button.ionly .ic{width:16px;height:16px}
 
 /* téléphone : barre fixe version · actualiser · Agenda · Génie */
 #phonebar{display:none}
-@media (max-width:720px){
+@media (max-width:760px){
 #phonebar{display:flex;position:fixed;top:6px;right:8px;z-index:30;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px}
 #phonebar button{width:40px;height:40px;min-height:40px;padding:0;border:0;background:transparent;color:var(--mute);display:flex;align-items:center;justify-content:center}
 #phonebar button svg{width:20px;height:20px}
@@ -2158,7 +2158,7 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .blschedtog svg{width:14px;height:14px}
 .blschedtog small{font-size:12px;opacity:.8}
 .blschedtog.on{border-style:solid;border-color:color-mix(in srgb,var(--acc) 55%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--acc) 9%,transparent)}
-@media (max-width:720px){.bltools .blsort{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}.bltools .blsort::-webkit-scrollbar{display:none}.bltools .blsort button,.bltools .blsort span{flex:none}}
+@media (max-width:760px){.bltools .blsort{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}.bltools .blsort::-webkit-scrollbar{display:none}.bltools .blsort button,.bltools .blsort span{flex:none}}
 .card.blsched.late .bldate{border-color:color-mix(in srgb,#C0563B 55%,var(--line));background:color-mix(in srgb,#C0563B 10%,transparent)}
 /* prévu / temps réel (v3.9) : écart en pastille, même dessin partout (tuile, journée, bilan, statistiques) */
 .gapb{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;padding:0 6px;border-radius:99px;line-height:18px;white-space:nowrap;color:var(--mute);background:var(--panel2)}
@@ -2199,7 +2199,7 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .pvrgaps{display:flex;flex-direction:column;gap:6px}
 .pvrg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:13px}
 .pvrg span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:720px){.pvrd b{display:none}.pvrdays{gap:3px}.pvr{gap:0 10px}}
+@media (max-width:760px){.pvrd b{display:none}.pvrdays{gap:3px}.pvr{gap:0 10px}}
 .pvrb i.z{background:var(--line);height:2px;width:70%;max-width:30px}
-@media (max-width:720px){.stat.pvrstat{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pvrstat div{padding:10px}.pvrstat b{font-size:19px}}
+@media (max-width:760px){.stat.pvrstat{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pvrstat div{padding:10px}.pvrstat b{font-size:19px}}
 .wcol h3{flex-wrap:wrap;row-gap:0}.wcol h3 small{white-space:nowrap}

@@ -1,6 +1,6 @@
 // Diem — vue « Arbre » (diagramme radial éditable), sélecteur de catégorie, suppression avec transfert
 let treeFocus=null,treeSel=null,treeMode=null,tvPrevView=null;
-const isNarrow=()=>window.innerWidth<760;
+const isNarrow=()=>window.innerWidth<=760;
 /* ---------- disposition radiale ---------- */
 function treeLayout(){
  const R=[0,92,190,280];
