@@ -72,6 +72,7 @@ core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le r
 Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des anciennes `journee.*` dans `core.js`), objet global `window.diem`. Deux noms historiques gardés exprès pour ne rien casser entre appareils : le fichier de synchro Drive `journee.json` et la marque `journeeTask` des créneaux Google.
 
 - **Rappels sur un seul appareil (v3.9, flow.js)** : TOUT passe par `notify()` ; il ne sonne que si `ringHere()` (réglage `notifWhere` : `last` = `S.settings.lastDev` écrit par `markActive` au toucher/clic/touche/retour à l'écran/fenêtre flottante, `one` = `notifDev`, `all`). Identifiant local `diem.dev`. Diem en arrière-plan : `driveSync(true)` avant de sonner. La clé du rappel est retenue même quand on ne sonne pas (pas de double rappel en changeant d'appareil). Bouton Tester = `notify(...,true)`.
+- **Le Génie selon l'heure, « Maintenant » (v3.9, views.js)** : `gnPick` (calculé sur l'appareil, zéro token) choisit UNE tâche/routine d'aujourd'hui : tient avant le prochain rendez-vous, routine du moment (mots matin/soir/midi ou heure du créneau), déjà entamée, échéance, priorité. `gnSheet` l'affiche (Lancer le focus / Une autre). Un seul chemin : bouton `gnBtn` (en-tête d'Aujourd'hui, caché au téléphone), bouton de `#phonebar`, touche M. Ne pas confondre avec `nowPick` (la tuile « en cours » de la liste).
 
 ## Lien avec Claude (v2.5)
 

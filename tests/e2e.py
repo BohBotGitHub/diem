@@ -3487,6 +3487,40 @@ def _(c):
     assert n() == 4, 'le téléphone a repris la main pendant que Diem était en arrière-plan'
     assert not errs, errs; ctx.close()
 
+@test('Maintenant : la suggestion du Génie suit l’heure (routine du moment, tient avant le rendez-vous, une autre), par bouton et par la touche M')
+def _(c):
+    prep = "()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();const a=(title,est,o)=>{const t=newTask(Object.assign({title,est,day:d,order:nextOrder(d)},o||{}));S.tasks.push(t);return t};window.__a=a}"
+    # matin : la routine du matin passe avant le reste ; le soir, celle du soir
+    for (h, want) in ((9, 'Routine du matin'), (21, 'Routine du soir')):
+        ctx, pg, errs = new_page(c['b'], clock=at(h, 0))
+        pg.evaluate(prep)
+        pg.evaluate("()=>{__a('Écrire le rapport',60);__a('Routine du soir',20);__a('Routine du matin',20);render()}"); tick(pg, 200)
+        got = pg.evaluate("()=>gnPick(new Set()).t.title")
+        assert got == want, (h, got)
+        # par la touche M, un seul chemin avec le bouton de la journée
+        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200)
+        assert want in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+        pg.click('[data-act="gnowmore"]'); tick(pg, 200)
+        assert want not in pg.inner_text('#sheet').split('Ouvrir')[0].split('·')[0]
+        assert not errs, errs; ctx.close()
+    # un rendez-vous dans 30 min : seule la tâche courte tient, et la durée restante compte
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate(prep)
+    pg.evaluate("()=>{const d=today(),b=new Date();b.setHours(9,30,0,0);const e=new Date(b);e.setHours(10,30,0,0);const r=__a('Rdv dentiste',60,{evId:'x1',pinned:true});r.block={start:b.toISOString(),end:e.toISOString()};__a('Gros dossier',90);__a('Appel court',15);render()}"); tick(pg, 200)
+    assert pg.evaluate("()=>gnPick(new Set()).t.title") == 'Appel court'
+    pg.click('#main [data-act="gnow"]'); tick(pg, 200)
+    assert 'Appel court' in pg.inner_text('#sheet') and 'min devant toi' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    pg.click('[data-act="gnowgo"]'); tick(pg, 400)
+    assert st(pg, "S.running&&S.running.taskId")  # le focus est lancé
+    assert not errs, errs; ctx.close()
+    # pendant un rendez-vous : on le dit, on ne propose rien
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 0))
+    pg.evaluate(prep)
+    pg.evaluate("()=>{const b=new Date();b.setHours(9,30,0,0);const e=new Date(b);e.setHours(10,30,0,0);const r=__a('Rdv',60,{evId:'x2',pinned:true});r.block={start:b.toISOString(),end:e.toISOString()};__a('Autre',20);render()}"); tick(pg, 200)
+    pg.evaluate("()=>gnSheet()"); tick(pg, 100)
+    assert 'rendez-vous jusqu' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

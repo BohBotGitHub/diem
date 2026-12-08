@@ -146,7 +146,7 @@ function viewToday(){
  const main=past?null:!isT||(!info.planned&&h<S.settings.workEnd)?['plan',planLbl,'P']:h>=S.settings.workEnd&&!info.shutdown?['shutdown','Clôturer la journée','S']:dayTasks(d).some(t=>!t.done)?['focusnext','Focus','F']:['shutdown',info.shutdown?'Revoir le bilan':'Clôturer la journée','S'];
  const pct=ts.length?Math.round(done.length/ts.length*100):0,ring=ts.length?`<span class="dayring${pct===100?' full':''}" title="${done.length}/${ts.length} tâches faites" aria-label="${done.length} sur ${ts.length} tâches faites"><svg viewBox="0 0 36 36"><circle class="rbg" cx="18" cy="18" r="15.9"/><circle class="rfg" cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="${pct} 100"/>${pct===100?'<g class="rsun"><circle cx="18" cy="18" r="5"/><path d="M18 8.5v2.5M18 25v2.5M8.5 18h2.5M25 18h2.5M11.3 11.3l1.8 1.8M22.9 22.9l1.8 1.8M24.7 11.3l-1.8 1.8M13.1 22.9l-1.8 1.8"/></g>':`<text x="18" y="21.5">${done.length}</text>`}</svg></span>`:'<span class="dayring" style="visibility:hidden" aria-hidden="true"></span>';
  const hz=isT?(()=>{const h=dayHours(d),b=+parseYmd(d),p=Math.max(0,Math.min(1,(Date.now()-(b+h.s*3600e3))/((h.e-h.s)*3600e3))),hr=new Date().getHours();const sky=hr<5||hr>=21?'night':hr<9?'dawn':hr<17?'day':'dusk';return `<div class="horizon sky-${sky}" style="--p:${p.toFixed(3)}" title="Ta journée : ${Math.round(p*100)} % du temps écoulé" aria-hidden="true"><i class="hsun${hr>=20||hr<6?' moon':''}"></i></div>`})():'<div class="horizon hzoff" aria-hidden="true"></div>';
- return `${hz}${mantraHtml(d)}${pageHead({t:`${title}${ring}`,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</span>${isT?clockHtml():''}${info.intent?'<span class="dtxt"> · <em>'+esc(info.intent)+'</em></span>':''}`,back:isT?'':'Revenir à aujourd’hui'},acts:`${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}`})}
+ return `${hz}${mantraHtml(d)}${pageHead({t:`${title}${ring}`,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</span>${isT?clockHtml():''}${info.intent?'<span class="dtxt"> · <em>'+esc(info.intent)+'</em></span>':''}`,back:isT?'':'Revenir à aujourd’hui'},acts:`${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${isT?gnBtn():''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}`})}
  ${summaryHtml(d,isT)}
 
  <button class="addopen" data-act="addopen" data-d="${d}" aria-label="Ajouter une tâche (touche A)">${ico('plus')}<span>Ajouter une tâche</span><kbd>A</kbd></button>
@@ -668,6 +668,47 @@ function daySugs(d){
 // sous « Ajouter une tâche » : seulement ce qui deviendra une tâche du jour (les idées de routines, habitudes et projets restent dans leurs pages)
 function sugHtml(d){const xs=daySugs(d),st='';if(!xs.length)return '';
  return `<div class="sugrow" aria-label="Suggestions"><span class="mute dslbl">Suggestions</span>${st}${xs.map(x=>`<span class="sugchip"><button data-act="sugadd" data-k="${esc(x.k)}" data-d="${d}" title="Ajouter à ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}">+ ${esc(x.title)}<small>${esc(x.why)}${x.est?' · '+fmtMin(x.est):''}</small></button><button class="sugno" data-act="sugno" data-k="${esc(x.k)}" data-d="${d}" aria-label="Ne plus proposer « ${esc(x.title)} » ce jour-là" title="Pas aujourd’hui">×</button></span>`).join('')}</div>`}
+
+/* ---------- « Maintenant » (v3.9) : la suggestion du Génie selon l'heure, calculée sur l'appareil (aucun token) ----------
+   Une seule règle pour tous les chemins (bouton de la journée, barre du téléphone, touche M). On propose UNE tâche ou routine d'aujourd'hui
+   qui tient avant le prochain rendez-vous, avec la raison ; « Une autre » passe à la suivante. */
+const gnSkip=new Set();
+const gnPart=h=>h>=5&&h<12?'matin':h>=12&&h<18?'après-midi':'soir';
+const gnHm=ms=>{const x=new Date(ms);return hhmm(x.getHours()+x.getMinutes()/60)};
+function gnPick(skip){
+ const d=today(),now=Date.now(),H=new Date(now).getHours(),part=gnPart(H),r=runningTask();
+ const busy=busyAt(d);dayTasks(d).filter(t=>t.evId&&t.block&&!t.done).forEach(t=>busy.push([+new Date(t.block.start),+new Date(t.block.end)]));
+ const cur=busy.find(([a,b])=>a<=now&&now<b),nx=busy.filter(([a])=>a>now).sort((a,b)=>a[0]-b[0])[0];
+ const gap=cur?0:nx?Math.floor((nx[0]-now)/60000):Infinity,until=cur?cur[1]:nx?nx[0]:0;
+ const info={part,gap,until,t:null,why:'',more:false};
+ if(cur)return info;
+ const todo=dayTasks(d).filter(t=>!t.done&&!t.evId&&!(r&&r.id===t.id)),pool=todo.length?todo:S.tasks.filter(t=>!t.day&&!t.done&&!t.proj&&!t.recurId&&!t.habitId).sort((a,b)=>(a.created||0)-(b.created||0)).slice(0,5);
+ const cands=[];
+ pool.forEach((t,i)=>{
+  const left=Math.max(5,(t.est||30)-Math.floor((t.actual||0)/60)),rc=recOf(t),pack=!!(rc&&recIsPack(rc));let sc=-i*2,why='';
+  if(left>gap)return;                                   // ne tient pas avant le rendez-vous : on n'y pense pas
+  const nm=norm(t.title);const tp=/matin|reveil/.test(nm)?'matin':/soir|nuit|coucher/.test(nm)?'soir':/midi|dejeuner/.test(nm)?'après-midi':t.block?gnPart(new Date(t.block.start).getHours()):null;
+  if((t.actual||0)>=60){sc+=30;why='à finir : déjà entamée'}
+  if(tp){if(tp===part){sc+=25;why=pack?'ta routine du '+tp:'prévue pour le '+tp}else sc-=25}
+  if(t.block){const dm=Math.abs(+new Date(t.block.start)-now)/60000;if(dm<=60){sc+=20;if(!why)why='prévue vers '+gnHm(t.block.start)}}
+  if(t.due&&t.due<=d){sc+=20;if(!why)why=t.due<d?'en retard':'à rendre aujourd’hui'}
+  if(t.prio==='high'){sc+=15;if(!why)why='prioritaire'}
+  if(!why)why=!t.day?'en attente dans Plus tard':nx?'tient avant ton rendez-vous':part==='soir'?'pour finir la journée':'la suite de ta liste';
+  cands.push({t,sc,why,left})});
+ cands.sort((a,b)=>b.sc-a.sc);
+ const ok=cands.filter(c=>!(skip&&skip.has(c.t.id)));
+ if(ok.length){info.t=ok[0].t;info.why=ok[0].why;info.left=ok[0].left;info.more=ok.length>1}
+ return info}
+function gnSheet(){
+ const x=gnPick(gnSkip),hm=new Date(),lbl=pad(hm.getHours())+' h '+pad(hm.getMinutes());
+ let body;
+ if(x.gap===0)body=`<p class="lead">Tu es dans un rendez-vous jusqu’à ${gnHm(x.until)}.</p>`;
+ else if(!x.t)body=`<p class="lead">${gnSkip.size?'C’est tout pour maintenant.':'Rien qui convienne à ce moment : profite d’une pause, ou ajoute une tâche.'}</p>${gnSkip.size?'<div class="row"><button class="ghost" data-act="gnowreset">Revoir depuis le début</button></div>':''}`;
+ else{const t=x.t,c=t.channel&&ch(t.channel);
+  body=`<div class="pitem"><div><b>${esc(t.title)}</b><small class="mute">${esc(x.why)} · ${fmtMin(x.left)}${c?' · '+esc(nodeLabel(c.id)):''}${isFinite(x.gap)?' · '+fmtMin(x.gap)+' devant toi':''}</small></div></div>
+  <div class="row"><button class="pri" data-act="gnowgo" data-id="${t.id}">Lancer le focus</button>${x.more?'<button data-act="gnowmore" data-id="'+t.id+'">Une autre</button>':''}<span class="sp"></span><button class="ghost" data-act="open" data-id="${t.id}">Ouvrir la fiche</button></div>`}
+ showModal(`<div class="rit"><h2>${genieTag('Maintenant')} <span class="mute" style="font-size:14px;font-weight:400">${lbl} · ${x.part}</span></h2>${body}</div>`)}
+const gnBtn=()=>`<button class="genie gnow" data-act="gnow" title="Que faire maintenant ? · M">${ico('clock')}<span>Maintenant</span></button>`;
 
 /* ---------- suggestions de routines, habitudes et projets (v3.0.2) : d'après ton historique, sur l'appareil ---------- */
 const STOPW=new Set(['avec','pour','dans','faire','acheter','appeler','envoyer','prendre','preparer','ranger','chez','apres','avant','entre','toutes','tous','cette','votre','notre','leurs','quelque']);
