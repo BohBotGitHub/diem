@@ -1620,12 +1620,13 @@ def _(c):
         ids = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         mv = ids[2]
         w = cards.nth(0).bounding_box()['width']
-        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w * .7, 'y': 6}); tick(pg)
+        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w * .7, 'y': 6}); tick(pg, 500)  # laisser finir l'animation avant de mesurer (sous charge)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, (clk, ids, o)
         # au-dessus de la première tuile, dans l'espace libre
         ids = o; mv = ids[1]; b0 = cards.nth(0).bounding_box()
-        cards.nth(1).hover(); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); pg.mouse.up(); tick(pg)
+        cards.nth(1).hover(); tick(pg, 100); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] + 8, steps=3); tick(pg, 100)
+        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100); pg.mouse.up(); tick(pg, 400)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, ('au-dessus', ids, o)
         assert not errs, errs; ctx.close()
