@@ -71,6 +71,8 @@ core (état `S`, tâches, récurrence, `parseQuick`, `today()` décalé par le r
 
 Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des anciennes `journee.*` dans `core.js`), objet global `window.diem`. Deux noms historiques gardés exprès pour ne rien casser entre appareils : le fichier de synchro Drive `journee.json` et la marque `journeeTask` des créneaux Google.
 
+- **Rappels sur un seul appareil (v3.9, flow.js)** : TOUT passe par `notify()` ; il ne sonne que si `ringHere()` (réglage `notifWhere` : `last` = `S.settings.lastDev` écrit par `markActive` au toucher/clic/touche/retour à l'écran/fenêtre flottante, `one` = `notifDev`, `all`). Identifiant local `diem.dev`. Diem en arrière-plan : `driveSync(true)` avant de sonner. La clé du rappel est retenue même quand on ne sonne pas (pas de double rappel en changeant d'appareil). Bouton Tester = `notify(...,true)`.
+
 ## Lien avec Claude (v2.5)
 
 - Dans claude.ai, la compétence de compte **diem** dépose un fichier JSON par demande dans le dossier Drive « Diem · boîte de réception » (id `1Bvr297YET366-SwwZqmdPaqJveV93-ot`). `js/inbox.js` les lit (scope `drive.readonly`, ajouté dans la console Google Cloud du projet `journee-515708`) : `kind:add` ajouté directement, `kind:suggest` présenté par le Génie (onglet Génie + section « Le Génie propose » à l'étape Choisir du rituel du matin).
