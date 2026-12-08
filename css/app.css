@@ -107,6 +107,7 @@ form.add input{background:var(--panel);border-style:dashed}
 .week{display:grid;overflow-x:auto;padding-bottom:10px}
 .wcol{background:var(--panel2);border-radius:13px;display:flex;flex-direction:column;gap:8px;min-height:300px}
 .wcol.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.wcol.sel:not(.today){box-shadow:inset 0 0 0 2px var(--line,var(--acc2))}
 .wcol h3{display:flex;justify-content:space-between;gap:6px;cursor:pointer}
 .wcol h3 small{font-weight:500}
 .wcol .ctitle{font-size:13.5px}

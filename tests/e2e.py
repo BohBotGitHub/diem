@@ -3592,6 +3592,35 @@ def _(c):
     # Semaine : une suggestion, vers le jour le moins chargé
     pg.evaluate("()=>{go('week')}"); tick(pg, 200)
     assert pg.locator('#main .sugrow .sugchip').count() == 1 and 'À planifier' in pg.inner_text('#main .sugrow')
+@test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=1440, h=900)
+    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(today(),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
+    pg.evaluate("go('week')"); pg.wait_for_timeout(300)
+    d3 = pg.evaluate("addDays(today(),3)"); d5 = pg.evaluate("addDays(today(),5)")
+    # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
+    pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
+    assert pg.evaluate('cur') == d3 and pg.evaluate('view') == 'week'
+    assert pg.locator(f'.wcol[data-day="{d3}"].sel').count() == 1
+    # ouvrir une tâche datée dans la Semaine → l'agenda passe à son jour
+    pg.locator(f'.wcol[data-day="{d5}"] .card').first.click(); pg.wait_for_timeout(300)
+    assert pg.evaluate('cur') == d5
+    assert pg.evaluate("document.querySelector('#sidebody .calday[data-cd=\"'+cur+'\"]')!==null")
+    pg.keyboard.press('Escape')
+    # Plus tard : tâche planifiée ouverte → l'agenda s'actualise
+    pg.evaluate("cur=today()"); pg.evaluate("go('backlog')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.diem.state.tasks.push({id:'selb',title:'Plus tard planifiee',day:addDays(today(),4),est:20,done:false,cat:'',order:950,created:Date.now()});window.diem.render()")
+    d4 = pg.evaluate("addDays(today(),4)")
+    pg.evaluate("pickDay(addDays(today(),4))"); pg.wait_for_timeout(200)
+    assert pg.evaluate('cur') == d4 and pg.evaluate('view') == 'backlog'
+    assert not errs, errs; ctx.close()
+    # téléphone : volet ouvert, un toucher sur un bouton de la page le ferme sans le déclencher
+    ctx, pg, errs = new_page(c['b'], w=390, h=760)
+    pg.click('#phonebar [data-t=cal]'); assert 'side-open' in pg.evaluate('document.body.className')
+    n0 = pg.locator('#modal:not(.hidden)').count()
+    pg.mouse.click(5, 300); pg.wait_for_timeout(250)   # la bande de page visible à gauche du volet
+    assert 'side-open' not in pg.evaluate('document.body.className')
+    assert pg.locator('#modal:not(.hidden)').count() == n0
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):

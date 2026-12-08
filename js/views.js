@@ -223,7 +223,7 @@ function viewWeek(){
  const thisW=w===monday(today());
  return `${pageHead({t:`Semaine du ${fmtDay(w,{day:'numeric',month:'long'})}`,nav:{prev:'prevw',next:'nextw',label:['Semaine précédente','Semaine suivante'],txt:`<span class="dtxt">${fmtMin(tot)} de tâches prévues${(()=>{const r=days.reduce((a,d)=>a+dayPvr(d).real,0);return r>=1?' · '+fmtMin(r)+' réelles':''})()}</span>`,back:thisW?'':'Revenir à cette semaine'},acts:`${genieBtn('week',null,'Répartir')}<button data-act="weekplan">Planifier la semaine</button>${layoutBtn()}`})}${sugRow('week')}
  ${objChips(w)}
- <div class="week">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d);return `<div class="wcol${d===today()?' today':''}">
+ <div class="week">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d);return `<div class="wcol${d===today()?' today':''}${d===cur?' sel':''}" data-day="${d}">
   <h3 data-act="openday" data-day="${d}">${cap1(fmtDay(d,{weekday:'short',day:'numeric'}))}<small class="${L.over>0?'':'mute'}${dayPvr(d).real>=1?' wpvr':''}" style="${L.over>0?'color:var(--warn)':''}" title="${(()=>{const P=dayPvr(d);return P.real>=1?'Réel / prévu : '+esc(pvrLine(d)):'Prévu'})()}">${(()=>{const P=dayPvr(d);return P.real>=1?fmtMin(P.real)+' / ':''})()}${fmtMin(L.task)}</small></h3>
   ${addForm(d,'+ Tâche')}
   ${timedEvents(d).map(e=>`<div class="evrow mini${evFree(e)?' free':''}" title="${esc(e.summary||'')}"><span class="evt">${hm(new Date(e.start.dateTime))}</span><span class="evn">${esc(e.summary||'(sans titre)')}</span></div>`).join('')}

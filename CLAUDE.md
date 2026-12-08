@@ -26,7 +26,8 @@ Réponds toujours en **français**.
 4. **Et ensuite ?** Après chaque action qui se termine (focus, rituel, coche, fenêtre), on enchaîne sur la suite logique ; jamais de retour silencieux à l'accueil. On compte les gestes au téléphone avant de livrer.
 5. **Fait = prouvé.** Avant de proposer un lot : vérifier dans le code et `git log` qu'il n'est pas déjà fait. Un point n'est « fait » dans le doc de référence qu'avec son SHA, mis à jour dans le même fil que le commit (ligne « En cours » et cases comprises).
 6. **Démo = la version en cours.** La liste « à tester » contient exactement les points validés de la version en cours ; elle est vidée à chaque mise en ligne.
-7. **Pas de nouveauté dans un correctif ou un lot de design.** Le Jeu vient en tout dernier.
+7. **Un seul « jour sélectionné ».** `cur` est le jour choisi, partagé par toutes les vues et écouté par le volet agenda. Toute vue qui choisit un jour ou ouvre une tâche datée passe par `pickDay(d)` (core.js), jamais `cur=` à la main ni un correctif page par page (Semaine : colonne `.wcol[data-day]`, `openday`, palette `day:`/`task:`, tâche datée ouverte hors Aujourd'hui). Au téléphone, un toucher hors du volet ouvert le ferme sans rien déclencher (écouteur de capture, events.js).
+8. **Pas de nouveauté dans un correctif ou un lot de design.** Le Jeu vient en tout dernier.
 
 ## Branches
 
