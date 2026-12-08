@@ -35,7 +35,7 @@ function eventsHtml(d){
  const evs=timedEvents(d);if(!evs.length)return '';
  return `<div class="evlist"><h4>Rendez-vous Google Agenda — indique si tu peux avancer sur tes tâches pendant</h4>${evs.map(e=>{const f=evFree(e);return `<div class="evrow${f?' free':''}"><span class="evt">${hm(new Date(e.start.dateTime))}–${hm(new Date(e.end.dateTime))}</span><span class="evn">${esc(e.summary||'(sans titre)')}${e.recurringEventId?' ↻':''}${e._cal&&gCals&&gCals.filter(calOn).length>1?` <small>· ${esc(e._cal)}</small>`:''}</span><button class="sm ${f?'':'ghost'}" data-act="evtoggle" data-k="${esc(evKey(e))}">${f?'Je peux travailler':'Occupé'}</button>${e._ua||!e.id?'':`<button class="sm ghost ev2t" data-act="ev2task" data-eid="${esc(e.id)}" title="Ajouter ce rendez-vous comme tâche" aria-label="Ajouter comme tâche">${ico('plus')}</button>`}</div>`}).join('')}</div>`;
 }
-const isMobile=()=>innerWidth<720;
+const isMobile=()=>innerWidth<=760;
 // Réglages › Notifications : sur quel appareil les rappels sonnent (un seul par défaut)
 function notifWhereHtml(){const s=S.settings,w=s.notifWhere||'last',x=ringDev(),me=devKind(),here=x&&x.id===devId,other=w==='one'&&!here;
  const now=w==='all'?'Tous tes appareils sonnent.':!x||here?'En ce moment : sur cet appareil ('+me+').':'En ce moment : sur ton '+(x.kind||'autre appareil')+', pas ici.';
@@ -103,7 +103,7 @@ function projPick(ids){ids=ids.filter(x=>canProj(T(x)));if(!ids.length){toast(NO
 function setProj(ids,pid){ids.forEach(id=>{const t=T(id);if(!canProj(t))return;if((t.proj||null)===(pid||null))return;t.proj=pid||null;if(t.proj)t.po=projPo(t.proj);else delete t.po;autoCat(t)})}
 function swapTask(id,dir){const t=T(id);if(!t)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t),j=i+dir;if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o;renorm(d);if(!flowOn())reflow(d);save();render()}
 document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data-id]');if(c&&isMobile()){e.preventDefault()}});
-let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<720)!==(lastW<720)){lastW=innerWidth;render()}else lastW=innerWidth});
+let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<=760)!==(lastW<=760)){lastW=innerWidth;render()}else lastW=innerWidth});
 function summaryHtml(d,isT){
  // une seule ligne de repères, chaque puce ouvre le détail
  const info=S.days[d]||{},past=isT?pastUndone():[],soon=isT?S.tasks.filter(t=>!t.done&&t.due&&t.due<=addDays(today(),2)):[],L=loadInfo(d),evs=timedEvents(d),objs=weekObjs(monday(d));
@@ -511,7 +511,7 @@ function viewCal(){
 }
 /* ---------- grand agenda (vue inversée) ---------- */
 let scrolledBig=false,layout=lsGet('diem.layout')||'tasks',calSpan=+(lsGet('diem.span')||3);
-const bigDays=()=>{const n=innerWidth<720?1:calSpan;const s0=n===7?monday(cur):cur;return [...Array(n)].map((_,i)=>addDays(s0,i))};
+const bigDays=()=>{const n=innerWidth<=760?1:calSpan;const s0=n===7?monday(cur):cur;return [...Array(n)].map((_,i)=>addDays(s0,i))};
 function viewBigCal(){
  const days=bigDays(),{st,en,H}=calGeom();
  const axis=[...Array(en-st+1)].map((_,i)=>`<div class="hr" style="top:${i*PX}px"><span>${pad(st+i)}:00</span></div>`).join('');
