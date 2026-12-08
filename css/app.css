@@ -2159,3 +2159,4 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .blschedtog small{font-size:12px;opacity:.8}
 .blschedtog.on{border-style:solid;border-color:color-mix(in srgb,var(--acc) 55%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--acc) 9%,transparent)}
 @media (max-width:720px){.bltools .blsort{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}.bltools .blsort::-webkit-scrollbar{display:none}.bltools .blsort button,.bltools .blsort span{flex:none}}
+.card.blsched.late .bldate{border-color:color-mix(in srgb,#C0563B 55%,var(--line));background:color-mix(in srgb,#C0563B 10%,transparent)}

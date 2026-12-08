@@ -3410,8 +3410,9 @@ def _(c):
         ids = pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)")
         assert 'pb1' in ids and 'pf1' in ids and 'pf2' in ids, ids
         assert not any(x in ids for x in ('pfx', 'pfr', 'pft')), ids
-        # tri « Quand » par défaut : sans date d'abord, puis les planifiées par date
-        assert ids.index('pb1') < ids.index('pf1') < ids.index('pf2'), ids
+        # tri « Quand » par défaut : ordre chronologique, le backlog en bas
+        assert ids.index('pf1') < ids.index('pf2') < ids.index('pb1'), ids
+        assert 'Backlog' in pg.inner_text('#main .group[data-g="none"] h3')
         assert pg.locator('#main .group[data-g="none"] .card[data-id="pb1"]').count() == 1
         assert pg.locator('#main .group[data-g="later"] .card[data-id="pf2"]').count() == 1
         assert pg.locator('#main .card.blsched[data-id="pf1"] .bldate').count() == 1 and pg.locator('#main .card[data-id="pb1"].blsched').count() == 0
@@ -3436,6 +3437,16 @@ def _(c):
             pg.evaluate(drag, ['#main .card[data-id="pf1"]', '#nav [data-drop="backlog"]']); tick(pg, 150)
             assert st(pg, "!dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'déposée sur le menu Plus tard : sans date'
         assert not errs, errs; ctx.close()
+
+@test('Projets : tâches planifiées en haut, par date, avec leur date (même tuile que Plus tard)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{S.projects.push({id:'PQ',name:'Projet Q',end:null,done:false,order:0});S.tasks.push(mk({id:'q1',title:'Backlog 1',proj:'PQ',po:0,day:null}),mk({id:'q2',title:'Dans 9 jours',proj:'PQ',po:1,day:addDays(today(),9)}),mk({id:'q3',title:'Demain',proj:'PQ',po:2,day:addDays(today(),1)}),mk({id:'q4',title:'Backlog 2',proj:'PQ',po:3,day:null}));save();go('projects')}"); tick(pg, 200)
+    ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
+    assert ids == ['q3', 'q2', 'q1', 'q4'], ids
+    assert pg.locator('#proj-PQ .card.blsched[data-id="q3"] .bldate').inner_text().strip() == 'Demain'
+    assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
+    assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
