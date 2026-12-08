@@ -2,7 +2,7 @@
 // 8/12 : exemples inspirés de l'usage réel (régie à la Villette, JDR, piano, natation, callisthénie, France Travail, mails du matin),
 // et la démo s'ouvre sur une journée déjà entamée : rituel du matin fait, plus de fenêtre qui s'ouvre toute seule.
 (function(){
- const KEY='diem.v1',VER='demo-43';
+ const KEY='diem.v1',VER='demo-44';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const day=n=>ymd(new Date(d.getTime()+n*864e5)),ago=n=>Date.now()-n*864e5;
@@ -46,6 +46,10 @@
   mk('Appeler l’assurance','c-admin',20,{day:day(2)}),
   mk('Ranger le bureau','d-foyer',30,{day:day(2)}),
   mk('Prendre les mesures du salon','c-deco',10,{day:null,proj:'pj-salon',po:1}),
+  // 8/12 : tâches déjà planifiées plus loin : visibles dans Plus tard, à part (tri « Quand »)
+  mk('Rendre le matériel de régie','c-villette',20,{day:day(9),proj:'pj-spec',po:5}),
+  mk('Rendez-vous chez le dentiste','c-soins',60,{day:day(20),prio:'high'}),
+  mk('Accrocher les cadres','c-deco',30,{day:day(45),proj:'pj-salon',po:2}),
  ];
  tasks.forEach((t,i)=>t.order=i+1);
  // habitudes, avec un historique sur 2 mois

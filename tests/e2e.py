@@ -3401,6 +3401,42 @@ def _(c):
         assert st(pg, "focusOn") == nx
         assert not errs, errs; ctx.close()
 
+@test('Plus tard : tâches déjà planifiées visibles à part, triables, bouton Planifiées, glisser sans perdre la date, téléphone')
+def _(c):
+    drag = """([s,dsel])=>{const src=document.querySelector(s),dst=document.querySelector(dsel);const dt=new DataTransfer();src.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));const r=dst.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;dst.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));dst.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));src.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}))}"""
+    for w in (1440, 390):
+        ctx, pg, errs = new_page(c['b'], w=w, h=900 if w > 400 else 844, clock=at(9, 0))
+        pg.evaluate("()=>{localStorage.removeItem('diem.blsort');S.tasks.push(mk({id:'pb1',title:'Sans date',est:30,day:null,order:1}),mk({id:'pf1',title:'Dans 3 jours',est:20,day:addDays(today(),3),order:1,prio:'high'}),mk({id:'pf2',title:'Dans 70 jours',est:10,day:addDays(today(),70),order:1}),mk({id:'pfx',title:'Faite',day:addDays(today(),2),order:2,done:true}),mk({id:'pfr',title:'Routine',day:addDays(today(),2),order:3,recurId:'R1'}),mk({id:'pft',title:'Aujourd’hui',day:today(),order:4}));save();go('backlog')}"); tick(pg, 200)
+        ids = pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)")
+        assert 'pb1' in ids and 'pf1' in ids and 'pf2' in ids, ids
+        assert not any(x in ids for x in ('pfx', 'pfr', 'pft')), ids
+        # tri « Quand » par défaut : sans date d'abord, puis les planifiées par date
+        assert ids.index('pb1') < ids.index('pf1') < ids.index('pf2'), ids
+        assert pg.locator('#main .group[data-g="none"] .card[data-id="pb1"]').count() == 1
+        assert pg.locator('#main .group[data-g="later"] .card[data-id="pf2"]').count() == 1
+        assert pg.locator('#main .card.blsched[data-id="pf1"] .bldate').count() == 1 and pg.locator('#main .card[data-id="pb1"].blsched').count() == 0
+        # triable avec les autres : priorité haute en tête
+        pg.click('.blsort [data-v="prio"]'); tick(pg, 150)
+        ids = pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)")
+        assert ids[0] == 'pf1', ids
+        # glisser une planifiée dans Plus tard : elle garde sa date
+        pg.evaluate(drag, ['#main .card[data-id="pf1"]', '#main .group .list[data-drop="backlog"]']); tick(pg, 150)
+        assert st(pg, "dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'la date doit rester'
+        # bouton Planifiées : cacher puis montrer (mémorisé)
+        pg.click('#main [data-act="blsched"]'); tick(pg, 150)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 0 and pg.locator('#main .card[data-id="pb1"]').count() == 1
+        pg.evaluate("()=>render()"); tick(pg, 100)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 0, 'le choix doit rester'
+        pg.click('#main [data-act="blsched"]'); tick(pg, 150)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 1
+        if w < 400:
+            assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement de côté au téléphone'
+        else:
+            # vers « Plus tard » du menu : là, on retire bien la date
+            pg.evaluate(drag, ['#main .card[data-id="pf1"]', '#nav [data-drop="backlog"]']); tick(pg, 150)
+            assert st(pg, "!dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'déposée sur le menu Plus tard : sans date'
+        assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

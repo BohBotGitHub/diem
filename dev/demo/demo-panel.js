@@ -2,6 +2,7 @@
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  const ITEMS=[
+  ['8/12 · Plus tard montre aussi les tâches planifiées','Plus tard : sous les tâches sans date, les tâches déjà prévues un autre jour apparaissent, en pointillés avec leur date en pastille, groupées « Cette semaine », « Semaine prochaine », « Ce mois-ci », « Plus loin » (nouveau tri « Quand », par défaut). Change de tri (Priorité, Projet…) : elles se rangent avec les autres. Le bouton « Planifiées » les cache ou les montre. Clique la date pour la changer. Au téléphone : les tris tiennent sur une ligne qui défile.','backlog'],
   ['8/12 · Le temps libre avant un rendez-vous se remplit','Volet Agenda à droite, avance de 2 jours avec + : rendez-vous à la banque à 10 h. « Monter l’étagère » (1 h 15) ne tient pas avant : elle passe après, et les tâches plus courtes remplissent le temps libre de 9 h à 10 h au lieu de le laisser vide.','week'],
   ['7/12 · Cocher depuis la pastille','Lance un focus, réduis-le (Échap), puis coche la tâche dans la petite pastille en bas : le focus propose la suivante, comme dans le grand focus.','focusone'],
   ['7/12 · Fin du rituel du matin','Replanifie la journée jusqu’au bout (P) : au lieu de revenir à l’accueil, Diem propose « On commence ? » avec le focus de la première tâche.','today'],
