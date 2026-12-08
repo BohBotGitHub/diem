@@ -170,7 +170,7 @@ function hbLighten(id){const h=H(id);if(!h)return;let msg='';
 function hbStatsHtml(){
  const hs=habits();if(!hs.length)return '';
  const W=260,Hh=44;
- return `<h2 style="font-size:18px;margin:28px 0 6px">Habitudes : force sur 3 mois</h2><div class="hbstat">${hs.map(h=>{const s=hbForceSeries(h,92);if(!s.length)return '';
+ return `<h2 class="sech">Habitudes : force sur 3 mois</h2><div class="hbstat">${hs.map(h=>{const s=hbForceSeries(h,92);if(!s.length)return '';
   const n=s.length,pts=s.map(([,v],i)=>`${(n>1?i/(n-1):1)*W},${Hh-v/100*Hh}`).join(' ');
   return `<div class="hbsrow" style="--hc:${esc(hbColor(h))}">${hbIcon(h.icon)}<span class="hbsn">${esc(h.name)}</span><svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" preserveAspectRatio="none" aria-label="Force de ${esc(h.name)}"><polyline points="0,${Hh} ${pts} ${W},${Hh}" class="area"/><polyline points="${pts}" class="ln"/></svg><b>${hbForce(h)} %</b><small>série ${hbStreakLabel(h)}</small></div>`}).join('')}</div>`}
 

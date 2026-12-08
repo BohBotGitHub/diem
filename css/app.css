@@ -2217,3 +2217,8 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .chip .cpar{color:color-mix(in srgb,var(--c) 65%,var(--ink));font-weight:500}
 .chip .csep{opacity:.45}
 .chip .cleaf{color:var(--ink);font-weight:600}
+/* Design · classes communes à la place des styles écrits dans les gabarits : petite note, titre de section, ligne espacée */
+.note{font-size:13px}
+.rowgap{margin-top:12px}
+#main h2.sech,.sech{font-size:18px;margin:var(--gap-sec) 0 6px}
+#main h2.sech.first,.sech.first{margin-top:8px}
