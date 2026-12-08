@@ -4,6 +4,7 @@
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
   ['v3.9 · Le Génie propose selon l’heure','Sur Aujourd’hui, bouton « Maintenant » (au téléphone : l’horloge dans la barre du haut ; touche M au clavier). Il propose UNE tâche ou routine qui convient à l’heure (routine du matin le matin, du soir le soir), qui tient avant ton prochain rendez-vous, ou à finir si déjà entamée, avec la raison. « Lancer le focus » ou « Une autre ». Calculé dans l’appli, aucun coût Claude.','today'],
+  ['8/12 · Prévu / temps réel (v3.9)','Chaque tâche finie montre son temps réel face au prévu, avec l’écart en pastille (rouge = plus long, vert = plus court) ; une tâche en cours qui dépasse passe en rouge. En haut de la journée, la puce « Réel » donne le total et l’écart du jour : touche-la pour le tableau tâche par tâche. Même chose dans le bilan du soir (menu ••• › Clôturer la journée), en tête de chaque jour de la Semaine, et dans Statistiques (« Prévu et réel, jour par jour » + plus gros écarts).','pvr'],
   ['v3.9 · Rappels : un seul appareil sonne','Avant, un rappel sonnait sur le PC ET sur le téléphone. Maintenant il sonne seulement sur l’appareil que tu as utilisé en dernier (toucher, clic ou Diem ouverte à l’écran). Dans Réglages › Notifications, « Faire sonner les rappels sur » : l’appareil utilisé en dernier, seulement cet appareil, ou tous. La ligne en dessous dit où ça sonne en ce moment. (La démo n’a qu’un appareil : on vérifie surtout le réglage.)','notifs'],
   ['v3.9 · Un seul en-tête de page','Toutes les pages (Aujourd’hui, Semaine, Plus tard, Projets, Statistiques, Réglages, Habitudes, Arbre…) ont leur titre, sous-titre, flèches et boutons montés par le même gabarit : rien ne doit avoir changé à l’œil, seulement la fabrication.','today'],
   ['v3.9 · Un seul seuil téléphone','Rétrécis la fenêtre jusqu’à 760 px : tout l’écran passe en mode téléphone d’un coup (avant, une partie basculait à 720 px et le reste à 760 px).','today'],
@@ -42,6 +43,7 @@
   if(k==='notifs'){document.querySelector('#nav [data-view="settings"]').click();setTimeout(()=>{const h=[...document.querySelectorAll('#main h2')].find(x=>/Notifications/.test(x.textContent));if(h)h.scrollIntoView({block:'start'})},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
+  if(k==='pvr'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{if(typeof uiOpen!=='undefined'&&uiOpen!=='pvr'){const c=document.querySelector('#main .sumchip[data-k="pvr"]');if(c)c.click()}},150)}
   if(k==='plan')startRitual('plan',today());
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
