@@ -2182,13 +2182,16 @@ def _(c):
       ['Peindre le salon','Choisir rideaux salon','Mesurer le salon'].forEach((t,i)=>S.tasks.push(mk({id:'ps'+i,title:t,day:null})));save();go('habits')}""")
     tick(pg, 200)
     txt = pg.inner_text('#main')
-    assert 'Routine : Lessive' in txt and 'Habitude : Méditation' in txt, txt
+    assert 'Tâche récurrente : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
     assert 'Routine : Courses' not in txt  # les idées toutes faites ne viennent que sans historique
     pg.click('#main [data-act="ssugadd"][data-k="r:lessive"]'); tick(pg, 150)
     r = st(pg, "S.recurring.find(r=>r.title==='Lessive')"); assert r and r['rule'] == 'weekly' and r['dow'] == datetime.date.fromisoformat(d()).isoweekday() % 7, r
     pg.click('#main [data-act="ssugadd"][data-k="h:meditation"]'); tick(pg, 150)
     assert st(pg, "S.habits.some(h=>h.name==='Méditation')")
     pg.evaluate("()=>go('projects')"); tick(pg, 150)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1, 'une seule suggestion par zone'
+    if 'Projet : Salon' not in pg.inner_text('#main .sugrow'):
+        pg.click('#main .sugrow [data-act="ssugno"]'); tick(pg, 150)  # on écarte celle-ci : la suivante la remplace
     assert 'Projet : Salon' in pg.inner_text('#main .sugrow'), pg.inner_text('#main')
     pg.click('#main [data-act="ssugadd"][data-k="p:salon"]'); tick(pg, 150)
     pid = st(pg, "S.projects.find(p=>p.name==='Salon').id"); assert st(pg, f"S.tasks.filter(t=>t.proj==='{pid}').length") == 3
@@ -2790,7 +2793,8 @@ def _(c):
         # vue Semaine : une semaine par balayage, comme les flèches ; si les jours défilent déjà de côté (téléphone), ce défilement garde la main
         pg.evaluate("()=>{go('week')}"); tick(pg, 200)
         strip = pg.evaluate("(()=>{const x=document.querySelector('#main .week');return !!x&&x.scrollWidth>x.clientWidth+2})()")
-        touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
+        wb = pg.locator('#main .week').first.bounding_box(); wy = wb['y'] + min(wb['height'] / 2, 200) if wb and strip else 400
+        touch([(x0, wy)] + [(x0 + (x1 - x0) * k / 6, wy) for k in range(1, 7)])
         assert cur() == (d(0) if strip else d(7)), ('semaine', w, strip, cur())
         # fenêtre ouverte : le balayage ne change pas le jour derrière
         pg.evaluate("()=>{cur=today();go('today');openAdd(cur)}"); tick(pg, 200)
@@ -3564,6 +3568,30 @@ def _(c):
     pg.evaluate("()=>{const b=new Date();b.setHours(9,30,0,0);const e=new Date(b);e.setHours(10,30,0,0);const r=__a('Rdv',60,{evId:'x2',pinned:true});r.block={start:b.toISOString(),end:e.toISOString()};__a('Autre',20);render()}"); tick(pg, 200)
     pg.evaluate("()=>gnSheet()"); tick(pg, 100)
     assert 'rendez-vous jusqu' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    assert not errs, errs; ctx.close()
+
+@test('Suggestions du Génie partout : une par zone, icône pour en proposer une autre, tâche d’un projet, Plus tard, Semaine')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>!t.day&&false||t.day);S.projects=[{id:'pz',name:'Déménagement',end:null,done:false}];
+      S.tasks.push(mk({id:'f1',title:'Cartons déménagement cuisine',day:null,est:20,created:1}),mk({id:'f2',title:'Appeler le plombier',day:null,est:15,created:2}),mk({id:'f3',title:'Routine du matin à revoir',day:null,est:10,created:3}));
+      S.settings.structNo=[];save();go('projects')}"""); tick(pg, 200)
+    assert 'Cartons déménagement cuisine' in pg.inner_text('#main .proj .sugrow'), pg.inner_text('#main')
+    assert pg.locator('#main .proj .sugrow .sugchip').count() == 1
+    pg.click('#main .proj [data-act="ssugadd"]'); tick(pg, 150)
+    assert st(pg, "T('f1').proj") == 'pz'
+    # Plus tard : une seule ; l'heure (matin) fait passer en tête ce qui parle du matin ; l'icône écarte et remplace
+    pg.evaluate("()=>go('backlog')"); tick(pg, 200)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1
+    first = pg.inner_text('#main .sugrow .sugchip')
+    assert 'Routine du matin' in first, first
+    pg.click('#main .sugrow [data-act="ssugno"]'); tick(pg, 150)
+    assert pg.inner_text('#main .sugrow .sugchip') != first and pg.locator('#main .sugrow .sugchip').count() == 1
+    pg.click('#main .sugrow [data-act="ssugadd"]'); tick(pg, 150)
+    assert st(pg, "S.tasks.filter(t=>t.day===today()&&['f2','f3'].includes(t.id)).length") == 1
+    # Semaine : une suggestion, vers le jour le moins chargé
+    pg.evaluate("()=>{go('week')}"); tick(pg, 200)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1 and 'À planifier' in pg.inner_text('#main .sugrow')
     assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
