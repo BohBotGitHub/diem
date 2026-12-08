@@ -1,4 +1,4 @@
-import sys,json;sys.argv=['x'];sys.path.insert(0,'/home/user/journee/tests')
+import sys,json;sys.argv=['x'];sys.path.insert(0,'/home/user/diem/tests')
 import e2e
 from playwright.sync_api import sync_playwright
 out=sys.stdin.readline().strip()
