@@ -200,6 +200,7 @@ document.addEventListener('click',async e=>{
   case'subopen':{if(subOpen.has(id))subOpen.delete(id);else subOpen.add(id);lsSet('diem.subopen',JSON.stringify([...subOpen].filter(x=>T(x))));render();break}
   case'tvclose':treeSel=null;render();break;
   case'blsort':lsSet('diem.blsort',b.dataset.v);render();break;
+  case'blsched':lsSet('diem.blsched',blSchedOn()?'off':'on');render();break;
   case'mselact':mselAct(b.dataset.v);break;
   case'projpick':projPick([id]);break;
   case'selmany':closeModal();mselReset(b.dataset.k);lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres éléments pour les ajouter à la sélection');break;
@@ -348,7 +349,7 @@ document.addEventListener('change',async e=>{
 
 /* ---------- glisser-déposer ---------- */
 function calMinute(z,y){const r=z.getBoundingClientRect();let m=calGeom().st*60+(y-r.top)/PX*60;m=Math.round(m/15)*15;return Math.max(calGeom().st*60,Math.min(24*60-15,m))}
-document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(!c)return;drag=c.dataset.drag;try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}
+document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(!c)return;drag=c.dataset.drag;dragSched=c.classList.contains('blsched');try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}
  // la tuile reste bien visible sous la souris : copie nette (pas l'original estompé) comme image de glissement
  try{const r=c.getBoundingClientRect(),g=c.cloneNode(true);g.classList.add('dragimg');{const id=(c.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){g.classList.add('dragmulti');g.setAttribute('data-n',msel.size)}}g.style.width=r.width+'px';document.body.appendChild(g);e.dataTransfer.setDragImage(g,Math.min(e.clientX-r.left,r.width-10),Math.min(e.clientY-r.top,r.height-6));setTimeout(()=>g.remove(),0)}catch(err){}
  lvStart(c);requestAnimationFrame(()=>{c.classList.add('dragging');const id=drag.split('|')[1];if(drag.startsWith('task|')&&msel.size>1&&msel.has(id))msel.forEach(x=>document.querySelectorAll(`#main .card[data-id="${x}"]`).forEach(k=>k.classList.add('dragging')))})});
@@ -430,7 +431,7 @@ document.addEventListener('drop',async e=>{
  if(src[0]!=='todo'&&msel.size>1&&msel.has(t.id)){const grp=mselOrdered([...msel]);msel.clear();renderMsel();return dropGroup(grp,z,dz,e)}
  if(dz==='cal'){const dd=z.dataset.day||cur,dt=parseYmd(dd);dt.setMinutes(calMinute(z,e.clientY));t.pinned=true;if(t.day!==dd)t.order=nextOrder(dd);const p=setBlock(t,dt,true);syncOrder(dd);save();render();await p;return}
  if(z.dataset.pz){const to=z.dataset.pz;moveTask(t.id,to);toast(to==='backlog'?'Dans Plus tard':'Repoussée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));if(ritual)renderRitual();return}
- if(dz==='backlog'){if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée dans Plus tard')}else render();return}
+ if(dz==='backlog'){if(dragSched&&$('#main').contains(z)){dragSched=false;render();toast('Toujours planifiée : menu › Plus tard pour lui retirer sa date');return}if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée dans Plus tard')}else render();return}
  if(dz.startsWith('proj:')){projDrop([t],z,dz.slice(5),e);return}
  if(dz.startsWith('day:')){
   const day=dz.slice(4),hit=z.querySelector('.card.dropbefore,.card.dropafter')||e.target.closest('.card:not(.lvcol)')||((z.dataset.drop||'').startsWith('day:')&&(nearCard(z,e.clientY)||{}).c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&!e.target.closest('.card')&&!hit.classList.contains('dropbefore')&&nearCard(z,e.clientY)&&nearCard(z,e.clientY).cls==='dropafter')),before=hit;document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
