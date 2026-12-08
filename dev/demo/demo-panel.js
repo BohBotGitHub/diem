@@ -3,6 +3,7 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['8/12 · Rappels : un seul appareil sonne','Avant, un rappel sonnait sur le PC ET sur le téléphone. Maintenant il sonne seulement sur l’appareil que tu as utilisé en dernier (toucher, clic ou Diem ouverte à l’écran). Dans Réglages › Notifications, « Faire sonner les rappels sur » : l’appareil utilisé en dernier, seulement cet appareil, ou tous. La ligne en dessous dit où ça sonne en ce moment. (La démo n’a qu’un appareil : on vérifie surtout le réglage.)','notifs'],
   ['8/12 · Plus tard : planifiées et backlog','Plus tard, tri « Quand » : ordre chronologique (Cette semaine, Semaine prochaine, Ce mois-ci…), le « Backlog » (tâches sans date) tout en bas. Les planifiées sont en pointillés avec leur date en pastille (« Demain », « Jeudi », « Sem. pro. · jeu. 17 »…) : clique la date pour la changer. Change de tri (Priorité, Projet…) : elles restent visibles et se rangent avec les autres. Le bouton « Planifiées » les cache ou les montre.','backlog'],
   ['8/12 · Projets : planifiées en haut','Projets › Aménager le salon : les tâches déjà planifiées sont en haut, dans l’ordre de leur date, avec la même pastille et les mêmes pointillés que dans Plus tard ; le backlog du projet suit en dessous.','projects']];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
@@ -35,6 +36,7 @@
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
   if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
   if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
+  if(k==='notifs'){document.querySelector('#nav [data-view="settings"]').click();setTimeout(()=>{const h=[...document.querySelectorAll('#main h2')].find(x=>/Notifications/.test(x.textContent));if(h)h.scrollIntoView({block:'start'})},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='plan')startRitual('plan',today());

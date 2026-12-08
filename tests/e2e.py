@@ -3448,6 +3448,45 @@ def _(c):
     assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('Rappels : un seul appareil sonne (le dernier utilisé, ou le réglage)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{window.__n=[];window.Notification=function(t){window.__n.push(t)};window.Notification.permission='granted';if(window.ServiceWorkerRegistration)ServiceWorkerRegistration.prototype.showNotification=function(t){window.__n.push(t);return Promise.resolve()};S.settings.notif=true}")
+    n = lambda: (pg.wait_for_timeout(250), pg.evaluate("window.__n.filter(t=>['Un','Deux','Trois','Quatre','Cinq','Diem','Six','Sept'].includes(t)).length"))[1]  # seulement nos rappels (la vraie horloge de Diem peut en ajouter)
+    # un autre appareil a été utilisé en dernier : ici, rien ne sonne
+    pg.evaluate("()=>{S.settings.lastDev={id:'autre',kind:'téléphone',at:Date.now()};notify('k1','Un','x')}"); tick(pg, 100)
+    assert n() == 0, pg.evaluate('window.__n')
+    # on touche Diem ici : cet appareil reprend la main, et le signale aux autres par la synchro
+    pg.mouse.click(700, 5); tick(pg, 100)
+    assert st(pg, 'S.settings.lastDev.id') == pg.evaluate("localStorage.getItem('diem.dev')")
+    pg.evaluate("()=>notify('k2','Deux','x')"); tick(pg, 100)
+    assert n() == 1
+    # le choix d'un autre appareil, plus récent, arrive par la synchro et l'emporte
+    m = pg.evaluate("()=>{const R=JSON.parse(JSON.stringify(S));R.settings.lastDev={id:'autre',kind:'téléphone',at:Date.now()+5000};R.su=Object.assign({},R.su,{'set.lastDev':Date.now()+5000});return mergeState(S,R,null).settings.lastDev.id}")
+    assert m == 'autre', m
+    # réglage « Tous mes appareils » ; « Seulement mon téléphone » ; le bouton Tester sonne toujours ici
+    pg.evaluate("()=>{S.settings.lastDev={id:'autre',kind:'téléphone'};S.settings.notifWhere='all';notify('k3','Trois','x')}"); tick(pg, 100)
+    assert n() == 2, pg.evaluate('[window.__n,S.settings.notifWhere,S.settings.lastDev,localStorage.getItem("diem.dev"),!!navigator.serviceWorker.controller]')
+    pg.evaluate("()=>{S.settings.notifWhere='one';S.settings.notifDev={id:'autre',kind:'téléphone'};notify('k4','Quatre','x')}"); tick(pg, 100)
+    assert n() == 2, pg.evaluate('[window.__n,S.settings.notifWhere,S.settings.lastDev,localStorage.getItem("diem.dev"),!!navigator.serviceWorker.controller]')
+    pg.mouse.click(700, 5); tick(pg, 100)
+    pg.evaluate("()=>notify('k5','Cinq','x')"); tick(pg, 100)
+    assert n() == 2, 'réglage « seulement le téléphone » : cliquer ici ne change rien'
+    pg.evaluate("()=>{go('settings')}"); tick(pg, 200)
+    assert 'Seulement ton téléphone' in pg.inner_text('select[data-set="notifWhere"]')
+    assert 'pas ici' in pg.inner_text('[data-live="ringdev"]')
+    pg.click('[data-act="notiftest"]'); tick(pg, 100)
+    assert n() == 3
+    pg.select_option('select[data-set="notifWhere"]', 'here'); tick(pg, 200)
+    assert st(pg, "S.settings.notifWhere+'/'+(S.settings.notifDev.id===localStorage.getItem('diem.dev'))") == 'one/true'
+    assert 'sur cet appareil' in pg.inner_text('[data-live="ringdev"]')
+    pg.evaluate("()=>notify('k6','Six','x')"); tick(pg, 100)
+    assert n() == 4
+    # Diem en arrière-plan : elle demande d'abord à la synchro si un autre appareil a pris le relais
+    pg.evaluate("()=>{S.settings.notifWhere='last';S.settings.lastDev={id:localStorage.getItem('diem.dev')};Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.gTok=()=>'tok';window.driveSync=async()=>{S.settings.lastDev={id:'autre',kind:'téléphone'}};notify('k7','Sept','x')}"); tick(pg, 300)
+    assert n() == 4, 'le téléphone a repris la main pendant que Diem était en arrière-plan'
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
