@@ -118,7 +118,7 @@ function ficheHtml(v,tg,x){
  return `<div class="fiche${x.cls?' '+x.cls:''}" data-tg="${tg}">${x.kicker?`<div class="fkick">${x.kicker}</div>`:''}<div class="mhead"><textarea class="mtitle" data-f="title" rows="1" aria-label="Titre"${x.ph?` placeholder="${esc(x.ph)}"`:''}>${esc((isT?v.title:tplTitle(v))||'')}</textarea>${x.genie||''}<button class="x" data-act="close" aria-label="Fermer">×</button></div>
  ${x.top||''}
  ${mbar?`<div class="mbar">${mbar}</div>`:''}
- ${on('cat')?`<div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" ${A} style="--c:${esc(c?c.color:'var(--line)')}">${c?`<span class="chip l${c.lvl}">${esc(nodeLabel(v.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>`:''}
+ ${on('cat')?`<div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" ${A} style="--c:${esc(c?c.color:'var(--line)')}">${c?`<span class="chip l${c.lvl}">${nodeLabelHtml(v.channel)}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>`:''}
  ${more.length?`<details class="mmore"${x.open?' open':''}><summary>Plus : ${more.map(k=>tfl(k).toLowerCase()).join(', ')}</summary><div class="grid2">
  ${showProj?`<label>${tfl('proj')}<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===v.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===v.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
  ${x.recur||''}

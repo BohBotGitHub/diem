@@ -11,6 +11,10 @@ s=open(f'{R}/index.html').read()
 s=re.sub(r'<link rel="manifest"[^>]*>','',s)
 s=s.replace('<script src="js/core.js','<script src="demo-data.js"></script>\n<script src="js/core.js',1)
 s=s.replace('</body>','<script src="demo-events.js"></script>\n<script src="demo-panel.js"></script>\n</body>',1)
+# 8/12 : l'étiquette du menu de la démo annonce la version en cours (dev/demo/version.txt, à monter avec la version), pas la dernière en ligne
+import datetime
+vt=open(f'{R}/dev/demo/version.txt').read().strip()
+s=re.sub(r'<b>v\d+\.\d+ · \d\d/\d\d</b>',f'<b>v{vt} · {datetime.date.today():%d/%m}</b>',s)
 open(f'{D}/index.html','w').write(s)
 m=open(f'{D}/js/main.js').read()
 m=m.replace("if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}",'')

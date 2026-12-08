@@ -24,6 +24,8 @@ function pathOf(id){const out=[];let n=node(id),g=0;while(n&&g++<6){out.unshift(
 const pillarOf=id=>pathOf(id)[0]||null;
 const domainOf=id=>pathOf(id)[1]||null;
 // libellé affiché : « Domaine › Catégorie » (ou le nom seul d'un pilier / domaine / ancien catégorie)
+// libellé de catégorie en deux teintes (domaine en couleur, catégorie en encre) : tuiles et fiches, une seule règle
+function nodeLabelHtml(id){const p=pathOf(id);if(p.length<3)return esc(nodeLabel(id));return `<span class="clab"><span class="cpar">${esc(p[1].name)}</span><span class="csep"> › </span><span class="cleaf">${esc(p[p.length-1].name)}</span></span>`}
 function nodeLabel(id){const p=pathOf(id);if(!p.length)return '';if(p.length>=3)return p[1].name+' › '+p[p.length-1].name;return p[p.length-1].name}
 // couleurs : le pilier donne la teinte, chaque domaine une nuance, la catégorie hérite de son domaine
 const shadeHex=(hex,k)=>{const n=parseInt(String(hex||'#888888').slice(1),16),cl=v=>Math.max(0,Math.min(255,v+k));return '#'+[n>>16,(n>>8)&255,n&255].map(v=>cl(v).toString(16).padStart(2,'0')).join('')};
