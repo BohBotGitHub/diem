@@ -163,6 +163,10 @@ document.addEventListener('click',async e=>{
   case'tplsug':{const x=tplSuggestions().find(z=>z.c===b.dataset.c);if(x){S.templates=S.templates||[];S.templates.push({id:uid(),name:'Routine '+ch(x.c).name,items:x.items});save();render();toast('Routine créée')}break}
   case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(newTask({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
+  case'gnow':gnSkip.clear();gnSheet();break;
+  case'gnowmore':gnSkip.add(b.dataset.id);gnSheet();break;
+  case'gnowreset':gnSkip.clear();gnSheet();break;
+  case'gnowgo':{const t=T(b.dataset.id);if(!t)break;closeModal();if(t.day!==today()){t.day=today();t.order=nextOrder(today())}openFocus(t.id);break}
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
   case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(newTask({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
@@ -467,7 +471,7 @@ async function dropGroup(grp,z,dz,e){
  if(!flowOn())reflow(day);save();render();toast(n+' tâches déplacées · ⌘/Ctrl Z pour annuler');
 }
 /* ---------- interactions fluides liste ↔ agenda ---------- */
-const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
+const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['M','Que faire maintenant ? (selon l’heure)'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
 function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
 function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<=760){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
@@ -593,6 +597,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='t'){cur=today();go('today')}
  else if(k==='j'){toggleLayout()}
  else if(k==='g'){e.preventDefault();genieHere()}
+ else if(k==='m'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();gnSkip.clear();gnSheet()}
  else if(k==='h')go('habits');
  else if(k==='k'){if(S.running){stopTimer();render();renderFocus();toast('Pause')}}
  else if(e.key==='?'){showKeys()}

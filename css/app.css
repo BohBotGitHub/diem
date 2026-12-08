@@ -2053,6 +2053,8 @@ button.ionly .ic{width:16px;height:16px}
 #phonebar button{width:40px;height:40px;min-height:40px;padding:0;border:0;background:transparent;color:var(--mute);display:flex;align-items:center;justify-content:center}
 #phonebar button svg{width:20px;height:20px}
 #phonebar .pbver{font-size:11px;color:var(--mute);padding:0 6px}
+/* « Maintenant » : au téléphone il est dans la barre du haut, pas dans l’en-tête de la journée */
+.head .gnow{display:none}
 #main{padding-top:56px}
 }
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
