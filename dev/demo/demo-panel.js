@@ -1,43 +1,10 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
+ // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
   ['8/12 · Plus tard : planifiées et backlog','Plus tard, tri « Quand » : ordre chronologique (Cette semaine, Semaine prochaine, Ce mois-ci…), le « Backlog » (tâches sans date) tout en bas. Les planifiées sont en pointillés avec leur date en pastille (« Demain », « Jeudi », « Sem. pro. · jeu. 17 »…) : clique la date pour la changer. Change de tri (Priorité, Projet…) : elles restent visibles et se rangent avec les autres. Le bouton « Planifiées » les cache ou les montre.','backlog'],
-  ['8/12 · Projets : planifiées en haut','Projets › Aménager le salon : les tâches déjà planifiées sont en haut, dans l’ordre de leur date, avec la même pastille et les mêmes pointillés que dans Plus tard ; le backlog du projet suit en dessous.','projects'],
-  ['8/12 · Le temps libre avant un rendez-vous se remplit','Volet Agenda à droite, avance de 2 jours avec + : rendez-vous à la banque à 10 h. « Monter l’étagère » (1 h 15) ne tient pas avant : elle passe après, et les tâches plus courtes remplissent le temps libre de 9 h à 10 h au lieu de le laisser vide.','week'],
-  ['7/12 · Cocher depuis la pastille','Lance un focus, réduis-le (Échap), puis coche la tâche dans la petite pastille en bas : le focus propose la suivante, comme dans le grand focus.','focusone'],
-  ['7/12 · Fin du rituel du matin','Replanifie la journée jusqu’au bout (P) : au lieu de revenir à l’accueil, Diem propose « On commence ? » avec le focus de la première tâche.','today'],
-  ['7/12 · C dans le focus','Dans le focus, la touche C coche (la sous-tâche en cours, sinon la tâche), comme C dans la liste.','focusone'],
-  ['7/12 · Deux appareils','Braindump et discussion du Génie écrits sur le PC et le téléphone : les deux sont gardés, plus rien d’écrasé. « Lire mes mails » n’est plus créée deux fois le matin (pas testable dans la démo).','today'],
-  ['7/12 · Statistiques au téléphone','Rétrécis la fenêtre (ou ouvre sur téléphone) : les valeurs au-dessus des barres « Temps suivi par semaine » tiennent sur une ligne, centrées sur leur barre.','stats'],
-  ['7/12 · Projets au téléphone','Date de fin, Terminé, lampe et corbeille tiennent sur une seule ligne sous le titre du projet.','projects'],
-  ['7/12 · La clôture reporte à demain','Clôture la journée jusqu’au bout (« Journée terminée ») : tout ce qui n’est pas coché passe à demain, en tête de liste, comme le report automatique du matin. Habitudes et routines non faites ne sont pas recopiées, elles reviennent à leur jour.','shutdown'],
-  ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer le sac de régie » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
-  ['7/12 · Enchaîner les focus','Tâche finie dans le focus : il reste ouvert et propose la suivante, « Lancer le focus » ou « Revenir à la journée ». La petite fenêtre flottante (Chrome, Edge) propose aussi la suivante.','focusone'],
-  ['7/12 · Espace lance le focus','Sur Aujourd’hui, appuie sur Espace : le focus s’ouvre sur la tâche en cours (sinon la prochaine). Dans le focus, Espace = pause.','today'],
-  ['7/12 · Inspire / Expire se passe','Au début du focus, un toucher ou une touche efface la respiration tout de suite ; Échap revient dans l’appli.','focusone'],
-  ['7/12 · Fenêtre flottante','Un clic n’importe où dans la petite fenêtre (hors boutons) ramène dans Diem (Chrome, Edge sur ordinateur, pas dans la démo intégrée).','today'],
-  ['7/12 · Plus d’habitude en double','Corrigé à la source : la tâche d’une habitude ou d’une routine a désormais un numéro fixe par jour, donc PC et téléphone retombent sur la même au lieu d’en créer deux ; le report du soir ne la recopie plus. Les anciens doublons s’effacent seuls : ici « 5 min de piano » était en double, il n’en reste qu’une.','today'],
-  ['7/12 · Toucher = le menu','Au téléphone : touche une tâche (ou une habitude, une routine) : son menu s’ouvre, comme le clic droit ; « Ouvrir la fiche » y est.','today'],
-  ['7/12 · Appui long = glisser, sans menu en plus','Au téléphone : garde le doigt sur une tâche, elle se soulève : glisse-la ailleurs, le menu ne s’ouvre PAS en même temps. Lâchée sur place sans bouger : là seulement, le menu.','today'],
-  ['7/12 · Glisser vers un autre jour','Semaine : glisse une tâche vers un autre jour, à la souris ou au doigt (au téléphone, tiens-la près du bord : on passe au jour suivant).','week'],
-  ['7/12 · Lâcher dans le vide','Semaine : lâche une tâche dans le vide en bas d’une colonne, elle va dans ce jour. Aujourd’hui : lâchée sous la dernière tâche, elle passe en dernier.','week'],
-  ['7/12 · Changer le jour','Ouvre une tâche de routine et change son jour : elle part vraiment, sans rester en double. Une tâche à heure fixe garde son heure. Menu rapide : « Autre jour » (calendrier).','week'],
-  ['v3.7 · Durées des sous-tâches','Ouvre une tâche : chaque sous-tâche a sa petite durée ; dès qu’il y en a une, la durée de la tâche devient leur somme (la liste de durée est alors grisée, avec l’explication). Pareil dans une routine, et une sous-tâche transformée en tâche garde sa durée.','today'],
-  ['v3.7 · Lampe d’or','Toutes les actions du Génie (Affiner, Organiser, découper…) et la pastille « catégorie devinée » ont la même lampe dorée, plus d’étoiles ni de baguettes.','today'],
-  ['v3.7 · Une pastille par niveau','Sur les tuiles : le pilier est une pastille colorée, le domaine un carré en gras, la catégorie un rond. « Foyer » ne ressemble plus à « Gestion › Administratif ».','today'],
-  ['v3.7 · Arbre plus lisible','Même Arbre, libellés plus gros et plus foncés, traits plus épais, contours clairs autour du texte.','tree'],
-  ['v3.7 · Boutons en icône','Routines, tâches récurrentes : bouton « + » (nom en info-bulle) ; projets : « Plan d’attaque » en icône.','habits'],
-  ['v3.7 · Clic droit sur une habitude','Menu rapide : ordre, ouvrir la fiche, pause, sélectionner plusieurs, supprimer.','habits'],
-  ['v3.7 · Mantra','Même police que le reste de l’appli, en italique discret.','today'],
-  ['v3.6 · À classer','Les tâches sans catégorie sont regroupées par titre : « Classer » une ligne range d’un coup toutes les tâches du même titre.','recat'],
-  ['v3.6 · Fiche unique','Habitudes & routines : ouvre une routine, une tâche récurrente ou une habitude. C’est la même fiche qu’une tâche (durée, échéance, priorité, catégorie, puis le rythme).','fiche'],
-  ['v3.6 · Mantra du jour','En haut d’Aujourd’hui, une phrase du jour, à l’essai : Garder ou Refuser (Réglages › Apparence).','today'],
-  ['v3.6 · Rendez-vous dans les statistiques','Statistiques : le temps des rendez-vous passés où tu étais occupé compte aussi.','stats'],
-  ['v3.6 · Une seule tuile','Les tâches ont la même allure dans la liste, l’agenda et la Semaine ; dans l’agenda, même une tâche de 5 min se coche.','week'],
-  ['v3.6 · Icônes','Lance un focus : ▶ / ⏸ qui bascule. « Aujourd’hui » = soleil, « Modifier » = crayon ; la même icône pour la même action dans tous les menus.','today'],
-  ['v3.6 · Réglages allégés','Réglages : un réglage par ligne ; la Journée type tient en 5 lignes. Tout en bas de la liste des sections : « Les mots de Diem ».','settings'],
-  ['v3.6 · Pages harmonisées','Même en-tête et mêmes espacements sur toutes les pages (compare Projets, Habitudes et Statistiques).','projects']];
+  ['8/12 · Projets : planifiées en haut','Projets › Aménager le salon : les tâches déjà planifiées sont en haut, dans l’ordre de leur date, avec la même pastille et les mêmes pointillés que dans Plus tard ; le backlog du projet suit en dessous.','projects']];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
  if(MINI){if(BC)BC.onmessage=e=>{if(e.data&&e.data.show)show(e.data.show)};return}
