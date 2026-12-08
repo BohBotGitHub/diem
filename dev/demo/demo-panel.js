@@ -6,13 +6,13 @@
   ['8/12 · Projets : planifiées en haut','Projets › Déménagement : les tâches déjà planifiées sont en haut, dans l’ordre de leur date, avec la même pastille et les mêmes pointillés que dans Plus tard ; le backlog du projet suit en dessous.','projects'],
   ['8/12 · Le temps libre avant un rendez-vous se remplit','Volet Agenda à droite, avance de 2 jours avec + : rendez-vous à la banque à 10 h. « Monter l’étagère » (1 h 15) ne tient pas avant : elle passe après, et les tâches plus courtes remplissent le temps libre de 9 h à 10 h au lieu de le laisser vide.','week'],
   ['7/12 · Cocher depuis la pastille','Lance un focus, réduis-le (Échap), puis coche la tâche dans la petite pastille en bas : le focus propose la suivante, comme dans le grand focus.','focusone'],
-  ['7/12 · Fin du rituel du matin','Planifie la journée jusqu’au bout (P) : au lieu de revenir à l’accueil, Diem propose « On commence ? » avec le focus de la première tâche.','today'],
+  ['7/12 · Fin du rituel du matin','Replanifie la journée jusqu’au bout (P) : au lieu de revenir à l’accueil, Diem propose « On commence ? » avec le focus de la première tâche.','today'],
   ['7/12 · C dans le focus','Dans le focus, la touche C coche (la sous-tâche en cours, sinon la tâche), comme C dans la liste.','focusone'],
   ['7/12 · Deux appareils','Braindump et discussion du Génie écrits sur le PC et le téléphone : les deux sont gardés, plus rien d’écrasé. « Lire mes mails » n’est plus créée deux fois le matin (pas testable dans la démo).','today'],
   ['7/12 · Statistiques au téléphone','Rétrécis la fenêtre (ou ouvre sur téléphone) : les valeurs au-dessus des barres « Temps suivi par semaine » tiennent sur une ligne, centrées sur leur barre.','stats'],
   ['7/12 · Projets au téléphone','Date de fin, Terminé, lampe et corbeille tiennent sur une seule ligne sous le titre du projet.','projects'],
   ['7/12 · La clôture reporte à demain','Clôture la journée jusqu’au bout (« Journée terminée ») : tout ce qui n’est pas coché passe à demain, en tête de liste, comme le report automatique du matin. Habitudes et routines non faites ne sont pas recopiées, elles reviennent à leur jour.','shutdown'],
-  ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer la valise » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
+  ['7/12 · Une seule coche dans le focus','Lance le focus sur « Préparer le sac de régie » (une sous-tâche) : coche la grande coche une fois, la tâche est terminée.','focusone'],
   ['7/12 · Enchaîner les focus','Tâche finie dans le focus : il reste ouvert et propose la suivante, « Lancer le focus » ou « Revenir à la journée ». La petite fenêtre flottante (Chrome, Edge) propose aussi la suivante.','focusone'],
   ['7/12 · Espace lance le focus','Sur Aujourd’hui, appuie sur Espace : le focus s’ouvre sur la tâche en cours (sinon la prochaine). Dans le focus, Espace = pause.','today'],
   ['7/12 · Inspire / Expire se passe','Au début du focus, un toucher ou une touche efface la respiration tout de suite ; Échap revient dans l’appli.','focusone'],
@@ -38,11 +38,8 @@
   ['v3.6 · Icônes','Lance un focus : ▶ / ⏸ qui bascule. « Aujourd’hui » = soleil, « Modifier » = crayon ; la même icône pour la même action dans tous les menus.','today'],
   ['v3.6 · Réglages allégés','Réglages : un réglage par ligne ; la Journée type tient en 5 lignes. Tout en bas de la liste des sections : « Les mots de Diem ».','settings'],
   ['v3.6 · Pages harmonisées','Même en-tête et mêmes espacements sur toutes les pages (compare Projets, Habitudes et Statistiques).','projects']];
- // les coches repartent de zéro à chaque nouvelle démo : la clé dépend du contenu de la liste « à tester »
- const K='diem.demo.checks.'+[...JSON.stringify(ITEMS)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7).toString(36);
- try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)&&k!==K).forEach(k=>localStorage.removeItem(k))}catch(e){}
- let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
- const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+ // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
+ try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
  if(MINI){if(BC)BC.onmessage=e=>{if(e.data&&e.data.show)show(e.data.show)};return}
  const box=document.createElement('div');box.id='demopanel';document.body.appendChild(box);
  const css=document.createElement('style');css.textContent=`body:has(#mselbar:not(.hidden)) #demopanel{bottom:190px}#demopanel{position:fixed;right:12px;bottom:12px;z-index:90;width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:2px solid #c2410c;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px}
@@ -52,7 +49,6 @@
  #demopanel .it{padding:8px 0;border-bottom:1px solid var(--line)}#demopanel .it:last-child{border:0}
  #demopanel .it b{display:block;margin-bottom:2px}#demopanel .it p{margin:0 0 6px;color:var(--mute);font-size:13px;line-height:1.4}
  #demopanel .row2{display:flex;gap:6px;flex-wrap:wrap}#demopanel button{min-height:32px;font-size:13px;padding:4px 10px}
- #demopanel .ok{background:#1f7a4f;border-color:#1f7a4f;color:#fff}#demopanel .ko{background:#b4232c;border-color:#b4232c;color:#fff}
  #demopanel .tag{font-size:12px;border-radius:99px;padding:1px 8px;background:var(--panel2);color:var(--mute)}
  @media (max-width:760px){#demopanel{bottom:70px}}`;document.head.appendChild(css);
  let min=window.innerWidth<760;
@@ -70,7 +66,7 @@
   if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
-  if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer la valise'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
+  if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
   if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
@@ -78,17 +74,15 @@
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
  function draw(){
-  const n=Object.values(st).filter(v=>v==='ok').length,pb=Object.values(st).filter(v=>v==='ko').length;
   box.className=min?'min':'';
-  box.innerHTML=`<div class="dph" data-d="tog"><b>Démo · à tester (${n}/${ITEMS.length} ✓${pb?' · '+pb+' ✗':''})</b><span class="tag">${min?'Ouvrir':'Réduire'}</span></div>
-  <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives. Teste chaque point, puis dis-moi dans la conversation ce qui va ou pas.</p>
-  ${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t} ${st[i]==='ok'?'✓':st[i]==='ko'?'✗':''}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button><button class="${st[i]==='ok'?'ok':''}" data-d="ok" data-i="${i}">Ça me va</button><button class="${st[i]==='ko'?'ko':''}" data-d="ko" data-i="${i}">Pas bon</button></div></div>`).join('')}
+  box.innerHTML=`<div class="dph" data-d="tog"><b>Démo · à tester (${ITEMS.length})</b><span class="tag">${min?'Ouvrir':'Réduire'}</span></div>
+  <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives, sur une journée déjà entamée. « Montrer » t’emmène au bon endroit ; tu valides chaque point dans le chat.</p>
+  ${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div></div>`).join('')}
   <div class="row2" style="margin-top:8px"><button data-d="reset">Remettre la démo à zéro</button></div></div>`;
  }
  box.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.stopPropagation();const d=b.dataset.d;
   if(d==='tog'){min=!min;draw()}
   if(d==='show'){show(b.dataset.k);if(BC)BC.postMessage({show:b.dataset.k})}
-  if(d==='ok'||d==='ko'){const i=b.dataset.i;st[i]=st[i]===d?undefined:d;save();draw()}
-  if(d==='reset'){['diem.v1','diem.demo',K].forEach(k=>localStorage.removeItem(k));location.reload()}});
+  if(d==='reset'){['diem.v1','diem.demo','diem.ritauto'].forEach(k=>localStorage.removeItem(k));location.reload()}});
  draw();
 })();
