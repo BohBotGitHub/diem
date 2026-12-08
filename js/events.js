@@ -164,7 +164,7 @@ document.addEventListener('click',async e=>{
   case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(newTask({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
   case'gnow':gnSkip.clear();gnSheet();break;
-  case'gnowmore':gnSkip.add(b.dataset.id);gnSheet();break;
+  case'gnowmore':b.dataset.ids.split(',').forEach(i=>gnSkip.add(i));gnSheet();break;
   case'gnowreset':gnSkip.clear();gnSheet();break;
   case'gnowgo':{const t=T(b.dataset.id);if(!t)break;closeModal();if(t.day!==today()){t.day=today();t.order=nextOrder(today())}openFocus(t.id);break}
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}

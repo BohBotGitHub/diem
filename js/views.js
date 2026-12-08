@@ -699,8 +699,8 @@ function sugHtml(d){const xs=daySugs(d),st='';if(!xs.length)return '';
  return `<div class="sugrow" aria-label="Suggestions"><span class="mute dslbl">Suggestions</span>${st}${xs.map(x=>`<span class="sugchip"><button data-act="sugadd" data-k="${esc(x.k)}" data-d="${d}" title="Ajouter à ${d===today()?'aujourd’hui':fmtDay(d,{weekday:'long'})}">+ ${esc(x.title)}<small>${esc(x.why)}${x.est?' · '+fmtMin(x.est):''}</small></button><button class="sugno" data-act="sugno" data-k="${esc(x.k)}" data-d="${d}" aria-label="Ne plus proposer « ${esc(x.title)} » ce jour-là" title="Pas aujourd’hui">×</button></span>`).join('')}</div>`}
 
 /* ---------- « Maintenant » (v3.9) : la suggestion du Génie selon l'heure, calculée sur l'appareil (aucun token) ----------
-   Une seule règle pour tous les chemins (bouton de la journée, barre du téléphone, touche M). On propose UNE tâche ou routine d'aujourd'hui
-   qui tient avant le prochain rendez-vous, avec la raison ; « Une autre » passe à la suivante. */
+   Une seule règle pour tous les chemins (bouton de la journée, barre du téléphone, touche M). On propose jusqu’à 3 tâches ou routines d'aujourd'hui
+   qui tient avant le prochain rendez-vous, avec la raison ; « D’autres idées » passe aux suivantes. */
 const gnSkip=new Set();
 const gnPart=h=>h>=5&&h<12?'matin':h>=12&&h<18?'après-midi':'soir';
 const gnHm=ms=>{const x=new Date(ms);return hhmm(x.getHours()+x.getMinutes()/60)};
@@ -726,16 +726,15 @@ function gnPick(skip){
   cands.push({t,sc,why,left})});
  cands.sort((a,b)=>b.sc-a.sc);
  const ok=cands.filter(c=>!(skip&&skip.has(c.t.id)));
- if(ok.length){info.t=ok[0].t;info.why=ok[0].why;info.left=ok[0].left;info.more=ok.length>1}
+ if(ok.length){info.t=ok[0].t;info.why=ok[0].why;info.left=ok[0].left;info.list=ok.slice(0,3);info.more=ok.length>3}
  return info}
 function gnSheet(){
  const x=gnPick(gnSkip),hm=new Date(),lbl=pad(hm.getHours())+' h '+pad(hm.getMinutes());
  let body;
  if(x.gap===0)body=`<p class="lead">Tu es dans un rendez-vous jusqu’à ${gnHm(x.until)}.</p>`;
  else if(!x.t)body=`<p class="lead">${gnSkip.size?'C’est tout pour maintenant.':'Rien qui convienne à ce moment : profite d’une pause, ou ajoute une tâche.'}</p>${gnSkip.size?'<div class="row"><button class="ghost" data-act="gnowreset">Revoir depuis le début</button></div>':''}`;
- else{const t=x.t,c=t.channel&&ch(t.channel);
-  body=`<div class="pitem"><div><b>${esc(t.title)}</b><small class="mute">${esc(x.why)} · ${fmtMin(x.left)}${c?' · '+esc(nodeLabel(c.id)):''}${isFinite(x.gap)?' · '+fmtMin(x.gap)+' devant toi':''}</small></div></div>
-  <div class="row"><button class="pri" data-act="gnowgo" data-id="${t.id}">Lancer le focus</button>${x.more?'<button data-act="gnowmore" data-id="'+t.id+'">Une autre</button>':''}<span class="sp"></span><button class="ghost" data-act="open" data-id="${t.id}">Ouvrir la fiche</button></div>`}
+ else body=x.list.map(({t,why,left})=>{const c=t.channel&&ch(t.channel);
+  return `<div class="pitem"><div><b>${esc(t.title)}</b><small class="mute">${esc(why)} · ${fmtMin(left)}${c?' · '+esc(nodeLabel(c.id)):''}${isFinite(x.gap)?' · '+fmtMin(x.gap)+' devant toi':''}</small></div><button class="sm pri" data-act="gnowgo" data-id="${t.id}">Focus</button><button class="sm ghost" data-act="open" data-id="${t.id}">Fiche</button></div>`}).join('')+(x.more?`<div class="row"><button data-act="gnowmore" data-ids="${x.list.map(c=>c.t.id).join(',')}">D’autres idées</button></div>`:'');
  showModal(`<div class="rit"><h2>${genieTag('Maintenant')} <span class="mute" style="font-size:14px;font-weight:400">${lbl} · ${x.part}</span></h2>${body}</div>`)}
 const gnBtn=()=>`<button class="genie gnow" data-act="gnow" title="Que faire maintenant ? · M">${ico('clock')}<span>Maintenant</span></button>`;
 

@@ -3545,8 +3545,8 @@ def _(c):
         # par la touche M, un seul chemin avec le bouton de la journée
         pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200)
         assert want in pg.inner_text('#sheet'), pg.inner_text('#sheet')
-        pg.click('[data-act="gnowmore"]'); tick(pg, 200)
-        assert want not in pg.inner_text('#sheet').split('Ouvrir')[0].split('·')[0]
+        assert pg.locator('#sheet .pitem').count() == 3, pg.inner_text('#sheet')
+        assert pg.locator('#sheet .pitem b').first.inner_text() == want
         assert not errs, errs; ctx.close()
     # un rendez-vous dans 30 min : seule la tâche courte tient, et la durée restante compte
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
@@ -3555,7 +3555,7 @@ def _(c):
     assert pg.evaluate("()=>gnPick(new Set()).t.title") == 'Appel court'
     pg.click('#main [data-act="gnow"]'); tick(pg, 200)
     assert 'Appel court' in pg.inner_text('#sheet') and 'min devant toi' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
-    pg.click('[data-act="gnowgo"]'); tick(pg, 400)
+    pg.locator('[data-act="gnowgo"]').first.click(); tick(pg, 400)
     assert st(pg, "S.running&&S.running.taskId")  # le focus est lancé
     assert not errs, errs; ctx.close()
     # pendant un rendez-vous : on le dit, on ne propose rien
