@@ -67,6 +67,9 @@ function closeDayRoll(d){const to=addDays(d,1),moved=[];
   if(t.block)clearBlock(t,true);
   t.roll=(t.roll||0)+1;t.pinned=false;t.day=to;t.order=nextOrder(to);moved.push(t.id)}
  putFront(moved,to);if(typeof dedupGen==='function')dedupGen();return moved.length}
+// règle commune des placements : parmi les tâches à placer (dans l'ordre de la liste), la première qui peut commencer le plus tôt.
+// La 1re de la liste passe d'abord si elle tient ; sinon une suivante plus courte remplit le trou avant le rendez-vous.
+function earliestFit(pend,startOf){let k=0,ns=startOf(pend[0]);for(let i=1;i<pend.length;i++){const x=startOf(pend[i]);if(x<ns){ns=x;k=i}}return[k,ns]}
 // placement théorique d'une journée : [tâche, début, fin] dans l'ordre de la liste
 function simFlow(d){
  const t0=today(),H=dayHours(d),base=+parseYmd(d),ws=base+H.s*3600e3,now=Date.now(),r=runningTask(),frozen=(S.days[d]||{}).frozen;
@@ -78,13 +81,13 @@ function simFlow(d){
  const out=[],pend=dayTasks(d).filter(t=>!t.done&&t!==r&&!t.pinned),lb={};
  const D=t=>Math.max(10,(t.est||30)-(t.actual?Math.floor(t.actual/60):0))*60000;
  const fit=(t,cur,loc)=>{const dur=D(t),bz=loc?busy.concat(lb[whereOf(t)]=lb[whereOf(t)]||locBusy(d,whereOf(t))):busy;let ns=cur;for(let g=0;g<80;g++){const hit=bz.find(([a,b])=>ns<b&&ns+dur>a);if(!hit)break;ns=ceil5(hit[1])}return ns};
- // dans l'ordre de la liste ; une tâche qui attend d'être chez toi laisse passer celles qui peuvent se faire avant
+ // dans l'ordre de la liste ; une tâche qui ne peut pas commencer tout de suite (trop longue pour le trou avant un rendez-vous,
+ // ou qui attend d'être chez toi) laisse passer les suivantes qui tiennent avant : un créneau libre n'est jamais laissé vide (earliestFit)
  // pauses automatiques (comme Sunsama) : après « breakEvery » min de travail d'affilée, « breakLen » min de pause avant la tâche suivante
  const BE=(S.settings.breakEvery??90)*60000,BL=(S.settings.breakLen??10)*60000,brks=[];
  let chain=null,lastEnd=null;if(r&&r.day===d&&r.block){chain=+new Date(r.block.start);lastEnd=+new Date(r.block.end)}
  while(pend.length){
-  let k=0,ns=fit(pend[0],cursor,true);
-  if(ns!==fit(pend[0],cursor,false))for(let i=1;i<pend.length;i++){const x=fit(pend[i],cursor,true);if(x<ns){ns=x;k=i}}
+  let [k,ns]=earliestFit(pend,t=>fit(t,cursor,true));
   const t=pend.splice(k,1)[0];
   if(BE>0&&BL>0){if(lastEnd!=null&&ns-lastEnd<BL){if(lastEnd-chain>=BE){brks.push([lastEnd,lastEnd+BL]);ns=fit(t,Math.max(ns,lastEnd+BL),true);chain=ns}}else chain=ns}
   const ne=ns+D(t);out.push([t,ns,ne]);busy.push([ns,ne]);if(k===0)cursor=ne;lastEnd=Math.max(lastEnd??0,ne);
@@ -236,9 +239,10 @@ function reflow(d){
  let st=Math.min(...ts.map(t=>mins(t.block.start)));
  const busy=timedEvents(d).filter(e=>!evFree(e)).map(e=>[mins(e.start.dateTime),mins(e.end.dateTime)]);
  S.tasks.filter(t=>(t.done||t.evId)&&t.block&&ymd(new Date(t.block.start))===d).forEach(t=>busy.push([mins(t.block.start),mins(t.block.end)]));
- let n=0;
- for(const t of ts){const dur=t.est||30;for(let g=0;g<200;g++){const hit=busy.find(([a,b])=>st<b&&st+dur>a);if(!hit)break;st=Math.ceil(hit[1]/5)*5}
-  const dt=new Date(base);dt.setMinutes(st);if(dt.toISOString()!==new Date(t.block.start).toISOString()){setBlock(t,dt,true);n++}st+=dur}
+ let n=0;const pend=ts.slice(),from=x=>{const dur=x.est||30;let m=st;for(let g=0;g<200;g++){const hit=busy.find(([a,b])=>m<b&&m+dur>a);if(!hit)break;m=Math.ceil(hit[1]/5)*5}return m};
+ while(pend.length){const [k,m]=earliestFit(pend,from),t=pend.splice(k,1)[0],dur=t.est||30;
+  const dt=new Date(base);dt.setMinutes(m);if(dt.toISOString()!==new Date(t.block.start).toISOString()){setBlock(t,dt,true);n++}
+  busy.push([m,m+dur]);if(k===0)st=m+dur}
  return n;
 }
 function autoBox(d){

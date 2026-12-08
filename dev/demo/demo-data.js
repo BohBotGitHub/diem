@@ -1,6 +1,6 @@
 // Démo Diem : données fictives, rien n'est envoyé nulle part (pas de Google, pas de synchro)
 (function(){
- const KEY='diem.v1',VER='demo-41';
+ const KEY='diem.v1',VER='demo-42';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const t0=ymd(d),y=ymd(new Date(d.getTime()-864e5)),id=()=>Math.random().toString(36).slice(2,10);
@@ -30,6 +30,10 @@
   mk('Réglages lumière acte 1','c-villette',90,{day:ymd(new Date(d.getTime()-4*864e5)),done:true,doneAt:Date.now()-4*864e5,actual:6300}),
   mk('Natation 1 km','c-natation',45,{day:ymd(new Date(d.getTime()-3*864e5)),done:true,doneAt:Date.now()-3*864e5,actual:2900}),
   mk('Renvoyer le formulaire de la CAF','c-admin',15,{day:null,due:y}),
+  // 8/12 : après-demain, rendez-vous à la banque à 10 h : la grosse tâche passe après, les petites remplissent le temps libre avant
+  mk('Monter l’étagère du salon','c-bricolage',75,{day:ymd(new Date(d.getTime()+2*864e5))}),
+  mk('Appeler l’assurance','c-admin',20,{day:ymd(new Date(d.getTime()+2*864e5))}),
+  mk('Ranger le bureau','d-foyer',30,{day:ymd(new Date(d.getTime()+2*864e5))}),
  ];
  tasks.forEach((t,i)=>t.order=i+1);
  // habitudes fictives, avec un historique sur 2 mois

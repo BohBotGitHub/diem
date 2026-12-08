@@ -961,6 +961,42 @@ def _(c):
     assert st(pg, "S.days[today()].job===undefined") is True and pg.locator('#sheet .jobseg').count() == 1
     assert not errs, errs; ctx.close()
 
+@test('Moteur 3 : un créneau libre avant un rendez-vous est rempli (plusieurs trous, trou trop court pour la 1re tâche)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    setup = """(spec)=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.breakEvery=0;S.settings.liveShift=true;
+      const at=h=>{const x=new Date(parseYmd(d));x.setMinutes(h*60);return x.toISOString()};
+      gEvents[d]=spec.ev.map(([a,b],i)=>({id:'rv'+i,summary:'Rendez-vous '+i,start:{dateTime:at(a)},end:{dateTime:at(b)}}));
+      spec.t.forEach(([n,est],i)=>S.tasks.push({id:'f'+n,title:'T'+n,day:d,order:i+1,est,done:false,subtasks:[]}));window.diem.save()}"""
+    plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
+    # il est 10 h, rendez-vous 11–12 : la 1re tâche (1 h 30) ne tient pas avant, les suivantes oui
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30], ['C', 45], ['D', 20]]})
+    p = plan(); assert p['fB'] == '10:00' and p['fD'] == '10:30' and p['fA'] == '12:00' and p['fC'] == '13:30', p
+    # plusieurs trous : 10–11, 12–13 avant deux rendez-vous
+    pg.evaluate(setup, {'ev': [[11, 12], [13, 14]], 't': [['A', 90], ['B', 45], ['C', 60], ['D', 30]]})
+    p = plan(); assert p['fB'] == '10:00' and p['fC'] == '12:00' and p['fA'] == '14:00' and p['fD'] == '15:30', p
+    # rien ne tient dans le trou : il reste vide et l'ordre de la liste est gardé
+    pg.evaluate(setup, {'ev': [[10.25, 12]], 't': [['A', 30], ['B', 20]]})
+    p = plan(); assert p['fA'] == '12:00' and p['fB'] == '12:30', p
+    # une tâche à heure fixe plus tard compte aussi comme occupée
+    pg.evaluate(setup, {'ev': [], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{const d=today(),x=new Date(parseYmd(d));x.setMinutes(11*60);window.diem.state.tasks.push({id:'fP',title:'Fixe',day:d,order:0,est:60,done:false,subtasks:[],pinned:true,block:{start:x.toISOString(),end:new Date(+x+3600e3).toISOString()}})}")
+    p = plan(); assert p['fB'] == '10:00' and p['fA'] == '12:00', p
+    # vraie journée : le placement automatique écrit bien ces créneaux
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>runFlow()"); tick(pg, 100)
+    assert st(pg, "new Date(T('fB').block.start).getHours()") == 10 and st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    # agenda figé (placement automatique coupé) : remettre dans l'ordre de la liste remplit aussi le trou
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{const S=window.diem.state,d=today(),x=new Date(parseYmd(d));S.settings.liveShift=false;x.setMinutes(10*60);T('fA').block={start:x.toISOString(),end:new Date(+x+90*60e3).toISOString()};T('fB').block={start:new Date(+x+90*60e3).toISOString(),end:new Date(+x+120*60e3).toISOString()};reflow(d)}")
+    assert st(pg, "new Date(T('fB').block.start).getHours()+':'+new Date(T('fB').block.start).getMinutes()") == '10:0', 'reflow : trou non rempli'
+    assert st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    # et « placer automatiquement » (agenda figé) aussi
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{S.settings.liveShift=false;S.settings.workStart=9;S.settings.workEnd=18;autoBox(today())}")
+    assert st(pg, "new Date(T('fB').block.start).getHours()") == 10 and st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    assert not errs, errs; ctx.close()
+
 @test('Rituels : onglets cliquables, heures gardées, heures invalides bloquent')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
