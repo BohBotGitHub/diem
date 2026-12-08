@@ -18,6 +18,16 @@ Réponds toujours en **français**.
 
 - Un réglage d’ergonomie demandé s’applique partout où c’est pertinent (unité d’action) : mêmes options, même disposition dans tous les menus.
 
+## Leçons (fil d'audit permanent « Anticiper les correctifs ») — à appliquer dans CHAQUE nouveau travail
+
+1. **Une action = tous ses chemins.** Souris, doigt, clavier, pastille réduite, fenêtre flottante, PC et téléphone : on corrige ou on ajoute partout d'un coup, dans la règle commune (gestures.js, focusChain, newTask, moveTask…), avec un test par chemin. Jamais un correctif sur une seule page.
+2. **Affichage : un seul endroit.** Déplacer un bouton, changer une icône ou un espacement se fait dans le moteur commun, puis se vérifie à 1440 / 820 / 390 sur toutes les pages concernées, sans que Jonathan ait à le demander page par page.
+3. **Deux appareils.** Tout ce que Diem crée tout seul a un numéro fixe (genId, `gmail-<jour>`…) et attend la première synchro ; tout texte ou liste écrit sur deux appareils se fusionne, jamais « le dernier écrase ».
+4. **Et ensuite ?** Après chaque action qui se termine (focus, rituel, coche, fenêtre), on enchaîne sur la suite logique ; jamais de retour silencieux à l'accueil. On compte les gestes au téléphone avant de livrer.
+5. **Fait = prouvé.** Avant de proposer un lot : vérifier dans le code et `git log` qu'il n'est pas déjà fait. Un point n'est « fait » dans le doc de référence qu'avec son SHA, mis à jour dans le même fil que le commit (ligne « En cours » et cases comprises).
+6. **Démo = la version en cours.** La liste « à tester » contient exactement les points validés de la version en cours ; elle est vidée à chaque mise en ligne.
+7. **Pas de nouveauté dans un correctif ou un lot de design.** Le Jeu vient en tout dernier.
+
 ## Branches
 
 - `dev` : tout le travail. `main` : le site en ligne. Jamais de commit direct sur `main` hors mise en ligne.
