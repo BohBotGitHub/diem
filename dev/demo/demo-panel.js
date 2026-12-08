@@ -3,6 +3,7 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['8/12 · Prévu / temps réel (v3.9)','Chaque tâche finie montre son temps réel face au prévu, avec l’écart en pastille (rouge = plus long, vert = plus court) ; une tâche en cours qui dépasse passe en rouge. En haut de la journée, la puce « Réel » donne le total et l’écart du jour : touche-la pour le tableau tâche par tâche. Même chose dans le bilan du soir (menu ••• › Clôturer la journée), en tête de chaque jour de la Semaine, et dans Statistiques (« Prévu et réel, jour par jour » + plus gros écarts).','pvr'],
   ['8/12 · Plus tard : planifiées et backlog','Plus tard, tri « Quand » : ordre chronologique (Cette semaine, Semaine prochaine, Ce mois-ci…), le « Backlog » (tâches sans date) tout en bas. Les planifiées sont en pointillés avec leur date en pastille (« Demain », « Jeudi », « Sem. pro. · jeu. 17 »…) : clique la date pour la changer. Change de tri (Priorité, Projet…) : elles restent visibles et se rangent avec les autres. Le bouton « Planifiées » les cache ou les montre.','backlog'],
   ['8/12 · Projets : planifiées en haut','Projets › Aménager le salon : les tâches déjà planifiées sont en haut, dans l’ordre de leur date, avec la même pastille et les mêmes pointillés que dans Plus tard ; le backlog du projet suit en dessous.','projects']];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
@@ -37,6 +38,7 @@
   if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
+  if(k==='pvr'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{if(typeof uiOpen!=='undefined'&&uiOpen!=='pvr'){const c=document.querySelector('#main .sumchip[data-k="pvr"]');if(c)c.click()}},150)}
   if(k==='plan')startRitual('plan',today());
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }

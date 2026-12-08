@@ -3448,6 +3448,52 @@ def _(c):
     assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
     assert not errs, errs; ctx.close()
 
+# ---------------------------------------------------------------- v3.9 : prévu / temps réel
+PVR_SETUP = """()=>{const S=window.diem.state,T=window.diem.fn.today(),b=S.tasks[0],mk=(id,title,est,min,done)=>Object.assign({},b,{id,title,est,actual:min*60,done,day:T,block:null,subtasks:[],proj:null,recurId:null,habitId:null,evId:null,doneAt:done?Date.now():null});
+  S.tasks=[mk('pa','Préparer le set VJ',30,45,true),mk('pb','Gammes au piano',60,50,true),mk('pc','Dossier France Travail',20,30,false),mk('pd','Longueurs',30,0,false)];save();render()}"""
+@test('v3.9 : prévu / temps réel par tâche, par jour, au bilan du soir et dans les statistiques (PC et téléphone)')
+def _(c):
+    for w in (1440, 390):
+        ctx, pg, errs = new_page(c['b'], w=w)
+        pg.evaluate(PVR_SETUP); tick(pg, 200)
+        g = pg.evaluate("['pa','pb','pc','pd'].map(i=>{const x=taskGap(T(i));return x&&x.gap})")
+        assert g == [15, -10, 10, None], g
+        P = pg.evaluate("(()=>{const P=dayPvr(today());return [P.plan,Math.round(P.real),P.gap]})()")
+        assert P == [140, 125, 15], P
+        # tuile : écart en pastille sur les faites, durée en rouge sur celle qui dépasse
+        if pg.locator('#main details.donegrp').count(): pg.evaluate("document.querySelector('#main details.donegrp').open=true")
+        assert pg.inner_text('#main .card[data-id="pa"] .gapb').strip() == '+15 min'
+        assert 'under' in pg.get_attribute('#main .card[data-id="pb"] .gapb', 'class')
+        assert pg.locator('#main .card[data-id="pc"] .est.over').count() == 1
+        assert pg.locator('#main .card[data-id="pd"] .gapb').count() == 0
+        # journée : puce « Réel » avec l'écart, qui ouvre le tableau prévu / réel
+        chip = pg.locator('#main .sumchip[data-k="pvr"]')
+        assert '+15 min' in chip.inner_text() and 'warn' in chip.get_attribute('class'), chip.inner_text()
+        chip.click(); tick(pg, 150)
+        assert pg.locator('#main .pvr .pvrr').count() == 3
+        assert 'plus que prévu' in pg.inner_text('#main .pvrlead')
+        assert '2 h 05 réelles pour 2 h 20 prévues' in pg.inner_text('#main .foot'), pg.inner_text('#main .foot')
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        # bilan du soir
+        pg.evaluate("()=>startRitual('shutdown',today())"); tick(pg, 200)
+        sh = pg.inner_text('#modal .pvrstat')
+        assert '2 h 20' in sh and '2 h 05' in sh and '+15 min' in sh, sh
+        assert 'Préparer le set VJ' in pg.inner_text('#modal .pvrlead')
+        assert pg.locator('#modal .rrow .gapb').count() == 2
+        pg.keyboard.press('Escape'); tick(pg, 150)
+        # statistiques : prévu et réel jour par jour + plus gros écarts (seulement les tâches finies)
+        pg.evaluate("()=>go('stats')"); tick(pg, 300)
+        sec = pg.inner_text('#main [data-st="pvr"]')
+        assert 'Plus gros écarts' in sec and 'Préparer le set VJ' in sec and 'France Travail' not in sec, sec
+        assert pg.locator('#main [data-st="pvr"] .pvrd').count() == 14
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        # semaine : réel / prévu en tête de colonne
+        pg.evaluate("()=>go('week')"); tick(pg, 300)
+        assert '2 h 05 / 2 h 20' in pg.inner_text('#main .wcol.today h3'), pg.inner_text('#main .wcol.today h3')
+        txt = pg.inner_text('body')
+        assert 'NaN' not in txt and 'undefined' not in txt
+        assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()
