@@ -3609,6 +3609,9 @@ def _(c):
     pg.locator(f'.wcol[data-day="{d5}"] .card').first.click(); pg.wait_for_timeout(300)
     assert pg.evaluate('cur') == d5
     assert pg.evaluate("document.querySelector('#sidebody .calday[data-cd=\"'+cur+'\"]')!==null")
+    # …et précisément à l'endroit de la tâche : son créneau est visible dans le volet
+    vis = pg.evaluate("(()=>{const b=document.querySelector('#sidebody .blk[data-id=\"sel5\"]'),sb=document.querySelector('#sidebody');if(!b)return 'noblk';const r=b.getBoundingClientRect(),q=sb.getBoundingClientRect();return r.top>=q.top-2&&r.bottom<=q.bottom+2})()")
+    assert vis is True, vis
     pg.keyboard.press('Escape')
     # Plus tard : tâche planifiée ouverte → l'agenda s'actualise
     pg.evaluate("cur=today()"); pg.evaluate("go('backlog')"); pg.wait_for_timeout(300)

@@ -7,7 +7,7 @@ function toast(msg,act,fn){if(!act&&typeof msg==='string'&&/⌘\/Ctrl Z pour ann
 document.addEventListener('click',e=>{if(innerWidth>760||drag||!document.body.classList.contains('side-open'))return;const t=e.target;if(!t.closest||t.closest('#side')||(!$('#modal').classList.contains('hidden')&&t.closest('#modal')))return;e.preventDefault();e.stopImmediatePropagation();document.body.classList.remove('side-open')},true);
 document.addEventListener('click',async e=>{
  // jour sélectionné : toucher une colonne de la Semaine ou une tâche datée (hors agenda) met le volet agenda sur ce jour
- {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day&&view!=='today')pickDay(t.day)}}
+ {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day)pickDay(t.day,t.id)}}
  const nv=e.target.closest('#nav [data-view]');if(nv){if(nv.dataset.view==='add'){if(!$('#modal').classList.contains('hidden'))closeModal();openAdd(cur);return}if(nv.dataset.view==='today')cur=today();go(nv.dataset.view);return}
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
@@ -554,7 +554,7 @@ function runPal(it){
  if(!it)return;const q=pal?pal.q.trim():'';closePal();const k=it.k;
  if(k.startsWith('go:'))return go(k.slice(3));
  if(k.startsWith('day:')){cur=k.slice(4);return go('today')}
- if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
+ if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day,t.id);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
  if(k.startsWith('arch:')){const a=(S.archive||[]).find(x=>x.id===k.slice(5));if(a)showModal(`<div class="rit"><h2>${esc(a.t)}</h2><p class="lead">Terminée le ${fmtDay(a.d)}${a.a?' · '+fmtMin(a.a/60)+' passées':''}${a.e?' · '+fmtMin(a.e)+' estimées':''}${ch(a.c)?' · '+esc(ch(a.c).name):''}${a.o?' · objectif « '+esc(a.o)+' »':''}</p><div class="mfoot"><button class="ghost" data-act="close">Fermer</button><span class="sp"></span><button class="pri" data-act="archcopy" data-id="${esc(a.id)}">Refaire aujourd’hui</button></div></div>`);return}
  if(k.startsWith('tpl:'))return applyTpl(k.slice(4),today());
  if(k.startsWith('rtd:')){const r=(S.recurring||[]).find(x=>x.id===k.slice(4));if(r){routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui')}return}
