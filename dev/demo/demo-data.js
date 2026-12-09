@@ -2,7 +2,7 @@
 // 8/12 : exemples inspirés de l'usage réel (régie à la Villette, JDR, piano, natation, callisthénie, France Travail, mails du matin),
 // et la démo s'ouvre sur une journée déjà entamée : rituel du matin fait, plus de fenêtre qui s'ouvre toute seule.
 (function(){
- const KEY='diem.v1',VER='demo-51';
+ const KEY='diem.v1',VER='demo-52';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const day=n=>ymd(new Date(d.getTime()+n*864e5)),ago=n=>Date.now()-n*864e5;

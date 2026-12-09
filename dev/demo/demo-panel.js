@@ -1,16 +1,18 @@
 // Démo Diem : panneau « à tester » (n'existe pas dans la vraie appli)
 (function(){
+ const OUTER=!!window.DEMO_OUTER;
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['v3.9 · Plus tard et Projets : les tâches planifiées','Plus tard, tri « Quand » : ordre chronologique (Cette semaine, Semaine prochaine, Ce mois-ci…), le « Backlog » (tâches sans date) tout en bas. Les planifiées sont en pointillés avec leur date en pastille : clique la date pour la changer. Change de tri : elles restent visibles. Le bouton « Planifiées » les cache ou les montre. Même chose dans Projets › Aménager le salon : planifiées en haut, par date, avec la même tuile.','backlog'],
-  ['v3.9 · Rappels : un seul appareil sonne','Avant, un rappel sonnait sur le PC ET sur le téléphone. Maintenant il sonne seulement sur l’appareil que tu as utilisé en dernier (toucher, clic ou Diem ouverte à l’écran). Dans Réglages › Notifications, « Faire sonner les rappels sur » : l’appareil utilisé en dernier, seulement cet appareil, ou tous. La ligne en dessous dit où ça sonne en ce moment. Nouveau : si le navigateur bloque les notifications, Diem le dit clairement et montre, pour ton appareil, les 3 étapes pour les débloquer (bouton « C’est fait, vérifier »). Un appareil bloqué ne « vole » plus les rappels de l’autre. Dans la démo, les notifications sont impossibles (elle est ouverte dans une autre page) : Diem l’explique.','notifs'],
+  ['v3.9 · Rappels : notifications bloquées, un seul appareil','Si le navigateur bloque les notifications, Diem le dit (Réglages › Notifications) et montre les étapes pour débloquer selon ton appareil ; un refus n’éteint plus les rappels des autres appareils. Et un rappel ne sonne que sur l’appareil utilisé en dernier (ou celui choisi, ou tous).','notifs'],
   ['9/12 · Prévu / temps réel, comme Sunsama (v3.9, revu)','Revu d’après ta remarque : plus de rouge ni de vert, dépasser n’est pas grave (écarts en gris, focus et fenêtre flottante compris). Dans l’agenda, comme Sunsama : à côté de chaque créneau prévu, le temps réel apparaît en bloc à part, hachuré, à l’heure où tu as vraiment travaillé (« Réel · 7:15–8:00 · 45 min ») ; le chrono en cours grandit en direct. Le reste ne change pas : réel / prévu sur chaque tâche, puce « Réel » du jour avec le tableau, Semaine, bilan du soir, Statistiques.','pvr'],
-  ['v3.9 · Suggestions du Génie partout (une par zone)','Habitudes & routines (habitude, routine, tâche récurrente), Projets (nouveau projet, et dans chaque projet une tâche libre qui va avec), Plus tard (une tâche à sortir) et Semaine (une tâche vers le jour le moins chargé) : UNE seule suggestion par zone, avec la lampe. L’icône ↻ écarte celle-ci et propose la suivante ; ce qui parle du moment (matin, soir) passe devant. Calculé dans l’appli : aucun coût Claude. Aujourd’hui garde ses suggestions et « Maintenant ».','habits'],
-  ['v3.9 · Le Génie propose selon l’heure','Sur Aujourd’hui, bouton « Maintenant » (au téléphone : l’horloge dans la barre du haut ; touche M au clavier). Il propose jusqu’à 3 tâches ou routines qui conviennent à l’heure (routine du matin le matin, du soir le soir), qui tient avant ton prochain rendez-vous, ou à finir si déjà entamée, avec la raison. « Focus » sur celle de ton choix, ou « D’autres idées ». Calculé dans l’appli, aucun coût Claude.','today'],
-  ['v3.9 · Un réglage d’interface s’applique partout','Un seul gabarit pour les en-têtes de page, un seul seuil téléphone (760 px), une seule croix « Fermer » et un seul cadre pour les menus d’une tâche, d’un projet, d’une sous-tâche : rien ne doit avoir changé à l’œil, seulement la fabrication. À vérifier au passage : catégorie en deux teintes (domaine en couleur, catégorie en noir), rendez-vous collés de l’Agenda sans chevauchement, listes de Réglages lisibles en entier au téléphone, plus de débord d’1 px à 820 px.','today'],
-  ['v3.9 · Le volet agenda suit le jour choisi, et se ferme au toucher','Dans Semaine : touche un jour (colonne) ou une tâche : le volet agenda passe à ce jour. Pareil pour une tâche planifiée ouverte depuis Plus tard, Projets ou Objectifs. Au téléphone, volet ouvert : un toucher n’importe où dans la page le ferme, même sur un bouton (le bouton ne se déclenche pas).','week'],
-  ['v3.9 · Renommer une sous-tâche','Dans la fiche d’une tâche, dans le focus, dans les modèles de routine et dans le menu d’une sous-tâche (bouton « Renommer »), tu peux changer le nom d’une sous-tâche sans la supprimer. « Montrer » ouvre le menu de la sous-tâche « Câbles et adaptateurs » de « Préparer le sac de régie » : touche « Renommer ».','subren'],
+  ['v3.9 · Sous-tâche renommable, lisible, clic droit','Dans la fiche d’une tâche, le focus, les modèles et le menu d’une sous-tâche : « Renommer ». Le champ de nom est lisible en sombre et le clic droit (ou le toucher) fonctionne toujours sur la ligne. « Montrer » ouvre le menu de « Câbles et adaptateurs ».','subren'],
+  ['v3.9 · Le volet agenda va au créneau de la tâche','Touche une tâche de la journée : l’agenda du volet défile précisément jusqu’à son créneau (au jour choisi), sans qu’il faille chercher.','cal'],
+  ['v3.9 · Indisponibilités : jamais de tâche dedans','Aucune tâche n’est placée dans une indisponibilité (hachurée dans l’agenda), quel que soit le chemin (glisser, rituel, placement auto). Touche une indisponibilité dans l’agenda : tu la règles pour CE jour (activer / désactiver, déplacer, durée), sans toucher aux autres jours ; synchronisé entre appareils.','cal'],
+  ['v3.9 · Rituels : matin en 2 écrans, soir en 1','Rituel du matin : Choisir puis Prêt. Rituel du soir : un seul écran, le Bilan. Façon Sunsama. « Montrer » ouvre le matin ; le soir : menu ••• › Clôturer la journée.','plan'],
+  ['v3.9 · Plusieurs jours à la place de Semaine','Sur Aujourd’hui, le bouton « Plusieurs jours » (ou la touche N) affiche plusieurs jours à la suite, avec défilement infini (tablette et plus). Il remplace la page Semaine.','multi'],
+  ['v3.9 · Sous-tâche en cours dans le focus et la fenêtre flottante','Quand tu travailles sur une sous-tâche, elle est affichée dans le focus et dans la petite fenêtre flottante.','focusone'],
+  ['v3.9 · Démo : choisir ordinateur ou téléphone','En haut à gauche : « Ordinateur » (plein écran d’un MacBook Pro 16"), « Téléphone » (HMD XR21), « Tablette ». L’appli se redimensionne vraiment, comme sur l’appareil.','']
 ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -28,6 +30,7 @@
 @media (max-width:760px){#demopanel{bottom:70px}}`;document.head.appendChild(css);
  let min=window.innerWidth<760;
  function show(k){
+  if(typeof closeModal==='function')try{closeModal()}catch(e){}
   if(['habits','stats','week','settings','dump'].includes(k)){if(typeof go==='function')go(k);return}
   if(k==='today'){window.diem&&location.hash!=='#today'&&(location.hash='#today');document.querySelector('#nav [data-view="today"]').click()}
   if(k==='future'){document.querySelector('#nav [data-view="today"]').click()}
@@ -48,6 +51,7 @@
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='pvr'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{sideTab='cal';if(window.innerWidth<=760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide();if(typeof uiOpen!=='undefined'&&uiOpen!=='pvr'){const c=document.querySelector('#main .sumchip[data-k="pvr"]');if(c)c.click()}},150)}
   if(k==='subren'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t&&t.subtasks[0])subSheet(t.id,t.subtasks[0].id)},150)}
+  if(k==='multi'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const b=document.querySelector('[data-act="multi"]');if(b&&!multiOn())b.click()},200)}
   if(k==='plan')startRitual('plan',today());
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
@@ -60,12 +64,12 @@
  }
  box.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.stopPropagation();const d=b.dataset.d;
   if(d==='tog'){min=!min;draw();if(typeof paint==='function')paint()}
-  if(d==='show'){show(b.dataset.k);if(BC)BC.postMessage({show:b.dataset.k})}
+  if(d==='show'){if(!OUTER)show(b.dataset.k);if(BC)BC.postMessage({show:b.dataset.k})}
   if(d==='reset'){['diem.v1','diem.demo','diem.ritauto'].forEach(k=>localStorage.removeItem(k));location.reload()}});
 
  // Réponses de validation : une fiche par point dans la base de l'artefact (collection « validation »), relue par Claude pour répartir dans les fils
  const slug=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
- const VER=()=>{const b=document.querySelector('.navver b');return b?b.textContent.split(' ')[0]:''};
+ const VER=()=>{if(window.DEMO_VER)return 'v'+window.DEMO_VER;const b=document.querySelector('.navver b');return b?b.textContent.split(' ')[0]:''};
  let vdb=null;const ans={};
  const paint=()=>box.querySelectorAll('.vq').forEach(q=>{const i=+q.dataset.i,a=ans[slug(ITEMS[i][0])]||{};
   q.querySelectorAll('[data-d=ok],[data-d=ko]').forEach(b=>{const on=a.verdict===b.dataset.d;b.style.fontWeight=on?'700':'';b.style.outline=on?'2px solid '+(b.dataset.d==='ok'?'#2e7d4f':'#c0392b'):''});
