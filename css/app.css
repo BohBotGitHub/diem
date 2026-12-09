@@ -206,6 +206,10 @@ label.full{margin-top:12px}
 .sub .play{width:26px;height:26px;min-height:26px;font-size:10px}
 .sub.d span{text-decoration:line-through;color:var(--mute)}
 .sub span{flex:1}
+.sub .subname{flex:1;min-width:0;border:1px solid transparent;background:transparent;color:inherit;font:inherit;padding:2px 4px;border-radius:6px}
+.sub .subname:hover{border-color:var(--line,#ddd)}
+.sub .subname:focus{border-color:var(--accent,#c9a227);background:var(--card,#fff);outline:none}
+.sub.d .subname{text-decoration:line-through;opacity:.6}
 .sub .x{font-size:16px;min-height:28px;min-width:28px}
 .sub.d .chk{background:var(--ok-strong);border-color:var(--ok-strong)}
 .subs form input{min-height:34px;font-size:14px;margin-top:4px}

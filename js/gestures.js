@@ -79,6 +79,7 @@ const selManyBtn=(k,id)=>`<button data-act="selmany" data-k="${k}" data-id="${es
 function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;
  showModal(menuSheet({cls:'subsheet',titre:esc(s.t),sub:`Sous-tâche de « ${esc(t.title)} »`,menu:`
   <button data-act="subt" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">${s.d?'Décocher':'Cocher'}</button>
+  <button data-act="subren" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Renommer</button>
   ${s.d?'':`<button data-act="focussub" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Focus</button>`}
   <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après sa tâche</small></button>
   <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button>`}))}

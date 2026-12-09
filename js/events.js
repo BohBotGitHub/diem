@@ -152,6 +152,7 @@ document.addEventListener('click',async e=>{
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
+  case'subren':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(focusOn===t.id){const i=document.querySelector(`#focus [data-subname="${t.id}|${b.dataset.s}"]`);if(i){i.focus();i.select();break}}openTask(t.id);setTimeout(()=>{const i=document.querySelector(`[data-subname="${t.id}|${b.dataset.s}"]`);if(i){i.scrollIntoView({block:'center'});i.focus();i.select()}},60);break}
   case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
   case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);
    // dernière sous-tâche cochée : la tâche est terminée du même coup (plus besoin de cocher une 2e fois)
@@ -306,6 +307,8 @@ document.addEventListener('change',async e=>{
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
  if(el.matches('[data-mselest]')){if(el.value!==''){const pre=undoSnap();mselAct('est:'+el.value);undoCommit(pre,'mselact')}return}
+ if(el.dataset.subname){const [tid,sid]=el.dataset.subname.split('|'),t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid),v=el.value.trim();if(s){if(v)s.t=v;save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}return}
+ if(el.dataset.subnamet){const tg=el.dataset.subnamet,i=+el.dataset.i,src=ficheSrc(tg),v=el.value.trim();if(src){const a=(src.subs||[]).slice();if(v)a[i]=v;ficheSet(tg,'subs',a)}return}
  if(el.dataset.subest){const [tid,sid]=el.dataset.subest.split('|'),t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(s){if(+el.value>0)s.est=+el.value;else delete s.est;subsSync(t,true);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}return}
  if(el.dataset.subestt){const tg=el.dataset.subestt,i=+el.dataset.i,src=ficheSrc(tg);if(src){const a=(src.subs||[]).map((_,j)=>+(src.subsEst||[])[j]||0);a[i]=+el.value||0;ficheSet(tg,'subsEst',a)}return}
  if(el.dataset.durset){const t=T(el.dataset.durset);if(t){setEst(t,+el.value||0);if(ritual)renderRitual();render()}return}
@@ -615,7 +618,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&
 
 // annuler la remise à zéro du minuteur (Ctrl/⌘+Z dans les 10 s)
 let timerUndo=null;
-document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.subname')){e.preventDefault();e.target.blur();return}if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
  // un bouton de la page qui a gardé la main (après un clic) ne vole pas l'Espace ; dans le focus, une fenêtre ou la palette, il garde son rôle
  if(e.target.matches('button,[role=button]')&&(e.target.closest('#modal,#focus,#pal,#pop')||!e.target.closest('#main,#nav,#side,#phonebar,header')))return;
  // en grand, ou réduit en pastille (fenêtre fermée) : Espace met en pause et relance

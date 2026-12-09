@@ -3635,6 +3635,20 @@ def run_chunk(idx):
         b.close()
     return list(zip(idx, RESULTS))
 
+@test('Renommer une sous-tâche : dans la fiche (champ) et par le menu, routine comprise')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{S.tasks.push(mk({id:'rn',title:'Avec sous-tâches',day:today(),order:-1,subtasks:[{id:'y1',t:'Première',d:false}]}));S.recurring.push({id:'RR',title:'Rout',rule:'daily',from:today(),skip:[],kind:'pack',subs:['Ancien']});save();render();openTask('rn')}"); tick(pg, 200)
+    pg.fill('[data-subname="rn|y1"]', 'Renommée'); pg.keyboard.press('Enter'); tick(pg, 200)
+    assert st(pg, "T('rn').subtasks[0].t") == 'Renommée'
+    pg.evaluate("()=>{closeModal();subSheet('rn','y1')}"); tick(pg, 100)
+    pg.click('.subsheet [data-act="subren"]'); tick(pg, 300)
+    assert pg.evaluate("()=>document.activeElement.dataset.subname") == 'rn|y1'
+    pg.evaluate("()=>{closeModal();recSheet('RR')}"); tick(pg, 200)
+    pg.fill('[data-subnamet]', 'Nouveau'); pg.keyboard.press('Enter'); tick(pg, 200)
+    assert st(pg, "S.recurring.find(r=>r.id==='RR').subs[0]") == 'Nouveau'
+    assert not errs, errs; ctx.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')
