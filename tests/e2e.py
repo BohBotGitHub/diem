@@ -3656,11 +3656,15 @@ def run_chunk(idx):
 
 @test('Renommer une sous-tâche : dans la fiche (champ) et par le menu, routine comprise')
 def _(c):
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), scheme='dark')
     pg.evaluate("()=>{S.tasks.push(mk({id:'rn',title:'Avec sous-tâches',day:today(),order:-1,subtasks:[{id:'y1',t:'Première',d:false}]}));S.recurring.push({id:'RR',title:'Rout',rule:'daily',from:today(),skip:[],kind:'pack',subs:['Ancien']});save();render();openTask('rn')}"); tick(pg, 200)
     pg.fill('[data-subname="rn|y1"]', 'Renommée'); pg.keyboard.press('Enter'); tick(pg, 200)
     assert st(pg, "T('rn').subtasks[0].t") == 'Renommée'
-    pg.evaluate("()=>{closeModal();subSheet('rn','y1')}"); tick(pg, 100)
+    pg.focus('[data-subname="rn|y1"]')
+    bg = pg.evaluate("()=>{const i=document.querySelector('[data-subname]'),p=document.querySelector('.sub'),r=x=>x.match(/\\d+/g).slice(0,3).map(Number);return [r(getComputedStyle(i).backgroundColor),r(getComputedStyle(i).color)]}")
+    assert sum(bg[0]) < 300 and sum(bg[1]) > 450, ('champ lisible en sombre', bg)
+    pg.click('[data-subname="rn|y1"]', button='right'); tick(pg, 200)
+    assert pg.locator('.subsheet').count() == 1, 'clic droit sur le champ = menu'
     pg.click('.subsheet [data-act="subren"]'); tick(pg, 300)
     assert pg.evaluate("()=>document.activeElement.dataset.subname") == 'rn|y1'
     pg.evaluate("()=>{closeModal();recSheet('RR')}"); tick(pg, 200)

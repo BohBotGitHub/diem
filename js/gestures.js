@@ -124,7 +124,7 @@ const LIFT_MS=400;
  document.addEventListener('dragstart',clear,true);
  ['pointerdown','touchstart'].forEach(n=>document.addEventListener(n,()=>{if(lpSheetAt&&Date.now()-lpSheetAt>60)lpSheetAt=0},true));
  document.addEventListener('click',e=>{if(Date.now()-lpSheetAt<900){e.preventDefault();e.stopPropagation();lpSheetAt=0}},true);
- document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('input:not(.subname),textarea,select,[contenteditable]'))return;
   if(Date.now()-lpSheetAt<900){e.preventDefault();return} // le téléphone envoie aussi un clic droit après l'appui long : le menu est déjà là
   const it=itemAt(e.target);if(!it)return;e.preventDefault();
   if(hold||lp||touchOn||Date.now()-lastTouch<1500||Date.now()-gestAt<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
