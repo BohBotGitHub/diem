@@ -30,6 +30,7 @@ Réponds toujours en **français**.
 8. **Pas de nouveauté dans un correctif ou un lot de design.** Le Jeu vient en tout dernier.
 9. **Zen, sans culpabilité.** Jamais de rouge, d'alerte ou de reproche pour un dépassement, un retard ou une tâche non faite (décision du 25/11, rappelée le 9/12 sur le prévu / temps réel). Un écart s'affiche en neutre.
 10. **Référence citée = copie fidèle.** Quand Jonathan cite Sunsama (ou une autre appli), on reproduit son affichage tel quel, vérifié sur des captures ou la doc de cette appli, avant d'inventer une variante. Le niveau de détail suit ses mots : « une suggestion par type » (habitude, routine, tâche…), pas une par zone de l'écran.
+11. **Une fonction = un seul espace, et relire les décisions avant.** Pas de dissémination : les suggestions vivent sous « Ajouter » (décision du 28/11, rappelée le 9/12), en nombre adapté à la taille de l'écran. Avant de placer un élément, relire la section « Décisions prises » du doc de référence ; une appli zen montre moins, pas plus.
 
 ## Branches
 
