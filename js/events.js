@@ -7,7 +7,7 @@ function toast(msg,act,fn){if(!act&&typeof msg==='string'&&/⌘\/Ctrl Z pour ann
 document.addEventListener('click',e=>{if(innerWidth>760||drag||!document.body.classList.contains('side-open'))return;const t=e.target;if(!t.closest||t.closest('#side')||(!$('#modal').classList.contains('hidden')&&t.closest('#modal')))return;e.preventDefault();e.stopImmediatePropagation();document.body.classList.remove('side-open')},true);
 document.addEventListener('click',async e=>{
  // jour sélectionné : toucher une colonne de la Semaine ou une tâche datée (hors agenda) met le volet agenda sur ce jour
- {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day&&view!=='today')pickDay(t.day)}}
+ {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day)pickDay(t.day,t.id)}}
  const nv=e.target.closest('#nav [data-view]');if(nv){if(nv.dataset.view==='add'){if(!$('#modal').classList.contains('hidden'))closeModal();openAdd(cur);return}if(nv.dataset.view==='today')cur=today();go(nv.dataset.view);return}
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
@@ -263,7 +263,10 @@ document.addEventListener('click',async e=>{
   case'ritapply':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){applyItem(a,b.dataset.k);saveRit();renderRitual()}break}
   case'ritapplyall':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){propItems(a.prop).forEach(it=>applyItem(a,it.k));saveRit();renderRitual();toast('Suggestions appliquées')}break}
   case'ev2task':{const pre=undoSnap(),t=evToTask(b.dataset.eid);if(t){undoCommit(pre,'ev2task');toast('« '+t.title+' » ajouté comme tâche, à son heure · ⌘/Ctrl Z pour annuler')}else toast('Rendez-vous introuvable : actualise l’agenda');break}
-  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=Object.values(gEvents).flat().find(x=>evKey(x)===k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
+  case'uasheet':uaSheet(b.dataset.k);break;
+  case'uatoggle':{const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);S.evMode[k]=ev&&evFree(ev)?'busy':'free';save();render();queueFlow();uaSheet(k);break}
+  case'uareset':{const ev=findEvByKey(b.dataset.k);if(ev&&S.uaDay){delete S.uaDay[ev._ua+'|'+ev._day]}save();render();queueFlow();uaSheet(b.dataset.k);break}
+  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
   case'aisplit':{const t=T(id);if(t)aiSplit(t);break}
   case'modalapply':{if(modalAI){applyItem(modalAI,b.dataset.k);openTask(modalTask)}break}
   case'modalapplyall':{if(modalAI){propItems(modalAI.prop).forEach(it=>applyItem(modalAI,it.k));openTask(modalTask)}break}
@@ -308,6 +311,7 @@ document.addEventListener('change',async e=>{
  const el=e.target,f=el.dataset.f;
  // heures du jour (puce « Il te reste ») : début / fin de cette journée
  if(el.dataset.dh){const d=el.dataset.day,[a,b]=(el.value||'').split(':').map(Number);if(!isNaN(a)){const v=a+(b||0)/60;S.days[d]=Object.assign(S.days[d]||{},el.dataset.dh==='s'?{hs:v,he:typeof (S.days[d]||{}).he==='number'?S.days[d].he:dayHours(d).end}:{he:v,hs:dayHours(d).s});if(flowOn()&&typeof reflow==='function')reflow(d);save();render();toast('Heures du jour : '+hhmm(dayHours(d).s)+' → '+hhmm(dayHours(d).end))}return}
+ if(el.dataset.uadt){const k=el.dataset.k,ev=findEvByKey(k),u=ev&&(S.unavail||[]).find(x=>x.id===ev._ua);if(u&&el.value){S.uaDay=S.uaDay||{};const key=u.id+'|'+ev._day,o=Object.assign({},S.uaDay[key]||{},{[el.dataset.uadt]:el.value});if((o.s||u.s)>=(o.e||u.e)){toast('La fin doit être après le début');uaSheet(k);return}if(o.s===u.s)delete o.s;if(o.e===u.e)delete o.e;if(Object.keys(o).length)S.uaDay[key]=o;else delete S.uaDay[key];save();render();queueFlow();uaSheet(k)}return}
  if(el.hasAttribute('data-ua')){const r=el.closest('[data-uaid]'),u=r&&(S.unavail||[]).find(x=>x.id===r.dataset.uaid);if(u){u[el.dataset.ua]=el.value;save();if(el.dataset.ua!=='label')render()}return}
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
@@ -556,7 +560,7 @@ function runPal(it){
  if(!it)return;const q=pal?pal.q.trim():'';closePal();const k=it.k;
  if(k.startsWith('go:'))return go(k.slice(3));
  if(k.startsWith('day:')){cur=k.slice(4);return go('today')}
- if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
+ if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day,t.id);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
  if(k.startsWith('arch:')){const a=(S.archive||[]).find(x=>x.id===k.slice(5));if(a)showModal(`<div class="rit"><h2>${esc(a.t)}</h2><p class="lead">Terminée le ${fmtDay(a.d)}${a.a?' · '+fmtMin(a.a/60)+' passées':''}${a.e?' · '+fmtMin(a.e)+' estimées':''}${ch(a.c)?' · '+esc(ch(a.c).name):''}${a.o?' · objectif « '+esc(a.o)+' »':''}</p><div class="mfoot"><button class="ghost" data-act="close">Fermer</button><span class="sp"></span><button class="pri" data-act="archcopy" data-id="${esc(a.id)}">Refaire aujourd’hui</button></div></div>`);return}
  if(k.startsWith('tpl:'))return applyTpl(k.slice(4),today());
  if(k.startsWith('rtd:')){const r=(S.recurring||[]).find(x=>x.id===k.slice(4));if(r){routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui')}return}

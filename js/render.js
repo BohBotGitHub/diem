@@ -51,7 +51,9 @@ function renderSide(){
  const bigOn=layout==='cal'&&(view==='today'||view==='week');patch(sb,sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
  const tb=document.querySelector('.stabs [data-side="cal"]');if(tb)tb.textContent=bigOn?'Tâches':'Agenda';
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
- if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&scrolledCal!==cur){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today())}else sb.scrollTop=st+(sideShift||0);sideShift=0;
+ if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&(scrolledCal!==cur||sideFocusId)){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today());
+  // une tâche touchée : l'agenda va précisément à son créneau
+  const blk=sideFocusId&&sec&&[...sec.querySelectorAll('.blk[data-id]')].find(x=>x.dataset.id===sideFocusId);if(blk)sb.scrollTop=Math.max(0,blk.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop-sb.clientHeight/3);sideFocusId=null}else sb.scrollTop=st+(sideShift||0);sideShift=0;
 }
 let focusMin=null;
 function renderMini(){let el=$('#minifocus');if(!el){el=document.createElement('div');el.id='minifocus';document.body.appendChild(el)}
