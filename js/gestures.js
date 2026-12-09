@@ -219,13 +219,13 @@ let SRT=null;
 })();
 
 /* ---------- balayer à gauche / à droite : jour suivant / précédent (au doigt) ----------
-   Vues Aujourd'hui et Semaine (une semaine par balayage, comme les flèches du clavier).
+   Vues Aujourd'hui et Revue (une semaine par balayage dans la Revue, comme les flèches du clavier).
    Ne gêne pas le glisser (poignée ⋮⋮), le réordonnancement, l'appui long, les champs,
    les zones qui défilent de côté, ni le geste « retour » du téléphone sur les bords de l'écran. */
 (function(){let W=null;
  const SWIPE_SKIP='input,textarea,select,[contenteditable],[data-tgrip],[data-sgrip],[data-rz],[data-adrz],.sidegrip';
  const sideScroll=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
- document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='week'||view==='objectives'))return;
+ document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='objectives'))return;
   const t=e.touches[0],el=e.target;
   if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn)return;
   if(t.clientX<24||t.clientX>innerWidth-24||sideScroll(el))return;

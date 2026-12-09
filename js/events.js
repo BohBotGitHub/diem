@@ -37,7 +37,7 @@ document.addEventListener('click',async e=>{
   case'mantrakeep':S.settings.mantra='keep';save();render();toast('Mantra gardé');break
   case'mantraoff':S.settings.mantra='off';save();render();toast('Mantra retiré (Réglages pour le remettre)');break
   case'gotoday':{const s=cur>today()?-1:1;cur=today();render();daySlide(s);break}
-  case'openday':pickDay(b.dataset.day);go('today');break;
+  case'multi':setMulti(!multi);break;
   case'express':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('express',cur);break;
   case'plan':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('plan',cur);break;
   case'shutdown':if(!$('#modal').classList.contains('hidden')&&!ritual)$('#modal').classList.add('hidden');startRitual('shutdown',cur>today()?today():cur);break;
@@ -96,7 +96,7 @@ document.addEventListener('click',async e=>{
   case'gout':gLogout();break;
   case'min':msLogin();break;
   case'mout':msLogout();break;
-  case'refresh':{const w=monday(cur);gEvents={};gCals=null;view==='week'?ensureRange(w,addDays(w,6),true):ensureRange(cur,cur,true);break}
+  case'refresh':{const w=monday(cur);gEvents={};gCals=null;multiOn()?ensureRange(mFrom,mTo,true):ensureRange(cur,cur,true);break}
   case'goset':go('settings');document.body.classList.remove('side-open');break;
   case'todoreload':todo.lists=null;todo.tasks={};renderSide();syncTodo();break;
   case'todoadd':{const l=b.dataset.l,x=(todo.tasks[l]||[]).find(x=>x.id===b.dataset.t);if(x){importTodo(l,x,b.dataset.day||cur);render();if(ritual)renderRitual();toast('Ajoutée au '+fmtDay(b.dataset.day||cur,{weekday:'long',day:'numeric'}))}break}
@@ -488,12 +488,12 @@ async function dropGroup(grp,z,dz,e){
  if(!flowOn())reflow(day);save();render();toast(n+' tâches déplacées · ⌘/Ctrl Z pour annuler');
 }
 /* ---------- interactions fluides liste ↔ agenda ---------- */
-const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['M','Que faire maintenant ? (selon l’heure)'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
+const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['M','Que faire maintenant ? (selon l’heure)'],['T','Aujourd’hui'],['N','Un jour ⇄ plusieurs jours (tablette et plus)'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
 function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
 function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<=760){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
 setInterval(renderTip,20000);setTimeout(renderTip,1500);
-function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today'&&view!=='week')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
+function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
 function closePop(){const p=$('#pop');if(p)p.remove()}
 function estMenu(t,el){
  closePop();const r=el.getBoundingClientRect(),p=document.createElement('div');p.id='pop';
@@ -525,7 +525,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(!rz)return;const nh=Math.max(PX/4,rz.h+(e.clientY-rz.y));const m=Math.max(15,Math.round(nh/PX*60/15)*15);rz.blk.style.height=(m/60*PX)+'px';rz.m=m;const sm=rz.blk.querySelector('small');if(sm){const end=new Date(rz.start.getTime()+m*60000);sm.textContent=hm(rz.start)+'–'+hm(end)+' · '+fmtMin(m)}});
 document.addEventListener('pointerup',()=>{if(!rz)return;const {t,m}=rz;rz=null;if(m&&m!==t.est){setEst(t,m);toast('Durée : '+fmtMin(m))}else render()});
 // rafraîchissement régulier de l'agenda Google
-setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;const w=monday(cur);view==='week'?ensureRange(w,addDays(w,6),true):ensureRange(cur,cur,true)}},5*60*1000);
+setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;multiOn()?ensureRange(mFrom,mTo,true):ensureRange(cur,cur,true)}},5*60*1000);
 
 setInterval(liveTick,30000);setTimeout(liveTick,3000);
 setInterval(gSilent,60000);setTimeout(gSilent,2000);
@@ -533,7 +533,7 @@ setInterval(gSilent,60000);setTimeout(gSilent,2000);
 let pal=null;
 function palItems(q){
  const out=[],ql=norm(q).trim();
- const cmds=[['Aujourd’hui','go:today'],['Semaine','go:week'],['Braindump','go:dump'],['Plus tard','go:backlog'],['Revue : semaine et projets','go:objectives'],['Projets & Routines','go:projects'],['Arbre des catégories','go:tree'],['Revue : statistiques','go:stats'],['Figer ou libérer la journée','freeze'],['Réglages','go:settings'],['Planifier ma journée','plan'],['Clôturer la journée','shutdown'],['Focus sur la prochaine tâche','focus'],['Inverser liste et grand agenda','layout'],['Planifier la semaine','weekplan'],['Revue de la semaine','weekreview'],['Nouvelle routine','recnew'],...(S.recurring||[]).filter(r=>r.rule==='manual').map(t=>['Ajouter « '+t.title+' » aujourd’hui','rtd:'+t.id])];
+ const cmds=[['Aujourd’hui','go:today'],['Plusieurs jours (N)','multi'],['Braindump','go:dump'],['Plus tard','go:backlog'],['Revue : semaine et projets','go:objectives'],['Projets & Routines','go:projects'],['Arbre des catégories','go:tree'],['Revue : statistiques','go:stats'],['Figer ou libérer la journée','freeze'],['Réglages','go:settings'],['Planifier ma journée','plan'],['Clôturer la journée','shutdown'],['Focus sur la prochaine tâche','focus'],['Inverser liste et grand agenda','layout'],['Planifier la semaine','weekplan'],['Revue de la semaine','weekreview'],['Nouvelle routine','recnew'],...(S.recurring||[]).filter(r=>r.rule==='manual').map(t=>['Ajouter « '+t.title+' » aujourd’hui','rtd:'+t.id])];
  const cmdHit=ql&&cmds.some(([l])=>norm(l).startsWith(ql));
  if(cmdHit)cmds.filter(([l])=>norm(l).includes(ql)).slice(0,6).forEach(([l,k])=>out.push({k,label:l,grp:'Commandes'}));
  if(ql){
@@ -560,7 +560,7 @@ function runPal(it){
  if(!it)return;const q=pal?pal.q.trim():'';closePal();const k=it.k;
  if(k.startsWith('go:'))return go(k.slice(3));
  if(k.startsWith('day:')){cur=k.slice(4);return go('today')}
- if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day,t.id);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
+ if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day,t.id);if(view!=='today')view='today';render()}openTask(t.id)}return}
  if(k.startsWith('arch:')){const a=(S.archive||[]).find(x=>x.id===k.slice(5));if(a)showModal(`<div class="rit"><h2>${esc(a.t)}</h2><p class="lead">Terminée le ${fmtDay(a.d)}${a.a?' · '+fmtMin(a.a/60)+' passées':''}${a.e?' · '+fmtMin(a.e)+' estimées':''}${ch(a.c)?' · '+esc(ch(a.c).name):''}${a.o?' · objectif « '+esc(a.o)+' »':''}</p><div class="mfoot"><button class="ghost" data-act="close">Fermer</button><span class="sp"></span><button class="pri" data-act="archcopy" data-id="${esc(a.id)}">Refaire aujourd’hui</button></div></div>`);return}
  if(k.startsWith('tpl:'))return applyTpl(k.slice(4),today());
  if(k.startsWith('rtd:')){const r=(S.recurring||[]).find(x=>x.id===k.slice(4));if(r){routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui')}return}
@@ -568,6 +568,7 @@ function runPal(it){
  if(k==='dump'){S.dump=(S.dump?S.dump.replace(/\s*$/,'')+'\n':'')+q;save();toast('Ajouté au braindump');return}
  if(k==='ask'){sideTab='ai';document.body.classList.add('side-open');return aiAsk(q,false)}
  if(k==='plan')return startRitual('plan',cur);if(k==='shutdown')return startRitual('shutdown',cur>today()?today():cur);if(k==='weekplan')return startRitual('weekplan',cur);if(k==='weekreview')return startRitual('weekreview',cur);
+ if(k==='multi'){if(innerWidth<768)return toast('Plusieurs jours : à partir de la largeur tablette');return setMulti(view==='today'&&layout!=='cal'?!multi:true)}
  if(k==='focus'){const t=dayTasks(cur).find(t=>!t.done);return t?openFocus(t.id):toast('Aucune tâche à faire')}
  if(k==='freeze'){const d=cur;S.days[d]=Object.assign(S.days[d]||{},{frozen:!(S.days[d]||{}).frozen});save();render();return toast(S.days[d].frozen?'Journée figée':'Journée libérée')}
  if(k==='layout')return toggleLayout();if(k==='tplnew')return editTpl('');if(k==='recnew'){go('habits');return setTimeout(()=>{const b=document.querySelector('[data-act="recnew"]');if(b)b.click()},50)}
@@ -587,7 +588,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('[data-pal]');if
 // sélection et rangement au clavier : Maj+↑↓ étend la sélection, ⌘/Ctrl+A tout sélectionner, Alt+↑↓ déplace la tâche, Suppr efface la sélection
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn||focusNext)return;
- if(!['today','week','backlog','projects'].includes(view))return;
+ if(!['today','backlog','projects'].includes(view))return;
  const cs=kbCards(),ids=cs.map(c=>c.dataset.id);if(!ids.length)return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();mselReset('task');ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
  if(e.shiftKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();mselReset('task');const i=ids.indexOf(kbSel),j=i<0?0:Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));if(i>=0)msel.add(ids[i]);msel.add(ids[j]);kbSel=ids[j];mselAnchor=mselAnchor||ids[i<0?j:i];renderMsel();kbShow();return}
@@ -610,7 +611,7 @@ document.addEventListener('keydown',e=>{
  if(e.shiftKey&&k==='l'){const dk=document.documentElement.dataset.mode==='dark'||(!document.documentElement.dataset.mode&&matchMedia('(prefers-color-scheme: dark)').matches);S.settings.mode=dk?'light':'dark';applyLook();save();return}
  if(e.key==='<'){paneTog('nav');return}if(e.key==='>'){paneTog('side');return}
  if(k==='a'){e.preventDefault();openAdd(view==='backlog'?null:cur)}
- else if(k==='n')go('week');
+ else if(k==='n'&&innerWidth>=768){setMulti(view==='today'&&layout!=='cal'?!multi:true)}
  else if(k==='t'){cur=today();go('today')}
  else if(k==='j'){toggleLayout()}
  else if(k==='g'){e.preventDefault();genieHere()}
@@ -632,7 +633,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('in
  // un bouton de la page qui a gardé la main (après un clic) ne vole pas l'Espace ; dans le focus, une fenêtre ou la palette, il garde son rôle
  if(e.target.matches('button,[role=button]')&&(e.target.closest('#modal,#focus,#pal,#pop')||!e.target.closest('#main,#nav,#side,#phonebar,header')))return;
  // en grand, ou réduit en pastille (fenêtre fermée) : Espace met en pause et relance
- if(!focusOn&&kbSel&&T(kbSel)&&['today','week','backlog','projects'].includes(view))return;
+ if(!focusOn&&kbSel&&T(kbSel)&&['today','backlog','projects'].includes(view))return;
  const big=focusOn&&!$('#focus').classList.contains('hidden');
  // dans le focus : pause / reprise. Ailleurs (accueil…) : Espace lance le focus de la tâche en cours (sinon la prochaine à faire)
  if(big){e.preventDefault();const id=focusOn;if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini();return}
@@ -666,7 +667,7 @@ function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');retur
 let kbSel=null;
 function kbCards(){return [...document.querySelectorAll('#main .list > .card[data-id], #main .donegrp[open] .card[data-id]')]}
 function kbShow(){document.querySelectorAll('#main .card.kbsel').forEach(c=>c.classList.remove('kbsel'));if(!kbSel)return;const c=document.querySelector(`#main .card[data-id="${kbSel}"]`);if(c){c.classList.add('kbsel');c.scrollIntoView({block:'nearest'})}else kbSel=null}
-function kbList(e){if(!['today','week','backlog','projects'].includes(view))return false;const cs=kbCards();if(!cs.length)return false;const ids=cs.map(c=>c.dataset.id),i=ids.indexOf(kbSel);
+function kbList(e){if(!['today','backlog','projects'].includes(view))return false;const cs=kbCards();if(!cs.length)return false;const ids=cs.map(c=>c.dataset.id),i=ids.indexOf(kbSel);
  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&e.shiftKey)return true;
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const s=e.key==='ArrowDown'?1:-1;kbSel=ids[i<0?(s>0?0:ids.length-1):Math.max(0,Math.min(ids.length-1,i+s))];kbShow();return true}
  if(!kbSel||i<0)return false;
@@ -794,8 +795,8 @@ function rippleAt(r){try{if(!r||!r.width||matchMedia('(prefers-reduced-motion: r
 function ripple(id){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.querySelector(`#main [data-id="${id}"] .chk`)||document.querySelector(`[data-id="${id}"] .chk`);if(!c)return;const r=c.getBoundingClientRect(),o=document.createElement('i');o.className='ripple';o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';document.body.appendChild(o);setTimeout(()=>o.remove(),1200)}catch(e){}}
 
 // surprise v1.9.3 : en changeant de jour, la journée glisse doucement dans le sens du temps ; les flèches, elles, ne bougent pas
-// un jour (ou une semaine dans la vue Semaine) avant / après : flèches du clavier et balayage au doigt (gestures.js)
-function dayStep(s){cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
+// un jour (ou une semaine dans la Revue) avant / après : flèches du clavier et balayage au doigt (gestures.js)
+function dayStep(s){cur=addDays(cur,view==='objectives'?7*s:s);render();daySlide(s)}
 function daySlide(dir){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const els=document.querySelectorAll('#main .summary,#main .addopen,#main .nownext,#main .list,#main .dtxt,#main .head h1,#main .empty,#main .mlist');els.forEach(el=>{el.classList.remove('dslide-l','dslide-r');void el.offsetWidth;el.classList.add(dir<0?'dslide-l':'dslide-r')})}
 
 // Espace depuis la fenêtre d'une tâche : lance le focus sur cette tâche
