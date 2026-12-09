@@ -10,6 +10,7 @@
   ['v3.9 · Le Génie propose selon l’heure','Sur Aujourd’hui, bouton « Maintenant » (au téléphone : l’horloge dans la barre du haut ; touche M au clavier). Il propose jusqu’à 3 tâches ou routines qui conviennent à l’heure (routine du matin le matin, du soir le soir), qui tient avant ton prochain rendez-vous, ou à finir si déjà entamée, avec la raison. « Focus » sur celle de ton choix, ou « D’autres idées ». Calculé dans l’appli, aucun coût Claude.','today'],
   ['v3.9 · Un réglage d’interface s’applique partout','Un seul gabarit pour les en-têtes de page, un seul seuil téléphone (760 px), une seule croix « Fermer » et un seul cadre pour les menus d’une tâche, d’un projet, d’une sous-tâche : rien ne doit avoir changé à l’œil, seulement la fabrication. À vérifier au passage : catégorie en deux teintes (domaine en couleur, catégorie en noir), rendez-vous collés de l’Agenda sans chevauchement, listes de Réglages lisibles en entier au téléphone, plus de débord d’1 px à 820 px.','today'],
   ['v3.9 · Le volet agenda suit le jour choisi, et se ferme au toucher','Dans Semaine : touche un jour (colonne) ou une tâche : le volet agenda passe à ce jour. Pareil pour une tâche planifiée ouverte depuis Plus tard, Projets ou Objectifs. Au téléphone, volet ouvert : un toucher n’importe où dans la page le ferme, même sur un bouton (le bouton ne se déclenche pas).','week'],
+  ['v3.9 · Renommer une sous-tâche','Dans la fiche d’une tâche, dans le focus, dans les modèles de routine et dans le menu d’une sous-tâche (bouton « Renommer »), tu peux changer le nom d’une sous-tâche sans la supprimer. « Montrer » ouvre le menu de la sous-tâche « Câbles et adaptateurs » de « Préparer le sac de régie » : touche « Renommer ».','subren'],
 ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -45,6 +46,7 @@
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='pvr'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{if(typeof uiOpen!=='undefined'&&uiOpen!=='pvr'){const c=document.querySelector('#main .sumchip[data-k="pvr"]');if(c)c.click()}},150)}
+  if(k==='subren'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t&&t.subtasks[0])subSheet(t.id,t.subtasks[0].id)},150)}
   if(k==='plan')startRitual('plan',today());
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
