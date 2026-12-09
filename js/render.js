@@ -376,7 +376,7 @@ async function focusPip(id,auto){
  if(!pipOk()){if(!auto)toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
  const t=T(id);if(!t)return;pipId=id;
  if(!pipWin){
-  try{pipWin=await documentPictureInPicture.requestWindow({width:260,height:96})}catch(e){pipWin=null;if(!auto)toast('Fenêtre flottante refusée par le navigateur');return}
+  try{pipWin=await documentPictureInPicture.requestWindow({width:260,height:100})}catch(e){pipWin=null;if(!auto)toast('Fenêtre flottante refusée par le navigateur');return}
   const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
   [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
   d.title='Diem · focus';
@@ -390,12 +390,15 @@ async function focusPip(id,auto){
  }
  pipRender();
 }
+// sous-tâche en cours : celle du focus, sinon la première non cochée
+function curSub(t){const a=t.subtasks||[];return a.find(x=>x.id===focusSub)||a.find(x=>!x.d)||null}
+function pipSubHtml(t){const sb=curSub(t);if(!sb)return'';const a=t.subtasks,i=a.indexOf(sb)+1;return`<div class="pipsub" title="${esc(sb.t)}"><span class="pipsubn">${i}/${a.length}</span> ${esc(sb.t)}</div>`}
 function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
 function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
  pipWin.document.body.className='pipbody';
  if(pipNext&&!focusOn&&focusNext&&focusNext.next===t.id){pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">Suivante : ${esc(t.title)}</div><div class="pipmain"><button class="pipb pri" data-pa="next" aria-label="Lancer le focus" title="Lancer le focus">${ico('play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`;return}
  pipNext=false;
- pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
+ pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div>${pipSubHtml(t)}<div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
 function pipTick(){if(!pipWin||pipNext)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
 
 /* ---------- boucle d'une seconde ---------- */

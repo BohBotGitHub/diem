@@ -2232,3 +2232,4 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .rstar{border:0;background:transparent;padding:0;min-height:32px;width:32px;font-size:20px;color:var(--acc);flex:none}
 .rtime{width:auto;min-height:32px;font-size:14px;padding:3px 8px}
 .rhint{font-size:13px;margin:0 0 6px}
+.pip .pipsub{font:500 11px/1.3 Figtree,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2,var(--ink));opacity:.85}.pip .pipsubn{display:inline-block;padding:0 5px;border-radius:8px;background:var(--line,rgba(127,127,127,.2));font-weight:600;margin-right:2px}

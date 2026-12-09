@@ -2427,6 +2427,11 @@ def _(c):
     P = "pipWin.document"
     assert st(pg, f"{P}.querySelector('.piptitle').textContent") == st(pg, f"T('{id}').title")
     assert st(pg, "!!S.running")
+    # sous-tâche en cours affichée (la première non cochée), absente sans sous-tâche
+    assert st(pg, f"{P}.querySelector('.pipsub')===null")
+    pg.evaluate(f"()=>{{const t=T('{id}');t.subtasks=[{{id:'s1',t:'Alpha',d:true}},{{id:'s2',t:'Beta',d:false}}];pipRender()}}")
+    assert st(pg, f"{P}.querySelector('.pipsub').textContent").strip() == '2/2 Beta', st(pg, f"{P}.querySelector('.pipsub').textContent")
+    pg.evaluate(f"()=>{{T('{id}').subtasks=[];pipRender()}}")
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
     assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').getAttribute('aria-label')") == 'Reprendre'
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
