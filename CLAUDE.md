@@ -31,6 +31,9 @@ Réponds toujours en **français**.
 9. **Zen, sans culpabilité.** Jamais de rouge, d'alerte ou de reproche pour un dépassement, un retard ou une tâche non faite (décision du 25/11, rappelée le 9/12 sur le prévu / temps réel). Un écart s'affiche en neutre.
 10. **Référence citée = copie fidèle.** Quand Jonathan cite Sunsama (ou une autre appli), on reproduit son affichage tel quel, vérifié sur des captures ou la doc de cette appli, avant d'inventer une variante. Le niveau de détail suit ses mots : « une suggestion par type » (habitude, routine, tâche…), pas une par zone de l'écran.
 11. **Une fonction = un seul espace, et relire les décisions avant.** Pas de dissémination : les suggestions vivent sous « Ajouter » (décision du 28/11, rappelée le 9/12), en nombre adapté à la taille de l'écran. Avant de placer un élément, relire la section « Décisions prises » du doc de référence ; une appli zen montre moins, pas plus.
+12. **Un nouvel élément hérite de tout.** Un champ, un bouton ou une zone ajoutés gardent les gestes communs (clic droit, appui long, glisser) et le style commun (mode sombre compris : jamais de fond blanc codé en dur). Vérifier en clair ET en sombre, à la souris ET au doigt (leçon apprise le 9/12 : le champ « renommer une sous-tâche » cassait le clic droit et restait blanc en sombre).
+13. **L'action mène pile au bon endroit.** Ouvrir ou choisir une tâche fait défiler l'agenda, la liste ou la page jusqu'à elle, visible et mise en évidence ; jamais « le bon jour, mais à chercher ».
+14. **Ne jamais perdre un acquis.** Ce que Jonathan a validé une fois (ex. la démo sur 3 écrans, build `--ecrans`) reste en place ; tout changement de démo ou de vue repasse la liste des acquis. Tailles de vérification = ses appareils : Mac 16" en plein écran (environ 1728 × 1117) et téléphone HMD XR21 (environ 412 de large), en plus de 820.
 
 ## Branches
 
