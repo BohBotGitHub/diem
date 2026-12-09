@@ -28,6 +28,8 @@ Réponds toujours en **français**.
 6. **Démo = la version en cours.** La liste « à tester » contient exactement les points validés de la version en cours ; elle est vidée à chaque mise en ligne.
 7. **Un seul « jour sélectionné ».** `cur` est le jour choisi, partagé par toutes les vues et écouté par le volet agenda. Toute vue qui choisit un jour ou ouvre une tâche datée passe par `pickDay(d)` (core.js), jamais `cur=` à la main ni un correctif page par page (Semaine : colonne `.wcol[data-day]`, `openday`, palette `day:`/`task:`, tâche datée ouverte hors Aujourd'hui). Au téléphone, un toucher hors du volet ouvert le ferme sans rien déclencher (écouteur de capture, events.js).
 8. **Pas de nouveauté dans un correctif ou un lot de design.** Le Jeu vient en tout dernier.
+9. **Zen, sans culpabilité.** Jamais de rouge, d'alerte ou de reproche pour un dépassement, un retard ou une tâche non faite (décision du 25/11, rappelée le 9/12 sur le prévu / temps réel). Un écart s'affiche en neutre.
+10. **Référence citée = copie fidèle.** Quand Jonathan cite Sunsama (ou une autre appli), on reproduit son affichage tel quel, vérifié sur des captures ou la doc de cette appli, avant d'inventer une variante. Le niveau de détail suit ses mots : « une suggestion par type » (habitude, routine, tâche…), pas une par zone de l'écran.
 
 ## Branches
 
