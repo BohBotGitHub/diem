@@ -2,7 +2,7 @@
 // 8/12 : exemples inspirés de l'usage réel (régie à la Villette, JDR, piano, natation, callisthénie, France Travail, mails du matin),
 // et la démo s'ouvre sur une journée déjà entamée : rituel du matin fait, plus de fenêtre qui s'ouvre toute seule.
 (function(){
- const KEY='diem.v1',VER='demo-50';
+ const KEY='diem.v1',VER='demo-51';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const day=n=>ymd(new Date(d.getTime()+n*864e5)),ago=n=>Date.now()-n*864e5;
@@ -11,13 +11,13 @@
  const h=n=>Date.now()-n*3600e3;
  const tasks=[
   // déjà fait ce matin : la journée est entamée
-  mk('Routine du matin','c-routines',30,{id:'gr-rc0-'+t0,recurId:'rc0',done:true,doneAt:h(4),actual:1800,subtasks:[{id:'rm1',t:'Méditation',d:true,est:10},{id:'rm2',t:'Journal',d:true,est:10},{id:'rm3',t:'Duolingo',d:true,est:10}]}),
-  mk('Lire mes mails','c-organisation',15,{done:true,doneAt:h(3.5),actual:1320}),
-  mk('Callisthénie : tractions et gainage','c-callisthenie',30,{done:true,doneAt:h(2),actual:2700}),
+  mk('Routine du matin','c-routines',30,{id:'gr-rc0-'+t0,recurId:'rc0',done:true,doneAt:h(4),actual:1800,sess:[[h(4.5),h(4)]],subtasks:[{id:'rm1',t:'Méditation',d:true,est:10},{id:'rm2',t:'Journal',d:true,est:10},{id:'rm3',t:'Duolingo',d:true,est:10}]}),
+  mk('Lire mes mails','c-organisation',15,{done:true,doneAt:h(3.5),actual:1320,sess:[[h(3.5)-1320e3,h(3.5)]]}),
+  mk('Callisthénie : tractions et gainage','c-callisthenie',30,{done:true,doneAt:h(2),actual:2700,sess:[[h(2.75),h(2)]]}),
   // reste à faire aujourd'hui
   mk('Envoyer le plan de feu à l’équipe','c-villette',15,{day:y,roll:3,proj:'pj-spec',po:0}),
   mk('Relire le devis lumière pour le spectacle','c-villette',10,{prio:'high',due:day(1),proj:'pj-spec',po:1}),
-  mk('Préparer le sac de régie','c-villette',20,{actual:1500,subtasks:[{id:'dv1',t:'Câbles et adaptateurs',d:false}]}),
+  mk('Préparer le sac de régie','c-villette',20,{actual:1500,sess:[[h(1.2),h(1.2)+1500e3]],subtasks:[{id:'dv1',t:'Câbles et adaptateurs',d:false}]}),
   // 7/12 : doublon d'habitude venu d'un « autre appareil » : Diem n'en garde qu'une
   mk('5 min de piano','c-piano',5,{habitId:'h1'}),mk('5 min de piano','c-piano',5,{habitId:'h1'}),
   mk('Natation 1 km','c-natation',45),

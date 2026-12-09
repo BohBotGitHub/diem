@@ -678,7 +678,7 @@ button.fclock:hover{background:var(--panel2)}
 input.fedit{width:5ch;font-size:clamp(48px,10vw,80px);padding:0 8px;min-height:0;text-align:center}
 .fadj{display:flex;flex-direction:column;gap:6px}
 .fadj button{min-width:72px}
-.fclock.over{color:var(--warn)}
+.fclock.over{color:inherit}
 .proj{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .proj.late{border-color:var(--warn)}
 .projhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -1577,7 +1577,7 @@ details.mmore .grid2{margin-top:8px}
 @keyframes fwisp{0%,100%{opacity:.55}50%{opacity:.9}}
 .focus.lamp .ftitle{font-size:clamp(24px,3.6vw,36px);line-height:1.2;color:var(--ink)}
 .focus.lamp .fclock{color:var(--gold2);font-weight:400;font-size:clamp(52px,9vw,84px);letter-spacing:-.02em}
-.focus.lamp .fclock.over{color:var(--gold2)}
+.focus.lamp .fclock.over{color:inherit}
 .focus.lamp button.fclock:hover{background:var(--panel2)}
 .fmeta{color:var(--mute);font-size:14px;margin:-4px 0 4px}
 .finfo{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -1896,7 +1896,7 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .pip .fchk{width:36px;height:36px;min-height:36px;flex:none}
 .pip .fchk svg{width:18px;height:18px}
 .pip .pipclock{flex:1;font-size:30px;font-weight:400;color:var(--gold2);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
-.pip .pipclock.over{color:#E8896B}
+.pip .pipclock.over{color:inherit}
 .pip .pipb{flex:none;width:34px;height:34px;min-height:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;border:1px solid var(--line,#333);color:var(--ink)}
 .pip .pipb.pri{background:var(--gold2);border-color:var(--gold2);color:#141418}
 .pip .pipb svg{width:16px;height:16px}
@@ -2174,10 +2174,7 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .card.blsched.late .bldate{border-color:color-mix(in srgb,#C0563B 55%,var(--line));background:color-mix(in srgb,#C0563B 10%,transparent)}
 /* prévu / temps réel (v3.9) : écart en pastille, même dessin partout (tuile, journée, bilan, statistiques) */
 .gapb{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;padding:0 6px;border-radius:99px;line-height:18px;white-space:nowrap;color:var(--mute);background:var(--panel2)}
-.gapb.over{color:var(--warn);background:color-mix(in srgb,var(--warn) 11%,transparent)}
-.gapb.under{color:var(--ok-strong);background:color-mix(in srgb,var(--ok) 13%,transparent)}
 .ctime .gapb{margin-left:2px}
-.ctime .est.over{color:var(--warn)}
 .sumchip.ok{color:var(--ok-strong)}
 .pvrlead{margin:0 0 10px;font-size:13.5px}
 .sumdet .pvrlead{padding-right:34px}
@@ -2189,8 +2186,6 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .pvrr>span:first-child>b{font-weight:400;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pvrr>span:first-child>small{flex:none}
 .pvrh>span:not(:first-child),.pvrr>span:not(:first-child){justify-content:flex-end;text-align:right}
-.pvrstat .over b{color:var(--warn)}
-.pvrstat .under b{color:var(--ok-strong)}
 .rrow>.gapb{margin-left:auto}
 .pvrdays{display:grid;grid-template-columns:repeat(auto-fit,minmax(22px,1fr));gap:6px;align-items:end;margin-top:6px}
 .pvrd{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
@@ -2198,11 +2193,8 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .pvrb i{display:block;width:42%;max-width:14px;border-radius:4px 4px 1px 1px;min-height:2px}
 .pvrb i.p{background:color-mix(in srgb,var(--mute) 35%,transparent)}
 .pvrb i.r{background:var(--acc)}
-.pvrb i.r.over{background:var(--warn)}
-.pvrb i.r.under{background:var(--ok)}
 .pvrd small{font-size:10.5px;color:var(--mute);white-space:nowrap}
 .pvrd b{font-size:10px;font-weight:600;min-height:13px;white-space:nowrap;color:var(--mute)}
-.pvrd b.over{color:var(--warn)}.pvrd b.under{color:var(--ok-strong)}
 .pvrleg{font-size:12.5px;margin:8px 0 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pvrleg i{display:inline-block;width:10px;height:10px;border-radius:3px}
 .pvrleg span{display:inline-flex;align-items:center;gap:5px}
@@ -2230,3 +2222,10 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .rowgap{margin-top:12px}
 #main h2.sech,.sech{font-size:18px;margin:var(--gap-sec) 0 6px}
 #main h2.sech.first,.sech.first{margin-top:8px}
+/* temps réel dans l'agenda (v3.9, comme Sunsama) : bloc à part, hachuré, couleur de la catégorie, sans rouge */
+.rblk{position:absolute;border-radius:7px;padding:3px 7px;overflow:hidden;font-size:12px;line-height:1.25;cursor:pointer;color:var(--ink);border:1px dashed color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,var(--panel)) 0 6px,color-mix(in srgb,var(--c) 7%,var(--panel)) 6px 12px);z-index:1}
+.rblk b{display:flex;align-items:center;gap:4px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rblk b svg{width:12px;height:12px;flex:none;opacity:.75}
+.rblk small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.rblk.short{padding-top:1px}.rblk.short small{display:none}
+.rblk.live{border-style:solid}

@@ -3473,12 +3473,26 @@ def _(c):
         assert pg.locator('#main .card[data-id="pd"] .gapb').count() == 0
         # journée : puce « Réel » avec l'écart, qui ouvre le tableau prévu / réel
         chip = pg.locator('#main .sumchip[data-k="pvr"]')
-        assert '+15 min' in chip.inner_text() and 'warn' in chip.get_attribute('class'), chip.inner_text()
+        assert '+15 min' in chip.inner_text() and 'warn' not in chip.get_attribute('class'), chip.inner_text()   # dépasser n'est pas grave : pas de rouge
+        assert pg.evaluate("getComputedStyle(document.querySelector('#main .card[data-id=\"pa\"] .gapb')).color") == pg.evaluate("getComputedStyle(document.querySelector('#main .card[data-id=\"pb\"] .gapb')).color")
         chip.click(); tick(pg, 150)
         assert pg.locator('#main .pvr .pvrr').count() == 3
         assert 'plus que prévu' in pg.inner_text('#main .pvrlead')
         assert '2 h 05 réelles pour 2 h 20 prévues' in pg.inner_text('#main .foot'), pg.inner_text('#main .foot')
         assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        # agenda (comme Sunsama) : le temps réel en blocs à part, à côté du prévu ; séance de chrono, temps saisi à la main (fini à l'heure cochée), chrono en cours
+        pg.evaluate("""()=>{const n=Date.now(),t=id=>S.tasks.find(x=>x.id===id);t('pa').sess=[[n-3*3600e3,n-3*3600e3+45*60e3]];t('pb').doneAt=n-60*60e3;t('pc').sess=[[n-2*3600e3,n-2*3600e3+30*60e3]];
+          sideTab='cal';if(innerWidth<=760)document.body.classList.add('side-open');else{lsSet('diem.pside','show');applyPanes()}save();render();renderSide()}"""); tick(pg, 300)
+        cal = f'#sidebody .tlin[data-day="{d(0)}"]'
+        assert pg.locator(cal + ' .rblk').count() == 3, pg.locator(cal + ' .rblk').count()
+        assert 'Réel' in pg.inner_text(cal + ' .rblk[data-id="pa"]')
+        hpa = pg.evaluate(f"document.querySelector('{cal} .rblk[data-id=\"pa\"]').offsetHeight")
+        assert abs(hpa - 45 / 60 * pg.evaluate('PX')) < 3, hpa
+        pg.evaluate("()=>{startTimer('pd');S.running.start-=3*60e3}"); pg.evaluate("()=>{render();renderSide()}"); tick(pg, 200)
+        assert pg.locator(cal + ' .rblk.live[data-id="pd"]').count() == 1
+        pg.evaluate("()=>stopTimer()"); assert pg.evaluate("S.tasks.find(x=>x.id==='pd').sess.length") == 1   # la séance est gardée
+        pg.evaluate("()=>{S.tasks.find(x=>x.id==='pd').actual=0;S.tasks.find(x=>x.id==='pd').sess=[];document.body.classList.remove('side-open');save();render()}"); tick(pg, 200)
+        assert pg.evaluate("S.tasks.find(x=>x.id==='pd').sess.length") == 0
         # bilan du soir
         pg.evaluate("()=>startRitual('shutdown',today())"); tick(pg, 200)
         sh = pg.inner_text('#modal .pvrstat')

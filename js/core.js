@@ -420,7 +420,14 @@ function setRecur(t,rule,o){
 
 /* ---------- minuteur ---------- */
 function startTimer(id){stopTimer();S.running={taskId:id,start:Date.now()};save();render()}
-function stopTimer(){if(!S.running)return;const t=T(S.running.taskId);if(t)t.actual=Math.round((t.actual||0)+(Date.now()-S.running.start)/1000);S.running=null;save()}
+// chaque séance de chrono est gardée (t.sess = [[début, fin], …]) : l'agenda montre le temps réel en blocs à part, comme Sunsama
+function stopTimer(){if(!S.running)return;const t=T(S.running.taskId),st=S.running.start,en=Date.now();if(t){t.actual=Math.round((t.actual||0)+(en-st)/1000);if(en-st>=60000)t.sess=[...(t.sess||[]),[st,en]].slice(-50)}S.running=null;save()}
+// séances réelles d'une tâche, rognées au temps passé (s'il a été corrigé à la main) ; le temps saisi sans chrono finit à l'heure où la tâche a été cochée
+function realSegs(t){const out=[],now=Date.now();let left=(t.actual||0)*1000;
+ for(const [a,b] of (t.sess||[])){if(left<60000)break;const e=Math.min(b,a+left);out.push([a,e]);left-=e-a}
+ if(left>=60000&&t.done&&t.doneAt){const e=out.length?Math.min(t.doneAt,Math.max(...out.map(x=>x[1]))+left):t.doneAt;const a=e-left;if(!out.some(([x,y])=>x<e&&y>a))out.push([a,e])}
+ if(S.running&&S.running.taskId===t.id)out.push([S.running.start,Math.max(now,S.running.start+60000)]);
+ return out}
 let actx=null;
 // son « Cristal » : deux sinus clairs qui s'éteignent doucement (désactivable dans Réglages › Apparence)
 function chime(f){if(S.settings&&S.settings.sounds===false)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,k=(f||660)/660;
