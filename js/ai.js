@@ -203,6 +203,6 @@ function genieHere(){
  if(focusOn)return genieAsk('focus','',focusOn);
  if(modalTask)return genieAsk('task','',modalTask);
  if(ad){const tx=(document.querySelector('[data-adtitle]')||{}).value||'';if(tx.trim()){closeModal();return genieAsk('add',tx)}}
- if(view==='week')return genieAsk('week');if(view==='backlog')return genieAsk('backlog');if(view==='habits')return genieAsk('habits');
+ if(multiOn())return genieAsk('week');if(view==='backlog')return genieAsk('backlog');if(view==='habits')return genieAsk('habits');
  return genieAsk('day')}
 const genieBtn=(where,id,label,only)=>`<button class="genie${only?' gonly':''}" data-act="genie" data-w="${where}"${id?` data-id="${id}"`:''} title="${label} · G">${LAMP_SVG}<span>${label}</span></button>`;

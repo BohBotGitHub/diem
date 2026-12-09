@@ -328,9 +328,9 @@ def _(c):
     pg.keyboard.press('Control+k'); pg.wait_for_selector('[data-adtitle]')
     pg.fill('[data-adtitle]', 'garagiste'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
     assert 'Existe déjà : Rappeler garagiste' in pg.inner_text('#modal')
-    pg.fill('[data-adtitle]', 'Sema'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
+    pg.fill('[data-adtitle]', 'Habit'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
     pg.click('#modal [data-act="adgo"]'); pg.wait_for_timeout(200)
-    assert pg.evaluate("()=>view") == 'week'
+    assert pg.evaluate("()=>view") == 'habits'
     # ✦ : le texte part au Génie, avec un libellé court dans la conversation
     pg.keyboard.press('a'); pg.wait_for_selector('[data-adtitle]')
     pg.fill('[data-adtitle]', 'plan pour préparer le salon'); pg.dispatch_event('[data-adtitle]', 'input')
@@ -1125,7 +1125,7 @@ def _(c):
     pg.click('#sidetog'); tick(pg, 150)
     assert not pg.locator('#side').is_visible()
     pg.click('#navtog'); tick(pg, 150)
-    nb = pg.locator('#nav').bounding_box(); assert nb and nb['width'] <= 70, ('menu replié en rail', nb); assert pg.evaluate("getComputedStyle(document.querySelector('#nav [data-view=week] .ll')).opacity") == '0'; mw = pg.locator('#main').bounding_box()['width']; assert mw > pg.viewport_size['width'] - 110, mw
+    nb = pg.locator('#nav').bounding_box(); assert nb and nb['width'] <= 70, ('menu replié en rail', nb); assert pg.evaluate("getComputedStyle(document.querySelector('#nav [data-view=today] .ll')).opacity") == '0'; mw = pg.locator('#main').bounding_box()['width']; assert mw > pg.viewport_size['width'] - 110, mw
     pg.click('#navtog'); pg.click('#sidetog'); tick(pg, 150)
     assert pg.locator('#side').is_visible() and pg.locator('#nav').is_visible()
     assert not errs, errs; ctx.close()
@@ -1723,7 +1723,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], w=390, h=844, clock=at(9, 2))
     if pg:
         n = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].filter(b=>b.offsetParent).length")
-        assert n == 5, n
+        assert n == 4, n  # Aujourd’hui, +, Plus tard, Plus (plus de Semaine)
         pg.click('#nav [data-view="side"]'); tick(pg, 200)
         assert pg.locator('#sheet [data-act="morego"]').count() >= 4
         pg.click('#sheet [data-act="morego"][data-v="tree"]'); tick(pg, 300)
@@ -1734,10 +1734,10 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
-    assert order[:5] == ['today', 'week', 'add', 'backlog', 'habits'] and not any(v.startswith('rit-') for v in order), order
-    pg.click('#nav [data-view="week"]'); tick(pg, 150)
-    assert pg.locator('#main .dline [data-act="prevw"]').count() == 1
-    pg.click('#main [data-act="nextw"]'); tick(pg, 150)
+    assert order[:4] == ['today', 'add', 'backlog', 'habits'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
+    pg.click('#main .head [data-act="multi"]'); tick(pg, 150)
+    assert pg.locator('#main .dline [data-act="prev"]').count() == 1 and pg.locator('#main .week.multi .wcol').count() > 7
+    pg.click('#main [data-act="next"]'); tick(pg, 150)
     assert pg.locator('#main .dtoday').count() == 1
     assert not errs, errs; ctx.close()
 
@@ -1783,7 +1783,7 @@ def _(c):
     assert st(pg, f"T('{tid}').est") == 45
     pg.keyboard.press('Escape'); tick(pg, 100)
     assert 'inconnue' in st(pg, "quickPreview('Courses #zzz')")
-    pg.evaluate("()=>{view='week';render()}"); tick(pg, 150)
+    pg.evaluate("()=>setMulti(true)"); tick(pg, 150)
     assert pg.evaluate("()=>getComputedStyle(document.querySelector('.wcol .card .cmeta')||document.body).display") in ('none', 'block')
     assert not errs, errs; ctx.close()
 
@@ -1822,7 +1822,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view).slice(0,8)")
-    assert order == ['today', 'week', 'add', 'backlog', 'habits', 'projects', 'tree', 'stats'], order
+    assert order == ['today', 'add', 'backlog', 'habits', 'projects', 'tree', 'stats', 'side'], order
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)
@@ -1946,7 +1946,7 @@ def _(c):
     assert order[0] == titles[2] and order[1] == titles[0], (titles, order)
     assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvcol')")
     # Semaine : la colonne s'écarte aussi
-    pg.evaluate("()=>go('week')"); tick(pg, 200)
+    pg.evaluate("()=>setMulti(true)"); tick(pg, 200)
     col = pg.locator('#main .wcol').filter(has=pg.locator('.card[data-id]')).first
     cs = col.locator('.card[data-id]')
     if cs.count() >= 2:
@@ -2088,7 +2088,7 @@ def _(c):
     assert b['system'][0].get('cache_control') and b['tools'][0].get('cache_control') and len(b['messages']) <= 4
     assert 'new_items' in json.dumps(b['tools'][0]) and 'new_tasks' not in json.dumps(b['tools'][0])
     assert st(pg, "S.chat.filter(m=>m.role==='user').at(-1).text") == '✦ Organise ma journée'
-    pg.evaluate("()=>go('week')"); pg.wait_for_timeout(200); pg.click('#main .head [data-act="genie"][data-w="week"]'); pg.wait_for_timeout(400)
+    pg.evaluate("()=>setMulti(true)"); pg.wait_for_timeout(200); pg.click('#main .head [data-act="genie"][data-w="week"]'); pg.wait_for_timeout(400)
     assert 'Répartis ma semaine' in bodies[-1]['messages'][-1]['content'] and 'Semaine du' in bodies[-1]['messages'][-1]['content']
     tid = st(pg, "dayTasks(today())[0].id"); pg.evaluate(f"()=>{{go('today');openTask('{tid}')}}"); pg.wait_for_timeout(200)
     pg.click('#modal [data-act="genie"][data-w="task"]'); pg.wait_for_timeout(400)
@@ -2120,7 +2120,8 @@ def _(c):
     pg.evaluate("()=>{kbSel='k1';kbShow()}"); pg.keyboard.press('c'); tick(pg, 200)
     assert st(pg, "T('k1').done")
     pg.keyboard.press('Escape'); pg.click('#main h1')
-    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "view") == 'week'
+    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "multiOn()") is True, st(pg, "[view,multi,layout,innerWidth,document.activeElement.tagName]")
+    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "multiOn()") is False
     pg.keyboard.press('t'); tick(pg, 150); assert st(pg, "view") == 'today'
     pg.keyboard.press('a'); tick(pg, 150); assert pg.locator('#modal [data-adtitle]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
@@ -2507,10 +2508,10 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
-      d.innerHTML=layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
       iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
-    for v in ['today', 'week', 'backlog', 'habits', 'projects', 'settings', 'today']:
-        pg.evaluate(f"()=>go('{v}')"); tick(pg, 150)
+    for v in ['today', 'multi', 'backlog', 'habits', 'projects', 'settings', 'today']:
+        pg.evaluate(f"()=>{{setMulti(false);go('{v}')}}" if v != 'multi' else "()=>setMulti(true)"); tick(pg, 150)
         ids = st(pg, "dayTasks(today()).map(t=>t.id)")
         if ids: pg.evaluate(f"()=>{{const t=T('{ids[0]}');t.done=!t.done;save();render()}}"); tick(pg, 100)
         assert pg.evaluate(same), v
@@ -2791,12 +2792,12 @@ def _(c):
         touch([(sx, sy)] + [(sx + 100 * k / 8, sy + (ty - sy) * k / 8) for k in range(1, 9)])
         assert cur() == d(0), ('poignée', w, cur())
         assert pg.locator('.touchghost').count() == 0
-        # vue Semaine : une semaine par balayage, comme les flèches ; si les jours défilent déjà de côté (téléphone), ce défilement garde la main
-        pg.evaluate("()=>{go('week')}"); tick(pg, 200)
+        # Plusieurs jours (tablette) : les jours défilent de côté, ce défilement garde la main ; au téléphone, un seul jour, un jour par balayage
+        pg.evaluate("()=>{setMulti(true)}"); tick(pg, 200)
         strip = pg.evaluate("(()=>{const x=document.querySelector('#main .week');return !!x&&x.scrollWidth>x.clientWidth+2})()")
-        wb = pg.locator('#main .week').first.bounding_box(); wy = wb['y'] + min(wb['height'] / 2, 200) if wb and strip else 400
+        wb = pg.locator('#main .week').first.bounding_box() if strip else None; wy = wb['y'] + min(wb['height'] / 2, 200) if wb and strip else 400
         touch([(x0, wy)] + [(x0 + (x1 - x0) * k / 6, wy) for k in range(1, 7)])
-        assert cur() == (d(0) if strip else d(7)), ('semaine', w, strip, cur())
+        assert cur() == (d(0) if strip else d(1)), ('plusieurs jours', w, strip, cur())
         # fenêtre ouverte : le balayage ne change pas le jour derrière
         pg.evaluate("()=>{cur=today();go('today');openAdd(cur)}"); tick(pg, 200)
         touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
@@ -3262,21 +3263,21 @@ def _(c):
     r = pg.evaluate("""()=>{const t1=addDays(today(),1),a=S.tasks.find(t=>t.habitId==='HD'&&t.day===addDays(today(),2));moveTask(a.id,t1,true);return new Promise(ok=>setTimeout(()=>ok(S.tasks.filter(t=>t.habitId==='HD'&&t.day===t1).length),20))}""")
     tick(pg, 50)
     assert st(pg, "S.tasks.filter(t=>t.habitId==='HD'&&t.day===addDays(today(),1)).length") == 1
-@test('v3.7 : au doigt, appui long puis glisser une tâche vers un autre jour de la Semaine (tablette et téléphone)')
+@test('v3.7 : au doigt, appui long puis glisser une tâche vers un autre jour de Plusieurs jours (tablette)')
 def _(c):
-    for w in (820, 390):
+    for w in (820,):
         ctx = c['b'].new_context(viewport={'width': w, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
         pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
         if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-        pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.day!==today());S.tasks.push(mk({id:'wk1',title:'Lessive',day:today(),est:20,order:1}));save();go('week');render()}"); tick(pg, 200)
+        pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.day!==today());S.tasks.push(mk({id:'wk1',title:'Lessive',day:today(),est:20,order:1}));save();setMulti(true);render()}"); tick(pg, 200)
         cdp = ctx.new_cdp_session(pg)
         T_ = lambda typ, x=0, y=0: cdp.send('Input.dispatchTouchEvent', {'type': typ, 'touchPoints': [] if typ == 'touchEnd' else [{'x': x, 'y': y}]})
         bb = pg.locator('#main .card[data-id="wk1"]').bounding_box(); sx, sy = bb['x'] + 30, bb['y'] + bb['height'] / 2
         T_('touchStart', sx, sy); pg.wait_for_timeout(520)
         assert pg.locator('#main .card[data-id="wk1"].lifted').count() == 1, (w, 'pas soulevée')
-        tgt = d(2)
+        tgt = d(1)
         if w == 820:
             lb = pg.locator(f'#main .list[data-drop="day:{tgt}"]').bounding_box(); tx, ty = lb['x'] + lb['width'] / 2, lb['y'] + 20
             for k in range(1, 11): T_('touchMove', sx + (tx - sx) * k / 10, sy + (ty - sy) * k / 10); pg.wait_for_timeout(25)
@@ -3296,7 +3297,7 @@ def _(c):
         # comme un vrai téléphone : après le glisser, il peut encore envoyer un clic et un clic droit sur la tâche lâchée
         pg.evaluate("()=>{const c=document.querySelector('#main .card[data-id=\"wk1\"] .ctitle');c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));c.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}"); tick(pg, 150)
         assert pg.locator('#modal:not(.hidden)').count() == 0, (w, 'appui long : le menu s’ouvre en plus du glisser')
-        assert pg.evaluate("()=>view") == 'week', (w, 'le glisser a changé de semaine')
+        assert pg.evaluate("()=>multiOn()"), (w, 'le glisser a quitté Plusieurs jours')
         assert pg.locator('.lifted,.touchghost').count() == 0
         assert not errs, errs; ctx.close()
 
@@ -3304,7 +3305,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.evaluate("()=>{S.recurring.push({id:'R9',kind:'task',title:'Arroser',rule:'daily',from:today(),skip:[],est:10,subs:[]});genRecurring();go('week');render()}"); tick(pg, 200)
+    pg.evaluate("()=>{S.recurring.push({id:'R9',kind:'task',title:'Arroser',rule:'daily',from:today(),skip:[],est:10,subs:[]});genRecurring();setMulti(true);render()}"); tick(pg, 200)
     rid = st(pg, "S.tasks.find(t=>t.recurId==='R9'&&t.day===today()).id")
     pg.click(f'#main .card[data-id="{rid}"] .ctitle'); tick(pg, 200)
     pg.fill('#modal [data-f="day"]', d(2)); pg.dispatch_event('#modal [data-f="day"]', 'change'); tick(pg, 200)
@@ -3332,14 +3333,14 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.evaluate("()=>{S.tasks.push(mk({id:'e1',title:'Vide',day:today(),est:10,order:99}));save();go('week');render()}"); tick(pg, 200)
-    src = pg.locator('#main .card[data-id="e1"]').bounding_box(); col = pg.locator(f'#main .wcol:has(.list[data-drop="day:{d(3)}"])').bounding_box()
+    pg.evaluate("()=>{S.tasks.push(mk({id:'e1',title:'Vide',day:today(),est:10,order:99}));save();setMulti(true);render()}"); tick(pg, 200)
+    src = pg.locator('#main .card[data-id="e1"]').bounding_box(); col = pg.locator(f'#main .wcol:has(.list[data-drop="day:{d(1)}"])').bounding_box()
     tx, ty = col['x'] + col['width'] / 2, col['y'] + col['height'] - 15
     pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
     pg.mouse.move(tx, ty, steps=10); pg.wait_for_timeout(150); pg.mouse.move(tx + 1, ty); pg.mouse.up(); tick(pg, 300)
-    assert st(pg, "T('e1').day") == d(3), st(pg, "T('e1').day")
+    assert st(pg, "T('e1').day") == d(1), st(pg, "T('e1').day")
     # Aujourd'hui : sous la dernière tâche = en dernier
-    pg.evaluate("()=>{T('e1').day=today();T('e1').order=-5;renorm(today());save();go('today');render()}"); tick(pg, 200)
+    pg.evaluate("()=>{T('e1').day=today();T('e1').order=-5;renorm(today());save();setMulti(false);go('today');render()}"); tick(pg, 200)
     lst = pg.locator('#main .list[data-drop^="day:"]').last.bounding_box(); src = pg.locator('#main .card[data-id="e1"]').bounding_box()
     tx, ty = lst['x'] + lst['width'] / 2, lst['y'] + lst['height'] + 40
     pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
@@ -3492,9 +3493,10 @@ def _(c):
         assert 'Plus gros écarts' in sec and 'Préparer le set VJ' in sec and 'France Travail' not in sec, sec
         assert pg.locator('#main [data-st="pvr"] .pvrd').count() == 14
         assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
-        # semaine : réel / prévu en tête de colonne
-        pg.evaluate("()=>go('week')"); tick(pg, 300)
-        assert '2 h 05 / 2 h 20' in pg.inner_text('#main .wcol.today h3'), pg.inner_text('#main .wcol.today h3')
+        # Plusieurs jours : réel / prévu en tête de colonne
+        if w >= 768:
+            pg.evaluate("()=>{cur=today();setMulti(true)}"); tick(pg, 300)
+            assert '2 h 05 / 2 h 20' in pg.inner_text('#main .wcol.today h3'), pg.inner_text('#main .wcol.today h3')
         txt = pg.inner_text('body')
         assert 'NaN' not in txt and 'undefined' not in txt
         assert not errs, errs; ctx.close()
@@ -3590,8 +3592,8 @@ def _(c):
     assert pg.inner_text('#main .sugrow .sugchip') != first and pg.locator('#main .sugrow .sugchip').count() == 1
     pg.click('#main .sugrow [data-act="ssugadd"]'); tick(pg, 150)
     assert st(pg, "S.tasks.filter(t=>t.day===today()&&['f2','f3'].includes(t.id)).length") == 1
-    # Semaine : une suggestion, vers le jour le moins chargé
-    pg.evaluate("()=>{go('week')}"); tick(pg, 200)
+    # Plusieurs jours : une suggestion, vers le jour le moins chargé
+    pg.evaluate("()=>{setMulti(true)}"); tick(pg, 200)
     assert pg.locator('#main .sugrow .sugchip').count() == 1 and 'À planifier' in pg.inner_text('#main .sugrow')
     assert not errs, errs; ctx.close()
 
@@ -3599,11 +3601,11 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=1440, h=900)
     pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(monday(today()),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
-    pg.evaluate("go('week')"); pg.wait_for_timeout(300)
+    pg.evaluate("setMulti(true)"); pg.wait_for_timeout(300)
     d3 = pg.evaluate("addDays(monday(today()),3)"); d5 = pg.evaluate("addDays(monday(today()),5)")  # jours de la semaine affichée, quel que soit le jour du test
     # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
     pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
-    assert pg.evaluate('cur') == d3 and pg.evaluate('view') == 'week'
+    assert pg.evaluate('cur') == d3 and pg.evaluate('multiOn()')
     assert pg.locator(f'.wcol[data-day="{d3}"].sel').count() == 1
     # ouvrir une tâche datée dans la Semaine → l'agenda passe à son jour
     pg.locator(f'.wcol[data-day="{d5}"] .card').first.click(); pg.wait_for_timeout(300)
