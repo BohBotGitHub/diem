@@ -106,7 +106,7 @@ function newTask(o){return propose(mk(o))}
 // propositions (marquées comme posées par Diem, donc changeables) :
 // catégorie : donnée > celle du projet > même titre déjà classé > règles de l'Arbre > tâche classée aux mots les plus proches > la plus utilisée ;
 // durée : donnée > apprise (temps réels passés sur le même titre) > celle du modèle (routine, habitude) > habituelle du projet > 15 min.
-function propose(t){if(!t)return t;autoCat(t);
+function propose(t){if(!t)return t;if(t.channel&&S.channels.length&&!ch(t.channel)){t.channel=null;delete t.catAuto}autoCat(t);
  if(!t.channel){const c=catNear(t.title);if(c){t.channel=c;t.catAuto=1}}
  if(!(t.est>0)){const le=learnedEst(t.title),m=tplOf(t);t.est=le||(m&&m.est>0&&m.est)||projEst(t.proj)||15;if(le)t.estLearn=1}
  return t}
@@ -232,11 +232,12 @@ function parseQuick(txt){
  return {title:txt.trim().replace(/\s+/g,' ').replace(/^[,;:\-–\s]+|[,;:\-–\s]+$/g,''),est,channel,day,due,proj:pj,prio,where,at,badCat,badProj,subtasks:NL.x.subtasks,notes:NL.x.notes,repeat:NL.x.repeat,rn:NL.x.rn,rdom:NL.x.rdom,parent:NL.x.parent};
 }
 // catégorie déjà donnée à une tâche du même nom (routines, modèles, récurrences)
-function catGuess(title){const n=(title||'').trim().toLowerCase();if(!n)return null;const x=S.tasks.find(t=>t.channel&&(t.title||'').trim().toLowerCase()===n);if(x)return x.channel;const a=(S.archive||[]).find(a=>a.c&&(a.t||'').trim().toLowerCase()===n);if(a)return a.c;return typeof hasTree==='function'&&hasTree()?ruleFor(title)||null:null}
+// une catégorie n'est proposée que si elle existe encore dans l'arbre (sinon la tâche s'afficherait « sans catégorie »)
+function catGuess(title){const n=(title||'').trim().toLowerCase();if(!n)return null;const x=S.tasks.find(t=>t.channel&&ch(t.channel)&&(t.title||'').trim().toLowerCase()===n);if(x)return x.channel;const a=(S.archive||[]).find(a=>a.c&&ch(a.c)&&(a.t||'').trim().toLowerCase()===n);if(a)return a.c;const r=typeof hasTree==='function'&&hasTree()?ruleFor(title):null;return r&&ch(r)?r:null}
 // catégorie automatique, une seule règle partout : #catégorie tapée ou choisie > celle du projet > même titre déjà classé > règles de l'Arbre.
 // catAuto = posée par Diem : elle suit le projet quand la tâche y entre ; un choix à la main l'efface.
 function autoCat(t){if(!t||(t.channel&&!t.catAuto))return t;
- const p=t.proj&&typeof proj==='function'&&proj(t.proj),c=(p&&p.channel)||t.channel||catGuess(t.title);
+ const p=t.proj&&typeof proj==='function'&&proj(t.proj),c=(p&&p.channel&&ch(p.channel)&&p.channel)||(t.channel&&ch(t.channel)&&t.channel)||catGuess(t.title);
  if(c&&c!==t.channel){t.channel=c;t.catAuto=1;if(t.block&&typeof pushBlock==='function')try{pushBlock(t)}catch(e){}}return t}
 const catManual=(t,c)=>{t.channel=c||null;delete t.catAuto};
 function addTask(text,day,opt){

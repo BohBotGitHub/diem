@@ -167,6 +167,15 @@ def tick(pg, ms=400):
 TOKEN = "localStorage.setItem('diem.g',JSON.stringify({t:'tok',exp:Date.now()+3600e3,scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'}));localStorage.setItem('diem.g.on','1');"
 
 # ---------------------------------------------------------------- tests
+@test('Catégorie disparue : une nouvelle tâche reçoit quand même une catégorie qui existe')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{const S=window.diem.state;S.channels=S.channels.filter(x=>x.id!=='c-menage');
+      const a=newTask({title:'Lessive draps'}),b=newTask({title:'Lessive draps',channel:'c-menage'});
+      return [a,b].map(t=>!!S.channels.find(x=>x.id===t.channel))}""")
+    assert r == [True, True], r
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
