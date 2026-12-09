@@ -26,3 +26,10 @@ if '--ecrans' in sys.argv:
     os.replace(f'{D}/index.html',f'{D}/app.html')
     open(f'{D}/index.html','w').write(open(f'{R}/dev/demo/ecrans.html').read())
     print('3 écrans : index.html = cadre, app.html = appli')
+
+# --cadre : index.html = page d'accueil avec le choix ordinateur (MacBook Pro 16") / tablette / téléphone (HMD XR21) et le panneau « à tester » (qui peut enregistrer les réponses) ; l'appli est dans app.html, chargée dans le cadre (?mini=1, sans panneau)
+if '--cadre' in sys.argv:
+    os.replace(f'{D}/index.html',f'{D}/app.html')
+    c=open(f'{R}/dev/demo/cadre.html').read().replace('window.DEMO_OUTER=1;',f'window.DEMO_OUTER=1;window.DEMO_VER={vt!r};')
+    open(f'{D}/index.html','w').write(c)
+    print('cadre : index.html = accueil, app.html = appli')

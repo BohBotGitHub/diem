@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diem · démo</title>
+<style>
+:root{color-scheme:light;--ink:#222;--mute:#6b675f;--line:#e3e0d9;--panel:#fff;--panel2:#f3f1ec}
+html,body{height:100%;margin:0}
+body{background:#d9d6cf;font:13px Inter,system-ui,sans-serif;color:#222;overflow:hidden}
+button,textarea{font:inherit}
+#sw{position:fixed;left:10px;top:8px;z-index:5;display:flex;gap:4px;background:#fff;border:1px solid #cfcbc2;border-radius:10px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#sw button{border:0;background:transparent;font:inherit;padding:6px 10px;border-radius:8px;cursor:pointer;color:#444}
+#sw button small{display:block;font-size:10.5px;color:#888}
+#sw button.on{background:#222;color:#fff}#sw button.on small{color:#bbb}
+#stage{position:absolute;inset:56px 10px 10px 10px;display:flex;align-items:flex-start;justify-content:center}
+#shell{position:relative;overflow:hidden;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25);border-radius:8px}
+#shell.phone{border-radius:26px;box-shadow:0 0 0 7px #1c1c1e,0 6px 24px rgba(0,0,0,.35)}
+#shell iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+</style></head><body>
+<div id="sw" role="group" aria-label="Appareil"></div>
+<div id="stage"><div id="shell"><iframe id="f" src="app.html?mini=1" title="Diem"></iframe></div></div>
+<script>
+window.DEMO_OUTER=1;
+// ordinateur = plein écran d'un MacBook Pro 16" (1728 × 1117 px CSS) ; téléphone = HMD XR21 (360 × 806) ; tablette 820 × 1180
+const DEV={mac:['Ordinateur','MacBook Pro 16"',1728,1117],tab:['Tablette','820 px',820,1180],tel:['Téléphone','HMD XR21',360,806]};
+let cur='mac';try{cur=localStorage.getItem('diem.demo.dev')||'mac';if(!DEV[cur])cur='mac'}catch(e){}
+const sw=document.getElementById('sw'),shell=document.getElementById('shell'),f=document.getElementById('f'),stage=document.getElementById('stage');
+sw.innerHTML=Object.entries(DEV).map(([k,[n,s]])=>`<button data-k="${k}">${n}<small>${s}</small></button>`).join('');
+function fit(){const [,,w,h]=DEV[cur],aw=stage.clientWidth,ah=stage.clientHeight,pad=cur==='tel'?14:0,k=Math.min(1,(aw-pad)/w,(ah-pad)/h);
+ f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+k+')';shell.style.width=w*k+'px';shell.style.height=h*k+'px';shell.className=cur==='tel'?'phone':'';
+ sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===cur))}
+sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.k;try{localStorage.setItem('diem.demo.dev',cur)}catch(e){}fit()});
+addEventListener('resize',fit);fit();
+</script>
+<script src="demo-panel.js"></script>
+</body></html>
