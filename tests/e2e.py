@@ -1348,8 +1348,43 @@ def _(c):
     pg.evaluate("()=>{S.settings.liveShift=false;S.unavail=S.unavail.slice(0,1);S.tasks.push(mk({id:'o1',title:'Un',day:today(),est:60,order:5}),mk({id:'o2',title:'Deux',day:today(),est:60,order:6}));const dt=parseYmd(today());dt.setHours(9,0,0,0);setBlock(T('o1'),dt,true);dt.setHours(9,30);setBlock(T('o2'),dt,true);pushOverlaps(today(),T('o1'));save()}"); tick(pg, 300)
     assert hhmm('o1') == '09:00' and hhmm('o2') == '12:00', (hhmm('o1'), hhmm('o2'))
     # passée en « disponible » ce jour-là, l'indisponibilité ne bloque plus
-    pg.evaluate("()=>{S.evMode={'ua-ua1':'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
+    pg.evaluate("()=>{S.evMode={['ua-ua1-'+today()]:'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
     assert hhmm('o1') == '10:30', hhmm('o1')
+    assert not errs, errs; ctx.close()
+
+@test('v3.9 : indisponibilité du jour — rien ne s’y place, activer/désactiver, déplacer, durée, ce jour seulement')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    hhmm = lambda i: st(pg, f"(t=>t&&t.block?new Date(t.block.start).toTimeString().slice(0,5):null)(T('{i}'))")
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'11:00',e:'12:00'}];S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=5;i++)S.tasks.push(mk({id:'q'+i,title:'Q'+i,day:today(),est:60,order:i}));save();go('today');sideTab='cal';render()}"); tick(pg, 500)
+    clash = lambda lo, hi: st(pg, f"S.tasks.filter(t=>t.block&&t.day===today()&&!t.done).filter(t=>{{const a=new Date(t.block.start).getHours()+new Date(t.block.start).getMinutes()/60,b=new Date(t.block.end).getHours()+new Date(t.block.end).getMinutes()/60;return a<{hi}&&b>{lo}}}).map(t=>t.id)")
+    assert clash(11, 12) == [], clash(11, 12)
+    # cliquer la tuile ouvre la fenêtre du jour (pas de bascule muette de toute la série)
+    pg.click('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua'); tick(pg, 200)
+    assert pg.locator('.uasheet').count() == 1
+    # désactiver ce jour : les tâches peuvent s'y placer, et on peut la réactiver (avant : impossible)
+    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    assert st(pg, "Object.keys(S.evMode||{}).join()") == 'ua-ua1-' + st(pg, 'today()')
+    assert clash(11, 12) != [], 'désactivée : une tâche aurait dû venir dedans'
+    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    assert clash(11, 12) == [], clash(11, 12)
+    # déplacer pour ce jour seulement (14 h-15 h) : 11 h se libère, 14 h se bloque, la série garde 11 h-12 h
+    pg.fill('.uasheet [data-uadt="e"]', '15:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 200)
+    pg.fill('.uasheet [data-uadt="s"]', '14:00'); pg.dispatch_event('.uasheet [data-uadt="s"]', 'change'); tick(pg, 600)
+    assert clash(14, 15) == [], clash(14, 15)
+    assert clash(11, 12) != [], 'les heures habituelles se sont libérées'
+    u = st(pg, "S.unavail[0]"); assert u['s'] == '11:00' and u['e'] == '12:00', u
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '14:00', 'e': '15:00'}
+    # le lendemain garde 11 h-12 h
+    assert st(pg, "uaEvents(addDays(today(),1)).map(e=>new Date(e.start.dateTime).getHours())") == [11]
+    # durée plus longue (14 h-16 h), puis retour aux heures habituelles
+    pg.fill('.uasheet [data-uadt="e"]', '16:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 600)
+    assert clash(15, 16) == [], clash(15, 16)
+    pg.click('.uasheet [data-act="uareset"]'); tick(pg, 600)
+    assert st(pg, "S.uaDay['ua1|'+today()]") is None and clash(11, 12) == []
+    # un créneau posé à la main ou un focus terminé ne se pose jamais dedans (règle commune de setRange)
+    pg.evaluate("()=>{const t=T('q1'),dt=parseYmd(today());t.pinned=true;dt.setHours(11,15,0,0);setRange(t,dt,new Date(+dt+3600e3),true);save()}"); tick(pg, 200)
+    assert hhmm('q1') == '12:00', hhmm('q1')
     assert not errs, errs; ctx.close()
 
 @test('v3.4 : logo du menu replié toujours visible après les boutons de volet, icônes à jour')

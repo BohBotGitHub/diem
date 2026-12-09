@@ -262,7 +262,10 @@ document.addEventListener('click',async e=>{
   case'ritapply':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){applyItem(a,b.dataset.k);saveRit();renderRitual()}break}
   case'ritapplyall':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){propItems(a.prop).forEach(it=>applyItem(a,it.k));saveRit();renderRitual();toast('Suggestions appliquées')}break}
   case'ev2task':{const pre=undoSnap(),t=evToTask(b.dataset.eid);if(t){undoCommit(pre,'ev2task');toast('« '+t.title+' » ajouté comme tâche, à son heure · ⌘/Ctrl Z pour annuler')}else toast('Rendez-vous introuvable : actualise l’agenda');break}
-  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=Object.values(gEvents).flat().find(x=>evKey(x)===k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
+  case'uasheet':uaSheet(b.dataset.k);break;
+  case'uatoggle':{const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);S.evMode[k]=ev&&evFree(ev)?'busy':'free';save();render();queueFlow();uaSheet(k);break}
+  case'uareset':{const ev=findEvByKey(b.dataset.k);if(ev&&S.uaDay){delete S.uaDay[ev._ua+'|'+ev._day]}save();render();queueFlow();uaSheet(b.dataset.k);break}
+  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
   case'aisplit':{const t=T(id);if(t)aiSplit(t);break}
   case'modalapply':{if(modalAI){applyItem(modalAI,b.dataset.k);openTask(modalTask)}break}
   case'modalapplyall':{if(modalAI){propItems(modalAI.prop).forEach(it=>applyItem(modalAI,it.k));openTask(modalTask)}break}
@@ -307,6 +310,7 @@ document.addEventListener('change',async e=>{
  const el=e.target,f=el.dataset.f;
  // heures du jour (puce « Il te reste ») : début / fin de cette journée
  if(el.dataset.dh){const d=el.dataset.day,[a,b]=(el.value||'').split(':').map(Number);if(!isNaN(a)){const v=a+(b||0)/60;S.days[d]=Object.assign(S.days[d]||{},el.dataset.dh==='s'?{hs:v,he:typeof (S.days[d]||{}).he==='number'?S.days[d].he:dayHours(d).end}:{he:v,hs:dayHours(d).s});if(flowOn()&&typeof reflow==='function')reflow(d);save();render();toast('Heures du jour : '+hhmm(dayHours(d).s)+' → '+hhmm(dayHours(d).end))}return}
+ if(el.dataset.uadt){const k=el.dataset.k,ev=findEvByKey(k),u=ev&&(S.unavail||[]).find(x=>x.id===ev._ua);if(u&&el.value){S.uaDay=S.uaDay||{};const key=u.id+'|'+ev._day,o=Object.assign({},S.uaDay[key]||{},{[el.dataset.uadt]:el.value});if((o.s||u.s)>=(o.e||u.e)){toast('La fin doit être après le début');uaSheet(k);return}if(o.s===u.s)delete o.s;if(o.e===u.e)delete o.e;if(Object.keys(o).length)S.uaDay[key]=o;else delete S.uaDay[key];save();render();queueFlow();uaSheet(k)}return}
  if(el.hasAttribute('data-ua')){const r=el.closest('[data-uaid]'),u=r&&(S.unavail||[]).find(x=>x.id===r.dataset.uaid);if(u){u[el.dataset.ua]=el.value;save();if(el.dataset.ua!=='label')render()}return}
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
