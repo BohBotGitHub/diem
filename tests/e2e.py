@@ -3598,9 +3598,9 @@ def _(c):
 @test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=1440, h=900)
-    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(today(),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
+    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(monday(today()),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
     pg.evaluate("go('week')"); pg.wait_for_timeout(300)
-    d3 = pg.evaluate("addDays(today(),3)"); d5 = pg.evaluate("addDays(today(),5)")
+    d3 = pg.evaluate("addDays(monday(today()),3)"); d5 = pg.evaluate("addDays(monday(today()),5)")  # jours de la semaine affichée, quel que soit le jour du test
     # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
     pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
     assert pg.evaluate('cur') == d3 and pg.evaluate('view') == 'week'
