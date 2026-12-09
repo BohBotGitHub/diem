@@ -138,7 +138,11 @@ document.addEventListener('click',async e=>{
   case'chadd':S.channels.push({id:uid(),name:'Nouveau catégorie',color:'#'+Math.floor(Math.random()*0xaaaaaa+0x222222).toString(16).padStart(6,'0')});save();render();break;
   case'chdel':S.channels=S.channels.filter(c=>c.id!==id);S.tasks.forEach(t=>{if(t.channel===id)t.channel=null});save();render();break;
   case'unpin':{const t=T(modalTask);if(t){t.pinned=false;save();openTask(t.id)}break}
-  case'notifon':{if(!('Notification' in window)){toast('Ce navigateur ne gère pas les notifications');break}const pm=await Notification.requestPermission();S.settings.notif=pm==='granted';save();render();toast(pm==='granted'?'Notifications activées':'Notifications refusées par le navigateur');break}
+  case'notifon':{const st0=notifState();if(st0!=='off'){notifHelpOpen=true;render();break}
+   const pm=await Notification.requestPermission();
+   // refus : on n'éteint pas le réglage partagé (les autres appareils gardent leurs rappels), on explique comment débloquer
+   if(pm==='granted'){S.settings.notif=true;save();markActive();toast('Notifications activées')}else{notifHelpOpen=true;toast(pm==='denied'?'Notifications bloquées par le navigateur':'Notifications pas encore autorisées')}render();break}
+  case'notifcheck':{const st=notifState();if(st==='blocked'||st==='frame')toast('Toujours bloquées : suis les étapes, puis recharge la page');else if('Notification' in window&&Notification.permission==='granted'){S.settings.notif=true;save();markActive();toast('Notifications activées')}render();break}
   case'notifoff':S.settings.notif=false;save();render();break;
   case'notiftest':{let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(err){n={}}notify('test'+Date.now(),'Diem','Les notifications fonctionnent.',true);break}
   case'dumptasks':dumpToTasks();break;

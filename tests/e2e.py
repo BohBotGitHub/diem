@@ -3626,6 +3626,25 @@ def _(c):
     assert pg.locator('#modal:not(.hidden)').count() == n0
     assert not errs, errs; ctx.close()
 
+@test('Notifications bloquées par le navigateur : Diem le dit et explique comment débloquer')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{window.Notification=function(){};window.Notification.permission='denied';window.Notification.requestPermission=async()=>'denied';S.settings.notif=true;S.settings.lastDev={id:'autre',kind:'téléphone'};save();go('settings')}"); tick(pg, 300)
+    txt = pg.inner_text('#main')
+    assert 'Bloquées par le navigateur' in txt and 'à gauche de l’adresse' in txt, txt[:600]
+    assert pg.locator('#main [data-act="notifon"]').count() == 0
+    # cet appareil ne peut pas sonner : le toucher ne prend pas les rappels du téléphone, et le réglage commun reste allumé
+    pg.mouse.click(700, 5); tick(pg, 100)
+    assert st(pg, 'S.settings.lastDev.id') == 'autre'
+    pg.click('#main [data-act="notifcheck"]'); tick(pg, 200)
+    assert st(pg, 'S.settings.notif') is True
+    # débloqué à la main : « C’est fait, vérifier » active ici
+    pg.evaluate("()=>{window.Notification.permission='granted'}")
+    pg.click('#main [data-act="notifcheck"]'); tick(pg, 200)
+    assert 'Activées' in pg.inner_text('#main') and pg.locator('#main .notifhelp').count() == 0
+    assert st(pg, 'S.settings.lastDev.id') == pg.evaluate("localStorage.getItem('diem.dev')")
+    assert not errs, errs; ctx.close()
+
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
     RESULTS.clear()

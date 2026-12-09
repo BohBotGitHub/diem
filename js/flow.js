@@ -144,7 +144,23 @@ const notifOk=()=>S.settings.notif&&'Notification' in window&&Notification.permi
    Réglages › Notifications : « tous mes appareils » ou « seulement cet appareil ». */
 const devId=(()=>{let v=lsGet('diem.dev');if(!v){v='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);lsSet('diem.dev',v)}return v})();
 const devKind=()=>/Android|iPhone|iPod|Mobi/i.test(navigator.userAgent)?'téléphone':/iPad|Tablet/i.test(navigator.userAgent)?'tablette':'ordinateur';
-function markActive(){const l=S.settings.lastDev;if(l&&l.id===devId)return;S.settings.lastDev={id:devId,kind:devKind(),at:Date.now()};save()}
+// notifications possibles ici ? 'ok' | 'off' (pas activées) | 'blocked' (refusées par le navigateur) | 'frame' (Diem ouverte dans une autre page, ex. la démo) | 'none' (navigateur sans notifications)
+function notifState(){if(!('Notification' in window))return 'none';let fr=false;try{fr=window.top!==window}catch(e){fr=true}if(Notification.permission==='denied')return fr?'frame':'blocked';if(Notification.permission==='granted')return S.settings.notif?'ok':'off';return fr?'frame':'off'}
+// comment débloquer, selon l'appareil (sans jargon)
+function notifHelpHtml(){const st=notifState(),ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),andr=/Android/.test(ua),inst=matchMedia('(display-mode: standalone)').matches,saf=/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Android/.test(ua);
+ if(st==='frame')return `<div class="notifhelp"><b>Ici, les notifications ne peuvent pas s’afficher.</b> Diem est ouverte à l’intérieur d’une autre page (comme la démo), qui les bloque. Ouvre Diem directement, à son adresse habituelle ou depuis son icône, puis clique « Activer ».</div>`;
+ if(st==='none')return `<div class="notifhelp"><b>Ce navigateur ne sait pas afficher de notifications.</b> ${ios?'Sur iPhone, ajoute d’abord Diem à l’écran d’accueil (bouton Partager › « Sur l’écran d’accueil »), puis ouvre-la depuis son icône.':'Ouvre Diem dans Chrome, Edge ou Safari.'}</div>`;
+ if(st!=='blocked')return '';
+ const steps=ios?['Ouvre les <b>Réglages</b> de l’iPhone','<b>Notifications</b> › <b>Diem</b>','Active <b>Autoriser les notifications</b>']
+  :andr&&inst?['Reste appuyé sur l’icône de Diem','<b>Infos sur l’appli</b> › <b>Notifications</b>','Active les notifications, puis reviens ici']
+  :andr?['Touche l’icône à gauche de l’adresse, en haut','<b>Autorisations</b> › <b>Notifications</b>','Choisis <b>Autoriser</b>, puis recharge la page']
+  :saf?['Menu <b>Safari</b> › <b>Réglages</b> › <b>Sites web</b>','<b>Notifications</b> dans la liste de gauche','En face de Diem, choisis <b>Autoriser</b>']
+  :['Clique l’icône à gauche de l’adresse, en haut de la fenêtre'+(inst?' (dans l’appli installée : les trois points en haut › <b>Infos sur l’appli</b>)':''),'En face de <b>Notifications</b>, choisis <b>Autoriser</b>','Recharge la page'];
+ return `<div class="notifhelp"><b>Le navigateur bloque les notifications de Diem sur cet appareil.</b> Diem ne peut pas les débloquer seule : il faut le faire une fois, à la main.<ol>${steps.map(x=>`<li>${x}</li>`).join('')}</ol><button class="sm" data-act="notifcheck">C’est fait, vérifier</button></div>`}
+// le navigateur change l'autorisation (débloquée à la main) : on met l'écran à jour tout seul
+try{navigator.permissions&&navigator.permissions.query({name:'notifications'}).then(p=>{p.onchange=()=>{if(p.state==='granted'&&!S.settings.notif){S.settings.notif=true;save()}render()}}).catch(()=>{})}catch(e){}
+function markActive(){if(!notifOk())return; // un appareil qui ne peut pas sonner ne prend pas les rappels des autres
+ const l=S.settings.lastDev;if(l&&l.id===devId)return;S.settings.lastDev={id:devId,kind:devKind(),at:Date.now()};save()}
 function ringDev(){const s=S.settings,w=s.notifWhere||'last';if(w==='all')return null;const x=w==='one'?s.notifDev:s.lastDev;return x&&x.id?x:null}
 const ringHere=()=>{const x=ringDev();return !x||x.id===devId};
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,markActive,{capture:true,passive:true}));
