@@ -273,8 +273,10 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state;const {dayTasks,today}=window.diem.fn;const t=dayTasks(today())[1];t.subtasks=[{id:'s1',t:'Étape A',d:false},{id:'s2',t:'Étape B',d:false}];window.diem.save()}")
     pg.click('#main .card >> nth=1 >> [data-act="play"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape A'
+    assert pg.locator('#focus .fsteps i').count() == 2 and pg.locator('#focus .fsteps i.cur').count() == 1
     pg.click('[data-act="focussubdone"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape B'
+    assert pg.locator('#focus .fsteps i.d').count() == 1
     pg.keyboard.press('Escape'); tick(pg)
     before = st(pg, "dayTasks(today()).filter(t=>!t.done&&!(S.running&&S.running.taskId===t.id)).map(t=>t.block.start)")
     tick(pg, 70 * 60 * 1000)

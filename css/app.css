@@ -2233,3 +2233,12 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .rtime{width:auto;min-height:32px;font-size:14px;padding:3px 8px}
 .rhint{font-size:13px;margin:0 0 6px}
 .pip .pipsub{font:500 11px/1.3 Figtree,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2,var(--ink));opacity:.85}.pip .pipsubn{display:inline-block;padding:0 5px;border-radius:8px;background:var(--line,rgba(127,127,127,.2));font-weight:600;margin-right:2px}
+
+.focus .fsteps{display:flex;align-items:center;justify-content:center;gap:5px;margin:8px 0 10px}
+.focus .fsteps i{width:26px;height:5px;border-radius:3px;background:var(--line,rgba(127,127,127,.25));transition:background .25s,width .25s}
+.focus .fsteps i.d{background:var(--ok,#4caf7d);opacity:.7}
+.focus .fsteps i.cur{width:44px;background:var(--acc,var(--ink))}
+.focus .fsteps .fstepn{margin-left:6px;font:600 12px Figtree,Inter,sans-serif;color:var(--mute)}
+.focus .fsubtitle{animation:fsubin .3s ease}
+@keyframes fsubin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.focus .fsubtitle{animation:none}}
