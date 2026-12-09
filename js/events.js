@@ -45,6 +45,7 @@ document.addEventListener('click',async e=>{
   case'weekreview':startRitual('weekreview',cur);break;
   case'ritnext':ritNext();break;
   case'ritgo':ritGo(+b.dataset.i);break;
+  case'rithours':if(ritKeep()){ritual.hopen=!ritual.hopen;save();renderRitual()}break;
   case'ritback':ritual.step--;renderRitual();break;
   case'ritauto':{const n=autoBox(ritual.day);toast(n?n+' tâche'+(n>1?'s':'')+' placée'+(n>1?'s':''):'Pas de créneau libre assez long dans tes heures de travail');renderRitual();break}
   case'ritunblock':{const t=T(id);if(t)clearBlock(t);renderRitual();break}
@@ -200,7 +201,7 @@ document.addEventListener('click',async e=>{
   case'rollmenu':rollMenu(id);break;
   case'rolltomorrow':{const t=T(id);if(!t)break;t.roll=0;closeModal();const to=nextFreeDay(t);moveTask(id,to,true);putFront([id],T(id).day);save();render();toast(to===addDays(today(),1)?'Reportée à demain':asked===addDays(today(),1)?'Demain est plein : reportée au '+fmtDay(to,{weekday:'long',day:'numeric'}):'Déplacée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));break}
   case'rolldrop':deleteTask(id);closeModal();render();toast('Tâche supprimée');break;
-  case'energy':{const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
+  case'energy':{if(ritual&&ritual.type==='plan'&&!ritKeep())break;const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
   case'setjob':{const dd=b.dataset.d;S.days[dd]=S.days[dd]||{};if(b.dataset.v==='auto'){delete S.days[dd].job;delete S.days[dd].js;delete S.days[dd].je}else{const j0=jobOf(dd);S.days[dd].job=b.dataset.v||'';if(b.dataset.v&&j0&&j0.auto){S.days[dd].js=j0.s;S.days[dd].je=j0.e}}save();render();queueFlow();if(ritual)renderRitual();break}
   case'setwhere':if(b.dataset.tg){ficheSet(b.dataset.tg,'where',b.dataset.v||'');break}{const t=T(id);if(t){t.where=b.dataset.v||'';save();render();openTask(id)}break}
   case'addposcycle':{const o=['bottom','top','auto'],k=o[(o.indexOf(S.settings.addPos||'bottom')+1)%3];S.settings.addPos=k;save();if(ad){adKeep();renderAdd()}else dayMenu();break}
@@ -338,6 +339,7 @@ document.addEventListener('change',async e=>{
   }
   save();render();if(['day','time','recur','recn','recdom','recdow','est','due'].includes(f))openTask(t.id);return;
  }
+ if(el.dataset.rh&&ritual){if(ritKeep())save();return}
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
  if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}if(k==='notifWhere'){const v=el.value;if(v==='here'){S.settings.notifWhere='one';S.settings.notifDev={id:devId,kind:devKind()}}else if(v!=='one')S.settings.notifWhere=v;save();render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}

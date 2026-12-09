@@ -279,7 +279,8 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.click('[data-act="plan"] >> nth=0')
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert pg.inner_text('.rsteps .on') == 'Prêt'
     # v3.0 : plus d'appel automatique du Génie, on le demande à l'étape
     assert pg.locator('.aibox .pitem').count() == 0
     pg.click('[data-act="ritai"]'); pg.wait_for_timeout(500)
@@ -288,11 +289,10 @@ def _(c):
     # v3.0.3 : plus de réouverture automatique au rechargement ; « Reprendre » rouvre le rituel (au premier onglet, comme demandé), réponses gardées
     assert pg.locator('#modal:not(.hidden) .rsteps').count() == 0
     pg.click('#main .head [data-act="plan"]'); pg.wait_for_timeout(300)
-    assert pg.inner_text('.rsteps .on') == 'Heures'
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
-    assert pg.inner_text('.rsteps .on') == 'Estimer'
+    assert pg.inner_text('.rsteps .on') == 'Choisir'
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
+    assert pg.inner_text('.rsteps .on') == 'Prêt'
     pg.click('[data-act="ritapplyall"]'); pg.wait_for_timeout(200)
-    for _ in range(2): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
     pg.fill('[data-intent]', 'Avancer'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
     assert st(pg, 'S.days[today()].planned') is True and st(pg, 'S.days[today()].intent') == 'Avancer'
     assert not errs, errs; ctx.close()
@@ -300,17 +300,16 @@ def _(c):
 @test('Rituel du soir : report à demain et note')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.click('[data-act="daymenu"]'); pg.click('.menu [data-act="shutdown"]'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    pg.click('[data-act="mvday"]'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    pg.fill('[data-note]', 'Bonne journée'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    assert st(pg, "S.tasks.filter(t=>t.day===addDays(today(),1)).length") == 3
-    assert st(pg, 'S.days[today()].note') == 'Bonne journée'
+    pg.click('[data-act="daymenu"]'); pg.click('.menu [data-act="shutdown"]'); pg.wait_for_timeout(200)
+    pg.fill('[data-note]', 'Bonne journée')
     # 7/12 : en terminant la clôture, tout ce qui reste passe à demain (comme le report automatique), sans revenir au prochain lancement
     pg.evaluate("()=>{const t0=today();S.tasks.push(window.diem.fn.newTask?window.diem.fn.newTask({title:'Reste',day:t0}):Object.assign({},S.tasks[0],{id:'rest1',title:'Reste',day:t0,done:false,block:null}))}")
     left = st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).map(t=>t.id)")
     assert left, 'rien à reporter dans le test'
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert st(pg, 'S.days[today()].note') == 'Bonne journée'
     assert st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).length") == 0
+    assert st(pg, "S.tasks.filter(t=>t.day===addDays(today(),1)).length") == len(left)
     assert all(st(pg, f"S.tasks.find(t=>t.id==='{i}').day") == d(1) for i in left)
     assert st(pg, "unrollOver()") == 0, 'le retour automatique ne doit pas les ramener'
     assert not errs, errs; ctx.close()
@@ -719,7 +718,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
     assert 'retard' not in pg.inner_text('#main')
     pg.click('[data-act="plan"] >> nth=0'); tick(pg, 200)
-    assert pg.locator('#sheet .quote blockquote').count() == 1, 'citation du matin absente'
+    pg.click('[data-act="rithours"]'); tick(pg, 100)
     pg.fill('[data-rh="e"]', '17:30'); pg.click('[data-act="ritnext"]'); tick(pg, 400)
     assert st(pg, "S.days[today()].he") == 17.5
     assert st(pg, "dayTasks(today()).length") == 3, 'rien ne doit glisser pendant le rituel'
@@ -733,12 +732,10 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()].he=23;S.tasks.push(Object.assign({},S.tasks[0],{id:'old',title:'Vieille tâche',day:f.addDays(f.today(),-1),prio:'',roll:3,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
     t = st(pg, "S.tasks.find(t=>t.id==='old')"); assert t['day'] == d() and t['roll'] == 4
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
-    if 'Ce qui revient' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
-    assert 'Vieille tâche' in pg.inner_text('#sheet') and pg.locator('#sheet .rrow.hot [data-act="phare"]').count() == 1
+    assert 'Vieille tâche' in pg.inner_text('#sheet') and pg.locator('#sheet .rrow.hot').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150)
     assert pg.locator('#sheet .rrow.hot').count() == 1
-    pg.click('[data-act="ritnext"]'); tick(pg, 100); pg.click('[data-act="ritnext"]'); tick(pg, 100)
     assert pg.locator('#sheet .quote').count() == 1, 'citation du soir absente'
     pg.keyboard.press('Escape'); tick(pg, 100)
     pg.click('#main .rollm'); tick(pg, 150)
@@ -746,19 +743,16 @@ def _(c):
     t = st(pg, "S.tasks.find(t=>t.id==='old')"); assert t['day'] == d(1) and t['roll'] == 0
     assert not errs, errs; ctx.close()
 
-@test('Rituel : repousser en glissant vers Demain, 3 jours, semaine prochaine, Backlog')
+@test('Rituel du matin : retirer une tâche (Plus tard) ou la remettre d’un rond')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.click('[data-act="plan"] >> nth=0')
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    assert pg.locator('#sheet .pzone').count() == 4
     first = st(pg, "dayTasks(today())[0].id")
-    pg.locator(f'#sheet [data-drag="task|{first}"]').drag_to(pg.locator('#sheet .pzone >> nth=1')); pg.wait_for_timeout(200)
-    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") == d(3)
-    second = st(pg, "dayTasks(today())[0].id")
-    pg.locator(f'#sheet [data-drag="task|{second}"]').drag_to(pg.locator('#sheet .pzone >> nth=3')); pg.wait_for_timeout(200)
-    assert st(pg, f"S.tasks.find(t=>t.id==='{second}').day") is None
-    assert pg.locator('#sheet .pzone').count() == 4, 'le rituel doit rester ouvert'
+    pg.locator(f'#sheet .rpick[data-id="{first}"]').click(); pg.wait_for_timeout(200)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") is None
+    pg.locator(f'#sheet .rpick[data-id="{first}"]').click(); pg.wait_for_timeout(200)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") == d()
+    assert not pg.locator('#modal').get_attribute('class').count('hidden'), 'le rituel doit rester ouvert'
     assert not errs, errs; ctx.close()
 
 OLD = """localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false},channels:[{id:'o1',name:'Perso',color:'#2f9e6a',cal:'pro@group'},{id:'o2',name:'Ménage',color:'#888'},{id:'o3',name:'Déménagement',color:'#c90'}],
@@ -817,14 +811,13 @@ def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()]=Object.assign(S.days[f.today()]||{},{he:23});S.tasks.push(Object.assign({},S.tasks[0],{id:'y1',title:'Hier pas faite',day:f.addDays(f.today(),-1),prio:'',roll:0,block:null,done:false}));S.tasks.push(Object.assign({},S.tasks[0],{id:'y2',title:'Reste ce soir',day:f.today(),prio:'',roll:0,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
-    if 'Hier pas faite' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
     row = pg.locator('#sheet .rrow', has_text='Hier pas faite')
-    assert row.locator('.chk').count() == 1 and row.locator('.btns [data-act="ritdone"]').count() == 0
-    row.locator('.chk').click(); tick(pg, 300)
+    assert row.locator('[data-act="ritdone"]').count() == 1
+    row.locator('[data-act="ritdone"]').click(); tick(pg, 300)
     assert st(pg, "S.tasks.find(t=>t.id==='y1').done") is True
     assert not pg.locator('#modal').get_attribute('class').count('hidden'), 'le rituel doit rester ouvert'
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150)
     pg.locator('#sheet .rrow', has_text='Reste ce soir').locator('.chk').click(); tick(pg, 300)
     assert st(pg, "S.tasks.find(t=>t.id==='y2').done") is True
     assert not errs, errs; ctx.close()
@@ -865,7 +858,7 @@ def _(c):
 @test('Un rituel rouvert repart toujours du premier onglet')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    for ty in ('shutdown', 'plan'):
+    for ty in ('weekplan', 'plan'):
         pg.evaluate(f"()=>startRitual('{ty}',window.diem.fn.today())"); tick(pg, 150)
         pg.click('[data-act="ritnext"]'); tick(pg, 150)
         pg.click('[data-act="close"] >> nth=-1'); tick(pg, 150)
@@ -928,6 +921,7 @@ def _(c):
     assert st(pg, "whereOf(T('mD'))") == 'home' if st(pg, "!!node('c-menage')") else True
     # interface : choix dans le rituel du matin et lieu dans la tâche
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.click('#sheet [data-act="setjob"][data-v="watch"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job") == 'watch' and pg.locator('#sheet [data-jh="s"]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
@@ -957,6 +951,7 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state;S.days[window.diem.fn.today()].job=''}")
     p = plan(); assert p['gA'] == '10:00' and p['gB'] == '10:30', p
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.click('#sheet [data-act="setjob"][data-v="auto"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job===undefined") is True and pg.locator('#sheet .jobseg').count() == 1
     assert not errs, errs; ctx.close()
@@ -1001,11 +996,12 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.fill('[data-rh="e"]', '20:00')
-    pg.click('#sheet .rtab[data-i="4"]'); tick(pg, 150)
-    assert st(pg, "ritual.step") == 4 and st(pg, "S.days[today()].he") == 20
+    pg.click('#sheet .rtab[data-i="1"]'); tick(pg, 150)
+    assert st(pg, "ritual.step") == 1 and st(pg, "S.days[today()].he") == 20
     pg.click('#sheet .rtab[data-i="0"]'); tick(pg, 150)
-    pg.fill('[data-rh="e"]', '06:00'); pg.click('#sheet .rtab[data-i="2"]'); tick(pg, 150)
+    pg.fill('[data-rh="e"]', '06:00'); pg.click('#sheet .rtab[data-i="1"]'); tick(pg, 150)
     assert st(pg, "ritual.step") == 0, 'des heures invalides ne doivent pas laisser partir'
     assert not errs, errs; ctx.close()
 
@@ -1920,7 +1916,7 @@ def _(c):
     pg.locator('[data-act="aiapply"]').first.click(); pg.wait_for_timeout(150)
     assert st(pg, "S.habits.some(h=>h.name==='Piano 5 min')") and not st(pg, "S.tasks.some(t=>t.title==='Acheter un pupitre')")
     # rituel du matin, étape « Choisir » : section « Le Génie propose »
-    pg.evaluate("()=>{startRitual('plan',today());ritual.step=2;renderRitual()}"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>{startRitual('plan',today());ritual.step=0;renderRitual()}"); pg.wait_for_timeout(200)
     assert 'Le Génie propose' in pg.inner_text('#sheet') and 'Acheter un pupitre' in pg.inner_text('#sheet')
     pg.click('#sheet [data-act="cxapply"]'); pg.wait_for_timeout(150)
     assert st(pg, "S.tasks.some(t=>t.title==='Acheter un pupitre'&&t.day===today())") and 'Le Génie propose' not in pg.inner_text('#sheet')

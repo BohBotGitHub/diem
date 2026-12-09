@@ -634,17 +634,11 @@ form.add:focus-within .addhint{display:block}
 :root:not([data-theme=light]) .overalert{background:#3a2416;color:#ffc59a}
 }
 :root[data-theme=dark] .overalert{background:#3a2416;color:#ffc59a}
-.pzones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px;position:sticky;top:0;z-index:2;background:var(--panel);padding:4px 0}
-.pzone{border:1.5px dashed var(--line);border-radius:10px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:2px;transition:background .12s,border-color .12s}
-.pzone b{font-size:14px}
-.pzone small{font-size:12px;color:var(--mute)}
-.pzone.over{border-color:var(--acc);background:var(--acc2)}
 .pzhint{font-size:13px;margin:0 0 4px}
 .rrow.drg{cursor:grab}
 .rrow.drg .grip{color:var(--mute);margin-right:4px;letter-spacing:-2px;user-select:none}
 .rrow.dragging{opacity:.4}
 @media (max-width:640px){
-.pzones{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* icônes sur les actions */
 button.hasic{display:inline-flex;align-items:center;gap:7px}
@@ -2230,3 +2224,18 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .rowgap{margin-top:12px}
 #main h2.sech,.sech{font-size:18px;margin:var(--gap-sec) 0 6px}
 #main h2.sech.first,.sech.first{margin-top:8px}
+
+/* Rituels v3.9 : matin en 2 écrans, soir en 1 écran */
+.rsteps.one{display:none}
+.rhead{justify-content:space-between;align-items:center}
+.rhours{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--acc2);color:var(--acc-strong);border:0;border-radius:10px;padding:8px 12px;margin:0 0 8px}
+.rhours.open{display:block;background:transparent;padding:0}
+.rhours u{margin-left:auto;font-size:13px}
+.rhours svg{width:18px;height:18px;flex:none}
+.rrow .rgrow{flex:1 1 140px;min-width:0}
+.rrow .rgrow small{display:block}
+.rpick{width:22px;height:22px;min-height:22px}
+.rpick.on{background:var(--acc);border-color:var(--acc)}
+.rstar{border:0;background:transparent;padding:0;min-height:32px;width:32px;font-size:20px;color:var(--acc);flex:none}
+.rtime{width:auto;min-height:32px;font-size:14px;padding:3px 8px}
+.rhint{font-size:13px;margin:0 0 6px}
