@@ -108,7 +108,7 @@ form.add input{background:var(--panel);border-style:dashed}
 .wcol{background:var(--panel2);border-radius:13px;display:flex;flex-direction:column;gap:8px;min-height:300px}
 .wcol.today{box-shadow:inset 0 0 0 2px var(--acc)}
 .wcol.sel:not(.today){box-shadow:inset 0 0 0 2px var(--line,var(--acc2))}
-.wcol h3{display:flex;justify-content:space-between;gap:6px;cursor:pointer}
+.wcol h3{display:flex;justify-content:space-between;gap:6px}
 .wcol h3 small{font-weight:500}
 .wcol .ctitle{font-size:13.5px}
 .wcol .cmeta{font-size:11.5px}
@@ -634,17 +634,11 @@ form.add:focus-within .addhint{display:block}
 :root:not([data-theme=light]) .overalert{background:#3a2416;color:#ffc59a}
 }
 :root[data-theme=dark] .overalert{background:#3a2416;color:#ffc59a}
-.pzones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px;position:sticky;top:0;z-index:2;background:var(--panel);padding:4px 0}
-.pzone{border:1.5px dashed var(--line);border-radius:10px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:2px;transition:background .12s,border-color .12s}
-.pzone b{font-size:14px}
-.pzone small{font-size:12px;color:var(--mute)}
-.pzone.over{border-color:var(--acc);background:var(--acc2)}
 .pzhint{font-size:13px;margin:0 0 4px}
 .rrow.drg{cursor:grab}
 .rrow.drg .grip{color:var(--mute);margin-right:4px;letter-spacing:-2px;user-select:none}
 .rrow.dragging{opacity:.4}
 @media (max-width:640px){
-.pzones{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* icônes sur les actions */
 button.hasic{display:inline-flex;align-items:center;gap:7px}
@@ -1435,7 +1429,7 @@ details.mmore .grid2{margin-top:8px}
 .mpill{height:44px}
 .mpill input[type=date]{width:118px}
 }
-/* v2.1 — Semaine lisible : 7 jours visibles, tuiles compactes (titre + durée) */
+/* Plusieurs jours : colonnes de tuiles compactes (titre + durée), qui défilent de côté */
 .week{gap:8px!important}
 .wcol{padding:8px!important;min-width:0}
 .wcol h3{font-size:14px}
@@ -1446,21 +1440,10 @@ details.mmore .grid2{margin-top:8px}
 .wcol .card .chk{width:16px;height:16px;flex:none}
 .wcol .evrow.mini{font-size:11.5px}
 .wcol .addform input,.wcol form input{font-size:13px}
-/* téléphone : un jour par écran, on glisse d'un jour à l'autre */
-@media (max-width:760px){
-.week{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:86vw;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
-.wcol{scroll-snap-align:start}
-.wcol .card .cmeta{display:flex!important}
-.wcol .card .ctitle{font-size:15px;-webkit-line-clamp:3}
-}
-.week{grid-template-columns:repeat(7,minmax(0,1fr))!important}
 .wcol .card{align-items:flex-start}
 .wcol .card .cbody{min-width:0;flex:1}
 .wcol .card .ctitle{-webkit-line-clamp:3;overflow-wrap:anywhere}
 .wcol .card .pflag{width:11px;height:11px;margin-right:2px;vertical-align:-1px}
-@media (max-width:760px){
-.week{grid-template-columns:none!important}
-}
 /* sous-tâches : poignée au doigt (comme les tuiles) */
 .sgrip{display:none}
 @media (pointer:coarse){
@@ -2006,7 +1989,11 @@ section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--ac
 .wcol .evrow.mini{background:var(--ev);color:var(--evi);border:0;box-shadow:inset 3px 0 0 color-mix(in srgb,var(--evi) 55%,transparent);padding:3px 8px 3px 11px;font-size:12px}
 .wcol .evrow.mini .evt{font-variant-numeric:tabular-nums;color:color-mix(in srgb,currentColor 62%,transparent);font-weight:400}
 /* Semaine : une colonne ne descend jamais sous 112 px ; s'il manque de place, on fait défiler les jours (comme au téléphone) */
-@media (min-width:761px){.week{grid-template-columns:repeat(7,minmax(112px,1fr))!important;scroll-snap-type:x proximity}.wcol{scroll-snap-align:start}}
+/* Plusieurs jours : --mn colonnes visibles (2 à 5 selon la largeur), les autres défilent de côté sans fin */
+.week{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--mn,3) - 1)*8px)/var(--mn,3));scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.wcol{scroll-snap-align:start}
+.multibtn.on{color:var(--acc)}
+@media (max-width:767px){.multibtn{display:none}}
 /* tuile au téléphone (liste de moins de 520 px) : durée et ▶ empilés à droite, le titre garde la place */
 .card .ctime .play{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
 @container (max-width:520px){
@@ -2230,3 +2217,19 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .rowgap{margin-top:12px}
 #main h2.sech,.sech{font-size:18px;margin:var(--gap-sec) 0 6px}
 #main h2.sech.first,.sech.first{margin-top:8px}
+
+/* Rituels v3.9 : matin en 2 écrans, soir en 1 écran */
+.rsteps.one{display:none}
+.rhead{justify-content:space-between;align-items:center}
+.rhours{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--acc2);color:var(--acc-strong);border:0;border-radius:10px;padding:8px 12px;margin:0 0 8px}
+.rhours.open{display:block;background:transparent;padding:0}
+.rhours u{margin-left:auto;font-size:13px}
+.rhours svg{width:18px;height:18px;flex:none}
+.rrow .rgrow{flex:1 1 140px;min-width:0}
+.rrow .rgrow small{display:block}
+.rpick{width:22px;height:22px;min-height:22px}
+.rpick.on{background:var(--acc);border-color:var(--acc)}
+.rstar{border:0;background:transparent;padding:0;min-height:32px;width:32px;font-size:20px;color:var(--acc);flex:none}
+.rtime{width:auto;min-height:32px;font-size:14px;padding:3px 8px}
+.rhint{font-size:13px;margin:0 0 6px}
+.pip .pipsub{font:500 11px/1.3 Figtree,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2,var(--ink));opacity:.85}.pip .pipsubn{display:inline-block;padding:0 5px;border-radius:8px;background:var(--line,rgba(127,127,127,.2));font-weight:600;margin-right:2px}

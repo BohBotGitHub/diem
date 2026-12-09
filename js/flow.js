@@ -133,7 +133,7 @@ function planFlow(d){
 function queueFlow(){if(inFlow||!flowOn())return;clearTimeout(flowQ);flowQ=setTimeout(runFlow,60)}
 function runFlow(){
  if(!flowOn())return;inFlow=true;let n=0;
- try{n+=rollOver();n+=scheduleDue();const t0=today(),days=new Set([t0,addDays(t0,1)]);if(cur>t0)days.add(cur);if(view==='week'){const w=monday(cur);for(let i=0;i<7;i++){const x=addDays(w,i);if(x>=t0)days.add(x)}}if(layout==='cal')bigDays().forEach(x=>{if(x>=t0)days.add(x)});for(const d of days)n+=planFlow(d)}
+ try{n+=rollOver();n+=scheduleDue();const t0=today(),days=new Set([t0,addDays(t0,1)]);if(cur>t0)days.add(cur);if(multiOn()){for(let i=0;i<7;i++){const x=addDays(cur,i);if(x>=t0)days.add(x)}}if(layout==='cal')bigDays().forEach(x=>{if(x>=t0)days.add(x)});for(const d of days)n+=planFlow(d)}
  finally{inFlow=false}
  if(n){persist();if(!rz&&!drag)render()}
 }

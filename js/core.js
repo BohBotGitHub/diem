@@ -136,10 +136,10 @@ if(!S.seeded){
 }
 
 /* ---------- état d'interface ---------- */
-const VIEWS=['today','week','dump','habits','backlog','review','objectives','stats','projects','settings','tree'];
+const VIEWS=['today','dump','habits','backlog','review','objectives','stats','projects','settings','tree'];
 // JOUR SÉLECTIONNÉ = `cur`, partagé : toute vue qui choisit un jour ou une tâche datée appelle pickDay(d) ; le volet agenda (viewCal/renderSide) et la Semaine l'écoutent
 let sideFocusId=null;
-function pickDay(d,id){if(!d)return;sideFocusId=id||null;if(d===cur){if(sideFocusId&&typeof renderSide==='function')renderSide();return}cur=d;document.querySelectorAll('.wcol[data-day]').forEach(c=>c.classList.toggle('sel',c.dataset.day===d));if(view==='today')render();else if(typeof renderSide==='function')renderSide()}
+function pickDay(d,id){if(!d)return;sideFocusId=id||null;if(d===cur){if(sideFocusId&&typeof renderSide==='function')renderSide();return}cur=d;document.querySelectorAll('.wcol[data-day]').forEach(c=>c.classList.toggle('sel',c.dataset.day===d));if(view==='today'&&multiOn()){window.__mcur=d;renderSide()}else if(view==='today')render();else if(typeof renderSide==='function')renderSide()}
 let view='today',cur=today(),sideTab='cal',modalTask=null,ritual=null,focusOn=null,focusSub=null,drag=null,dragSched=false,scrolledCal='',lastDay=today();
 let gEvents={},gLoading={};
 const todo={lists:null,listId:S.settings.todoList||null,tasks:{},loading:false,tLoading:false};
