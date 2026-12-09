@@ -24,6 +24,8 @@ function pathOf(id){const out=[];let n=node(id),g=0;while(n&&g++<6){out.unshift(
 const pillarOf=id=>pathOf(id)[0]||null;
 const domainOf=id=>pathOf(id)[1]||null;
 // libellé affiché : « Domaine › Catégorie » (ou le nom seul d'un pilier / domaine / ancien catégorie)
+// libellé de catégorie en deux teintes (domaine en couleur, catégorie en encre) : tuiles et fiches, une seule règle
+function nodeLabelHtml(id){const p=pathOf(id);if(p.length<3)return esc(nodeLabel(id));return `<span class="clab"><span class="cpar">${esc(p[1].name)}</span><span class="csep"> › </span><span class="cleaf">${esc(p[p.length-1].name)}</span></span>`}
 function nodeLabel(id){const p=pathOf(id);if(!p.length)return '';if(p.length>=3)return p[1].name+' › '+p[p.length-1].name;return p[p.length-1].name}
 // couleurs : le pilier donne la teinte, chaque domaine une nuance, la catégorie hérite de son domaine
 const shadeHex=(hex,k)=>{const n=parseInt(String(hex||'#888888').slice(1),16),cl=v=>Math.max(0,Math.min(255,v+k));return '#'+[n>>16,(n>>8)&255,n&255].map(v=>cl(v).toString(16).padStart(2,'0')).join('')};
@@ -159,7 +161,25 @@ function treeFixes(){
  S.fixes=S.fixes||{};let ch=false;
  if(!S.fixes.jardin){S.fixes.jardin=1;const j=node('c-jardin');if(j&&/jardin/i.test(j.name)){S.tasks.forEach(t=>{if(t.channel==='c-jardin'){t.channel=/tont|tond/.test(norm(t.title))?'c-routines':'d-foyer';ch=true}});(S.archive||[]).forEach(a=>{if(a.c==='c-jardin')a.c=/tont|tond/.test(norm(a.t))?'c-routines':'d-foyer'});S.channels=S.channels.filter(c=>c.id!=='c-jardin');ch=true}}
  if(!S.fixes.demarches){S.fixes.demarches=1;if(node('d-gestion')&&!node('c-demarches')){S.channels.push({id:'c-demarches',name:'Courses & démarches',key:'demarches',lvl:2,parent:'d-gestion',o:kids('d-gestion').length});ch=true}}
+ if(treeRescue())ch=true;
  if(ch){treeColors();save()}
+}
+// Rattrapage (9/12) : une catégorie de l'arbre de base disparue SANS que Jonathan l'ait supprimée (suppression volontaire = S.fixes['del-id']) est recréée,
+// et seules les tâches / routines / modèles / historique sans catégorie que sa règle de mots-clés désigne y retournent. Rien d'autre n'est touché.
+function treeRescue(){
+ S.fixes=S.fixes||{};if(!hasTree())return false;let ch=false;
+ const base=buildTree().filter(n=>n.lvl===2),gone=[];
+ for(const n of base){if(node(n.id)||S.fixes['del-'+n.id]||(S.merged||{})[n.id]||!node(n.parent))continue;
+  S.channels.push({id:n.id,name:n.name,key:n.key,lvl:2,parent:n.parent,o:kids(n.parent).length});
+  if(S.deleted)delete S.deleted['channels:'+n.id];gone.push(n.id);ch=true}
+ if(!gone.length)return ch;
+ const back=(x,get,set)=>{if(get(x))return;const r=ruleFor(x.title!==undefined?x.title:(x.t!==undefined?x.t:x.name));if(r&&gone.includes(r)){set(x,r);S.fixes['rescue-'+r]=(S.fixes['rescue-'+r]||0)+1}};
+ S.tasks.forEach(t=>back(t,x=>x.channel,(x,r)=>{x.channel=r;x.catAuto=1;if(x.block&&typeof pushBlock==='function')try{pushBlock(x)}catch(e){}}));
+ (S.archive||[]).forEach(a=>back(a,x=>x.c,(x,r)=>{x.c=r}));
+ (S.recurring||[]).forEach(r=>back(r,x=>x.channel,(x,c)=>{x.channel=c}));
+ (S.habits||[]).forEach(h=>back(h,x=>x.channel,(x,c)=>{x.channel=c}));
+ for(const tp of S.templates||[])for(const i of tp.items||[])back(i,x=>x.channel,(x,c)=>{x.channel=c});
+ return true;
 }
 function ensureTree(){
  const old=S.channels.some(c=>c.lvl===undefined);
@@ -245,7 +265,7 @@ function nodeAdd(parentId){
  if(n.lvl===2)n.key='';S.channels.push(n);treeColors();save();return n;
 }
 function nodeDel(id){
- const n=node(id);if(!n||!n.lvl)return;
+ const n=node(id);if(!n||!n.lvl)return;S.fixes=S.fixes||{};S.fixes['del-'+id]=1;
  const ids=new Set([id,...S.channels.filter(c=>c.parent===id).map(c=>c.id)]);
  S.tasks.forEach(t=>{if(ids.has(t.channel)){t.channel=n.parent;if(t.block)pushBlock(t)}});(S.archive||[]).forEach(a=>{if(ids.has(a.c))a.c=n.parent});
  (S.recurring||[]).forEach(r=>{if(ids.has(r.channel))r.channel=n.parent});

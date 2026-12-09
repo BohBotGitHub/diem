@@ -92,7 +92,7 @@ function hbCard(h){
   ${hbWeekGrid(h)}</div>`}
 function viewHabits(){
  const hs=habits();
- return `<div class="head"><div><h1>Habitudes & routines</h1><div class="sub">De toutes petites étapes, un jour après l’autre. Un jour manqué ne remet pas tout à zéro.</div></div><div class="acts">${(S.habits||[]).length?genieBtn('habits',null,'Ajuster'):''}<button class="pri" data-act="hbnew">${ico('plus')} Nouvelle habitude</button></div></div>
+ return `${pageHead({t:'Habitudes & routines',sub:'De toutes petites étapes, un jour après l’autre. Un jour manqué ne remet pas tout à zéro.',acts:`${(S.habits||[]).length?genieBtn('habits',null,'Ajuster'):''}<button class="pri" data-act="hbnew">${ico('plus')} Nouvelle habitude</button>`})}
  ${(()=>{const h=structSugHtml(['habit']);return h?`<div class="sugrow"><span class="mute">Suggestions</span>${h}</div>`:''})()}
  ${hs.length?`<div class="hblist" data-sort="hab">${hs.map(hbCard).join('')}</div>`:`<div class="empty"><p><b>Aucune habitude pour l’instant.</b></p><p class="mute">Commence petit : une seule habitude, facile à tenir. Tu pourras l’alléger ou la mettre en pause pendant la revue de la semaine.</p><button class="pri" data-act="hbnew">Créer ma première habitude</button></div>`}
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
@@ -170,7 +170,7 @@ function hbLighten(id){const h=H(id);if(!h)return;let msg='';
 function hbStatsHtml(){
  const hs=habits();if(!hs.length)return '';
  const W=260,Hh=44;
- return `<h2 style="font-size:18px;margin:28px 0 6px">Habitudes : force sur 3 mois</h2><div class="hbstat">${hs.map(h=>{const s=hbForceSeries(h,92);if(!s.length)return '';
+ return `<h2 class="sech">Habitudes : force sur 3 mois</h2><div class="hbstat">${hs.map(h=>{const s=hbForceSeries(h,92);if(!s.length)return '';
   const n=s.length,pts=s.map(([,v],i)=>`${(n>1?i/(n-1):1)*W},${Hh-v/100*Hh}`).join(' ');
   return `<div class="hbsrow" style="--hc:${esc(hbColor(h))}">${hbIcon(h.icon)}<span class="hbsn">${esc(h.name)}</span><svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" preserveAspectRatio="none" aria-label="Force de ${esc(h.name)}"><polyline points="0,${Hh} ${pts} ${W},${Hh}" class="area"/><polyline points="${pts}" class="ln"/></svg><b>${hbForce(h)} %</b><small>série ${hbStreakLabel(h)}</small></div>`}).join('')}</div>`}
 

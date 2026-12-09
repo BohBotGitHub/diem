@@ -75,6 +75,8 @@ const IC={
 };
 const ico=n=>n==='lamp'?LAMP_SVG.replace('class="logo glogo"','class="logo glogo ic"'):IC[n]?`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`:'';
 // action → icône (selon data-act, et data-to pour les déplacements)
+// LE bouton Fermer (croix de la table d'icônes) : fenêtres, tiroirs, détails, panneau de l'Arbre, barre de sélection. Sa place se règle par le conteneur (css « Fermer »), jamais par une classe propre.
+function closeBtn(act='close',o={}){const t=o.t||'Fermer'+(act==='close'?' (Échap)':'');return `<button class="xclose" data-act="${act}"${o.k!==undefined?` data-k="${o.k}"`:''}${o.v?` data-v="${o.v}"`:''} title="${t}" aria-label="${t.replace(/ \(Échap\)/,'')}">${ico('x')}</button>`}
 function icoFor(b){
  const a=b.dataset.act,to=b.dataset.to;
  if(['sheetmv','mv'].includes(a))return to==='backlog'?'tray':'next';

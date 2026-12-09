@@ -66,14 +66,27 @@ async function ensureRange(from,to,force){
  }catch(e){days.forEach(d=>gEvents[d]=gEvents[d]||[]);gErr=/insufficient|scope|permission|403/i.test(e.message)?'Autorisation Agenda manquante':e.message;toast('Google Agenda : '+gErr)}
  finally{delete gLoading[k];render()}
 }
-const evKey=e=>e.recurringEventId||e.id;
+// une indisponibilité se règle jour par jour : sa clé contient la date (« ua-ID-2026-12-09 »), jamais toute la série
+const evKey=e=>e._ua?e.id:(e.recurringEventId||e.id);
 const evFree=e=>{const m=(S.evMode||{})[evKey(e)];return m?m==='free':e.transparency==='transparent'};
 // « journeeTask » : marque historique des créneaux posés par Diem dans Google Agenda, gardée pour reconnaître les anciens
 const isMine=e=>!!(e.extendedProperties&&e.extendedProperties.private&&e.extendedProperties.private.journeeTask);
 // indisponibilités récurrentes réglées dans Diem : vues comme des rendez-vous occupés (agenda, planification, temps libre, Génie)
 const UA_DAYS=[['1','L'],['2','M'],['3','M'],['4','J'],['5','V'],['6','S'],['0','D']];
+// réglage d'un seul jour (S.uaDay['ID|date'] = {s,e}) : déplacer ou changer la durée sans toucher à la série ; la désactiver ce jour-là = « disponible » (S.evMode)
+const uaDayOf=(id,d)=>(S.uaDay||{})[id+'|'+d]||null;
 function uaEvents(d){const L=S.unavail||[];if(!L.length)return[];const wd=String(parseYmd(d).getDay()),at=hm=>{const[h,m]=(hm||'0:0').split(':').map(Number),x=parseYmd(d);x.setHours(h||0,m||0,0,0);return x.toISOString()};
- return L.filter(u=>(u.days||[]).includes(wd)&&u.s&&u.e&&u.e>u.s&&!(S.uaSkip||{})[u.id+'|'+d]).map(u=>({id:'ua-'+u.id+'-'+d,recurringEventId:'ua-'+u.id,summary:u.label||'Indisponible',start:{dateTime:at(u.s)},end:{dateTime:at(u.e)},_cid:'diem-ua',_cal:'Indisponibilités',_ua:u.id}))}
+ const out=[];for(const u of L){if(!(u.days||[]).includes(wd))continue;const o=uaDayOf(u.id,d)||{},s=o.s||u.s,e=o.e||u.e;if(!(s&&e&&e>s))continue;
+  out.push({id:'ua-'+u.id+'-'+d,recurringEventId:'ua-'+u.id,summary:u.label||'Indisponible',start:{dateTime:at(s)},end:{dateTime:at(e)},_cid:'diem-ua',_cal:'Indisponibilités',_ua:u.id,_day:d})}
+ return out}
+// retrouve un rendez-vous (ou une indisponibilité du jour) par sa clé
+function findEvByKey(k){if(/^ua-.+-\d{4}-\d\d-\d\d$/.test(k)){const e=uaEvents(k.slice(-10)).find(x=>x.id===k);if(e)return e}return Object.values(gEvents).flat().find(x=>evKey(x)===k)||null}
+// fenêtre d'une indisponibilité pour CE jour seulement : activer / désactiver, déplacer, changer la durée
+function uaSheet(k){const e=findEvByKey(k);if(!e||!e._ua)return;const f=evFree(e),hh=x=>{const a=new Date(x);return String(a.getHours()).padStart(2,'0')+':'+String(a.getMinutes()).padStart(2,'0')},ch=!!uaDayOf(e._ua,e._day);
+ showModal(`<div class="rit tsheet uasheet">${closeBtn()}<h2>${esc(e.summary)}</h2><p class="mute sheetsub">Ce jour seulement : les autres jours ne changent pas.</p>
+ <div class="menu"><button data-act="uatoggle" data-k="${esc(k)}">${f?'Réactiver : Diem ne place rien dessus':'Désactiver : les tâches peuvent s’y placer'}</button></div>
+ <div class="row" style="flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0"><label>Début<input type="time" step="300" data-uadt="s" data-k="${esc(k)}" value="${hh(e.start.dateTime)}"></label><span style="padding-bottom:8px">→</span><label>Fin<input type="time" step="300" data-uadt="e" data-k="${esc(k)}" value="${hh(e.end.dateTime)}"></label></div>
+ ${ch?`<div class="menu"><button data-act="uareset" data-k="${esc(k)}">Remettre les heures habituelles</button></div>`:''}</div>`)}
 // premier début libre à partir de « start » pour une durée « dur » (ms), hors indisponibilités (sauf celles passées en « disponible »)
 function uaClear(start,dur){let ns=+start,hit=null;const L=uaEvents(ymd(new Date(ns))).filter(e=>!evFree(e)).map(e=>[+new Date(e.start.dateTime),+new Date(e.end.dateTime),e.summary]);
  for(let g=0;g<20;g++){const h=L.find(([a,b])=>ns<b&&ns+dur>a);if(!h)break;ns=h[1];hit=h[2]}return{at:ns,hit}}
@@ -109,6 +122,8 @@ async function pushBlock(t){
  finally{delete gPend[t.id];if(gDirty[t.id]){delete gDirty[t.id];pushBlock(t)}}
 }
 function setRange(t,start,end,noRender){
+ // règle commune : aucune tâche (hors rendez-vous Google, terminée ou en cours) ne se pose dans une indisponibilité, quel que soit le chemin
+ if(!t.evId&&!t.done&&!(typeof runningTask==='function'&&runningTask()===t)){const dur=+end-+start,r=uaClear(start,dur);if(r.at!==+start){start=new Date(r.at);end=new Date(r.at+dur)}}
  t.block={start:start.toISOString(),end:end.toISOString(),gcalId:t.block&&t.block.gcalId||null,cal:t.block&&t.block.cal||null,title:t.title};
  t.day=ymd(start);save();if(!noRender)render();
  return pushBlock(t);

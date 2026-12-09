@@ -1,6 +1,6 @@
 // Diem — vue « Arbre » (diagramme radial éditable), sélecteur de catégorie, suppression avec transfert
 let treeFocus=null,treeSel=null,treeMode=null,tvPrevView=null;
-const isNarrow=()=>window.innerWidth<760;
+const isNarrow=()=>window.innerWidth<=760;
 /* ---------- disposition radiale ---------- */
 function treeLayout(){
  const R=[0,92,190,280];
@@ -65,8 +65,8 @@ function tvPanel(){
  if(!n)return `<div class="tvp tvpmini"><span class="mute">Clique un nom pour le modifier</span><button class="sm" data-act="tvaddpil">+ Pilier</button></div>`;
  const path=pathOf(n.id),act=S.tasks.filter(t=>!t.done&&pathOf(t.channel).some(x=>x.id===n.id)).length,done=allDone().filter(x=>pathOf(x.c).some(p=>p.id===n.id)).length;
  const inh=n.lvl===0?'Agenda par défaut':'Hérite : '+(()=>{const c=nodeCal(n.parent);const g=gCals&&gCals.find(x=>x.id===c);return g?g.name:'agenda par défaut'})();
- const cal=gCals?`<label>Agenda Google<select data-ncal="${esc(n.id)}"><option value="">${esc(inh)}</option>${gCals.filter(c=>c.write).map(c=>`<option value="${esc(c.id)}" ${n.cal===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:`<p class="mute" style="font-size:13px">${gTok()?(loadCals().then(()=>{if(view==='tree')render()}),'Chargement des agendas…'):'Connecte Google pour choisir un agenda.'}</p>`;
- return `<div class="tvp"><button class="tvpx" data-act="tvclose" title="Fermer" aria-label="Fermer">×</button><small class="mute">${LVL[n.lvl]}${path.length>1?' · '+path.slice(0,-1).map(p=>esc(p.name)).join(' › '):''}</small>
+ const cal=gCals?`<label>Agenda Google<select data-ncal="${esc(n.id)}"><option value="">${esc(inh)}</option>${gCals.filter(c=>c.write).map(c=>`<option value="${esc(c.id)}" ${n.cal===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:`<p class="mute note">${gTok()?(loadCals().then(()=>{if(view==='tree')render()}),'Chargement des agendas…'):'Connecte Google pour choisir un agenda.'}</p>`;
+ return `<div class="tvp">${closeBtn('tvclose')}<small class="mute">${LVL[n.lvl]}${path.length>1?' · '+path.slice(0,-1).map(p=>esc(p.name)).join(' › '):''}</small>
  <div class="tvrow">${n.lvl===0?`<label class="cdot" style="--c:${esc(n.color)}" title="Changer la couleur"><input type="color" data-nc="${esc(n.id)}" value="${esc(n.color)}" aria-label="Couleur de ${esc(n.name)}"></label>`:`<span class="dot" style="--c:${esc(n.color)}"></span>`}<input class="tvname" data-nn="${esc(n.id)}" value="${esc(n.name)}" aria-label="Nom"></div>
  ${n.lvl===2?`<label>Raccourci à la saisie<div class="tvkey"><span>#</span><input data-nk="${esc(n.id)}" value="${esc(n.key||'')}" placeholder="ex. natation" aria-label="Raccourci"></div></label>`:''}
  ${cal}
@@ -80,12 +80,12 @@ function tvPanel(){
  </div></div>`;
 }
 function viewTree(){
- if(!hasTree())return `<div class="head"><div><h1>Arbre des catégories</h1></div></div><div class="empty">Tes tâches utilisent encore les anciennes catégories Sunsama.<br><button class="pri" data-act="treeask" style="margin-top:10px">Passer à l’arbre</button></div>`;
+ if(!hasTree())return `${pageHead({t:'Arbre des catégories'})}<div class="empty">Tes tâches utilisent encore les anciennes catégories Sunsama.<br><button class="pri" data-act="treeask" style="margin-top:10px">Passer à l’arbre</button></div>`;
  const mode=treeMode||'map';
  const tabs=`<div class="seg tvtabs"><button class="sm${!treeFocus?' on':''}" data-act="tvfocus" data-id="">Tout</button>${pillars().map(p=>`<button class="sm${treeFocus&&pillarOf(treeFocus)&&pillarOf(treeFocus).id===p.id?' on':''}" data-act="tvfocus" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><i class="pdot"></i>${esc(p.name)}</button>`).join('')}</div>`;
  const rn=refineCands().length,refine=rn?`<button class="sm tvrefine" data-act="refine" ${aiOn()?`title="${rn} tâche${rn>1?'s':''} à classer ou rangée${rn>1?'s':''} seulement dans un domaine : le Génie propose une catégorie"`:'disabled title="Ajoute ta clé Claude dans Réglages"'}>${ico('wand')}<span>${rn} à classer · Affiner</span></button>`:'';
  const modeSeg=`<div class="seg tvmodes"><button class="sm${mode==='map'?' on':''}" data-act="tvmode" data-m="map">Diagramme</button><button class="sm${mode==='list'?' on':''}" data-act="tvmode" data-m="list">Liste</button></div>`;
- return `<div class="head tvhead"><div><h1>Arbre</h1></div></div>
+ return `${pageHead({t:'Arbre',cls:'tvhead'})}
  <div class="tvbar">${tabs}<span class="sp"></span>${refine}${modeSeg}</div>
  ${dupBanner()}
  ${mode==='map'?`<div class="tvwrap"><div class="tvmap"><div class="tvzoom" role="group" aria-label="Zoom du diagramme"><button data-act="tvz" data-v="out" title="Dézoomer" aria-label="Dézoomer">−</button><b>100 %</b><button data-act="tvz" data-v="in" title="Zoomer" aria-label="Zoomer">+</button><button data-act="tvz" data-v="fit" title="Tout voir" aria-label="Tout voir">⤢</button></div>${treeSvg()}<p class="tvleg"><span>(3)</span> = tâches en cours · cercle pointillé = arbre replié · molette ou pincement pour zoomer, glisser pour déplacer</p></div>${tvPanel()}</div>`:`<div class="tvlist">${tvList()}</div>`}`;
@@ -103,6 +103,7 @@ function nodeDelAsk(id){
  const sub=new Set([id,...S.channels.filter(c=>pathOf(c.id).some(p=>p.id===id)).map(c=>c.id)]);
  const ts=S.tasks.filter(t=>sub.has(t.channel)),ar=(S.archive||[]).filter(a=>sub.has(a.c)),kidsN=sub.size-1;
  const doDel=to=>{
+  S.fixes=S.fixes||{};sub.forEach(i=>{S.fixes['del-'+i]=1});
   S.tasks.forEach(t=>{if(sub.has(t.channel)){t.channel=to||null;if(t.block)pushBlock(t)}});(S.archive||[]).forEach(a=>{if(sub.has(a.c))a.c=to||null});
   (S.recurring||[]).forEach(r=>{if(sub.has(r.channel))r.channel=to||null});(S.templates||[]).forEach(tp=>(tp.items||[]).forEach(i=>{if(sub.has(i.channel))i.channel=to||null}));
   S.channels=S.channels.filter(c=>!sub.has(c.id));if(sub.has(treeSel))treeSel=null;if(sub.has(treeFocus))treeFocus=null;treeColors();save();closeModal();closePicker();render();

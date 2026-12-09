@@ -74,9 +74,11 @@ function go(v){
 }
 
 /* ---------- modale ---------- */
+// LE cadre des menus d'un élément (tâche, projet, habitude, sous-tâche, sélection) : croix, titre, sous-titre, liste. Un changement de cadre se fait ici.
+function menuSheet(o){return `<div class="rit tsheet${o.cls?' '+o.cls:''}">${closeBtn()}<h2>${o.titre}</h2>${o.sub?`<p class="mute sheetsub">${o.sub}</p>`:''}<div class="menu">${o.menu}</div></div>`}
 function showModal(html){const was=$('#modal').classList.contains('hidden');$('#sheet').innerHTML=html;
  // toujours une façon visible de fermer (téléphone surtout)
- if(!$('#sheet').querySelector('.sheetx,[data-act="close"]'))$('#sheet').insertAdjacentHTML('afterbegin','<button class="x mclose" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button>');
+ if(!$('#sheet').querySelector('.xclose,[data-act="close"]'))$('#sheet').insertAdjacentHTML('afterbegin',closeBtn());
  $('#modal').classList.remove('hidden');iconize($('#sheet'));
  // le bouton « retour » du téléphone ferme la fenêtre au lieu de quitter l'appli
  if(was&&!navigator.webdriver){try{history.pushState({m:1},'')}catch(e){}}}
@@ -116,7 +118,7 @@ function ficheHtml(v,tg,x){
  return `<div class="fiche${x.cls?' '+x.cls:''}" data-tg="${tg}">${x.kicker?`<div class="fkick">${x.kicker}</div>`:''}<div class="mhead"><textarea class="mtitle" data-f="title" rows="1" aria-label="Titre"${x.ph?` placeholder="${esc(x.ph)}"`:''}>${esc((isT?v.title:tplTitle(v))||'')}</textarea>${x.genie||''}<button class="x" data-act="close" aria-label="Fermer">×</button></div>
  ${x.top||''}
  ${mbar?`<div class="mbar">${mbar}</div>`:''}
- ${on('cat')?`<div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" ${A} style="--c:${esc(c?c.color:'var(--line)')}">${c?`<span class="chip l${c.lvl}">${esc(nodeLabel(v.channel))}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>`:''}
+ ${on('cat')?`<div class="mcat"><button type="button" class="catbtn" title="${tfl('cat')}" data-act="pickcatm" ${A} style="--c:${esc(c?c.color:'var(--line)')}">${c?`<span class="chip l${c.lvl}">${nodeLabelHtml(v.channel)}</span>`:'<span class="mute">Choisir une catégorie…</span>'}<span class="mute">Changer</span></button></div>`:''}
  ${more.length?`<details class="mmore"${x.open?' open':''}><summary>Plus : ${more.map(k=>tfl(k).toLowerCase()).join(', ')}</summary><div class="grid2">
  ${showProj?`<label>${tfl('proj')}<select data-f="proj"><option value="">Aucun</option>${(S.projects||[]).filter(p=>!p.done||p.id===v.proj).map(p=>`<option value="${esc(p.id)}" ${p.id===v.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
  ${x.recur||''}
@@ -135,7 +137,7 @@ function openTask(id){
  const recur=hb?`<label>${tfl('recur')}${modelLinkHtml(t)}</label>`:`<label>${tfl('recur')}<select data-f="recur"><option value="">Jamais</option>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${r&&r.rule===k?'selected':''}>${v}</option>`).join('')}</select></label>${recRhythmHtml(r,k=>`data-f="rec${k}"`)}${r?`<label>Place dans la journée<select data-f="recpos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>${modelLinkHtml(t)}</label>`:''}`;
  showModal(ficheHtml(t,'task:'+t.id,{
   genie:genieBtn('task',t.id,'Préparer'),
-  when:`<label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Plus tard</button>`:'<span class="mute" style="font-size:13px">Dans Plus tard</span>'}</label>
+  when:`<label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Plus tard</button>`:'<span class="mute note">Dans Plus tard</span>'}</label>
   <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>`,
   recur,actual:`<label>${tfl('actual')} (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>`,
   open:!!(t.proj||r||hb||t.where||actualSec(t)),subsExtra:aiOn()?modalAIHtml(t):'',
@@ -194,7 +196,7 @@ const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
 // zones où glisser une tâche pour la repousser (rituel du matin)
 function pushZones(d){
  const z=DAYMOVES(d).slice(1);
- return `<div class="pzones" aria-label="Glisse une tâche ici pour la repousser">${z.map(([to,l])=>`<div class="pzone" data-drop="push" data-pz="${to}"><b>${l}</b>${to!=='backlog'?`<small>${fmtDay(to,{weekday:'short',day:'numeric',month:'short'})}</small>`:'<small>sans date</small>'}</div>`).join('')}</div>`;
+ return `<div class="pzones" aria-label="Glisse une tâche ici pour la repousser">${z.map(([to,l])=>`<div class="pzone" data-drop="push" data-pz="${to}"><b>${l}</b>${to!=='backlog'?`<small>${fmtDay(to,{weekday:'short',day:'numeric',month:'short'})}</small>`:'<small>backlog</small>'}</div>`).join('')}</div>`;
 }
 function renderRitual(){try{renderRitual0()}catch(e){console.error(e);showModal(`<div class="rit"><h2>Le rituel n’a pas pu s’afficher</h2><p class="lead">Une erreur l’a bloqué : <code>${esc(e.message||String(e))}</code></p><p class="mute">Envoie ce message à Claude pour qu’il corrige.</p><div class="row" style="justify-content:flex-end"><button data-act="close">Fermer</button></div></div>`)}}
 function renderRitual0(){
@@ -368,7 +370,7 @@ function renderFocus(){
  el.classList.remove('hidden');el.classList.add('lamp');
  const sb=focusSub&&t.subtasks.find(x=>x.id===focusSub),nd=(t.subtasks||[]).filter(x=>x.d).length;
  el.innerHTML=`<div class="fwrap"><div class="ftop">${c?`<span class="chip" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''}<span class="ftopacts"><button class="sm ghost" data-act="focusmin" title="Réduire (Échap) : le minuteur continue, une pastille permet de revenir">${ico('minimize')}<span class="fl">Réduire</span></button><button class="sm ghost" data-act="focusclose" title="Quitter le focus" aria-label="Quitter le focus">${ico('x')}<span class="fl">Quitter</span></button></span></div>
- <div class="fhead">${sb?`<div class="fsub">${esc(t.title)} · sous-tâche ${t.subtasks.indexOf(sb)+1}/${t.subtasks.length}</div><h1 class="ftitle">${esc(sb.t)}</h1>`:`<h1 class="ftitle">${esc(t.title)}</h1>`}</div>
+ <div class="fhead">${sb?`<div class="fsub">${esc(t.title)}</div><div class="fsteps" role="img" aria-label="Sous-tâche ${t.subtasks.indexOf(sb)+1} sur ${t.subtasks.length}">${t.subtasks.map(x=>`<i class="${x.d?'d':x===sb?'cur':''}"></i>`).join('')}<span class="fstepn">${t.subtasks.indexOf(sb)+1}/${t.subtasks.length}</span></div><h1 class="ftitle fsubtitle">${esc(sb.t)}</h1>`:`<h1 class="ftitle">${esc(t.title)}</h1>`}</div>
  <div class="fhero">
  <div class="ftimer"><div class="flamp">${lampSvg(t,run)}</div>
   <div class="finfo"><div class="fclockrow">${focusEdit===t.id?`<input class="fclock fedit" data-fedit="${t.id}" value="${Math.floor(actualSec(t)/60)}" inputmode="numeric" aria-label="Temps passé en minutes (ou 1h20)" title="Minutes, ou 1h20">`:`<button class="fclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-live="focus" data-act="timeredit" data-id="${t.id}" title="Cliquer pour corriger le temps">${clock(actualSec(t))}</button>`}</div>
@@ -388,7 +390,7 @@ async function focusPip(id,auto){
  if(!pipOk()){if(!auto)toast('La fenêtre flottante marche dans Chrome ou Edge, sur ordinateur');return}
  const t=T(id);if(!t)return;pipId=id;
  if(!pipWin){
-  try{pipWin=await documentPictureInPicture.requestWindow({width:260,height:96})}catch(e){pipWin=null;if(!auto)toast('Fenêtre flottante refusée par le navigateur');return}
+  try{pipWin=await documentPictureInPicture.requestWindow({width:260,height:100})}catch(e){pipWin=null;if(!auto)toast('Fenêtre flottante refusée par le navigateur');return}
   const d=pipWin.document;[...document.documentElement.attributes].forEach(a=>d.documentElement.setAttribute(a.name,a.value));
   [...document.styleSheets].forEach(ss=>{try{const st=d.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');d.head.appendChild(st)}catch(e){if(ss.href){const l=d.createElement('link');l.rel='stylesheet';l.href=ss.href;d.head.appendChild(l)}}});
   d.title='Diem · focus';
@@ -397,16 +399,20 @@ async function focusPip(id,auto){
    else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
    else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
    else if(b.dataset.pa==='back'){window.focus();if(!focusOn&&!pipNext){focusOn=tt.id;focusMin=null;renderFocus();render()}}});
+  d.addEventListener('pointerdown',markActive,true); // la fenêtre flottante compte comme « utilisé »
   pipWin.addEventListener('pagehide',()=>{pipWin=null});
  }
  pipRender();
 }
+// sous-tâche en cours : celle du focus, sinon la première non cochée
+function curSub(t){const a=t.subtasks||[];return a.find(x=>x.id===focusSub)||a.find(x=>!x.d)||null}
+function pipSubHtml(t){const sb=curSub(t);if(!sb)return'';const a=t.subtasks,i=a.indexOf(sb)+1;return`<div class="pipsub" title="${esc(sb.t)}"><span class="pipsubn">${i}/${a.length}</span> ${esc(sb.t)}</div>`}
 function pipClose(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null}
 function pipRender(){if(!pipWin)return;const t=T(pipId);if(!t||t.done){pipClose();return}const run=S.running&&S.running.taskId===t.id;
  pipWin.document.body.className='pipbody';
  if(pipNext&&!focusOn&&focusNext&&focusNext.next===t.id){pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">Suivante : ${esc(t.title)}</div><div class="pipmain"><button class="pipb pri" data-pa="next" aria-label="Lancer le focus" title="Lancer le focus">${ico('play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`;return}
  pipNext=false;
- pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
+ pipWin.document.body.innerHTML=`<div class="focus lamp pip"><div class="piptitle" title="${esc(t.title)}">${esc(t.title)}</div>${pipSubHtml(t)}<div class="pipmain"><button class="fchk" data-pa="done" aria-label="Cocher : tâche terminée" title="Terminée">${FCHK}</button><div class="pipclock${t.est&&actualSec(t)>=t.est*60?' over':''}" data-pl="clock">${clock(actualSec(t))}</div><button class="pipb${run?'':' pri'}" data-pa="timer" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${ico(run?'pause':'play')}</button><button class="pipb" data-pa="back" aria-label="Revenir à Diem" title="Revenir à Diem">${ico('open')}</button></div></div>`}
 function pipTick(){if(!pipWin||pipNext)return;const t=T(pipId);if(!t){pipClose();return}const c=pipWin.document.querySelector('[data-pl="clock"]');if(c){c.textContent=clock(actualSec(t));c.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
 
 /* ---------- boucle d'une seconde ---------- */

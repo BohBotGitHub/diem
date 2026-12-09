@@ -3,7 +3,11 @@
 let toastT;
 let toastFn=null;
 function toast(msg,act,fn){if(!act&&typeof msg==='string'&&/⌘\/Ctrl Z pour annuler/.test(msg)){msg=msg.replace(/\s*·?\s*⌘\/Ctrl Z pour annuler/,'');act='Annuler';fn=()=>undoPop()}const el=$('#toast');el.textContent=msg;toastFn=act&&fn?fn:null;if(toastFn){const b=document.createElement('button');b.className='tact';b.dataset.act='toastact';b.textContent=act;el.appendChild(b)}el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('show');toastFn=null},toastFn?7000:3200)}
+// téléphone : volet de droite ouvert → un toucher n'importe où dans la page le ferme, sans déclencher ce qu'on a touché
+document.addEventListener('click',e=>{if(innerWidth>760||drag||!document.body.classList.contains('side-open'))return;const t=e.target;if(!t.closest||t.closest('#side')||(!$('#modal').classList.contains('hidden')&&t.closest('#modal')))return;e.preventDefault();e.stopImmediatePropagation();document.body.classList.remove('side-open')},true);
 document.addEventListener('click',async e=>{
+ // jour sélectionné : toucher une colonne de la Semaine ou une tâche datée (hors agenda) met le volet agenda sur ce jour
+ {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day&&view!=='today')pickDay(t.day)}}
  const nv=e.target.closest('#nav [data-view]');if(nv){if(nv.dataset.view==='add'){if(!$('#modal').classList.contains('hidden'))closeModal();openAdd(cur);return}if(nv.dataset.view==='today')cur=today();go(nv.dataset.view);return}
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
@@ -33,7 +37,7 @@ document.addEventListener('click',async e=>{
   case'mantrakeep':S.settings.mantra='keep';save();render();toast('Mantra gardé');break
   case'mantraoff':S.settings.mantra='off';save();render();toast('Mantra retiré (Réglages pour le remettre)');break
   case'gotoday':{const s=cur>today()?-1:1;cur=today();render();daySlide(s);break}
-  case'openday':cur=b.dataset.day;go('today');break;
+  case'openday':pickDay(b.dataset.day);go('today');break;
   case'express':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('express',cur);break;
   case'plan':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('plan',cur);break;
   case'shutdown':if(!$('#modal').classList.contains('hidden')&&!ritual)$('#modal').classList.add('hidden');startRitual('shutdown',cur>today()?today():cur);break;
@@ -132,11 +136,15 @@ document.addEventListener('click',async e=>{
   case'refine':{if(!aiOn())break;b.disabled=true;b.textContent='Le Génie range…';try{refineProp=await aiRefine((a,n)=>{b.textContent=`Le Génie range… ${a}/${n}`});if(!refineProp.length&&!refineLeft.length){toast('Plus rien à ranger');render()}else showModal(refineHtml())}catch(err){toast('Génie : '+err.message);render()}break}
   case'refineok':{const skip=new Set([...document.querySelectorAll('[data-refine]')].filter(x=>!x.checked).map(x=>x.dataset.refine));const n=applyRefine(skip);closeModal();render();toast(n+' tâches rangées');break}
   case'chadd':S.channels.push({id:uid(),name:'Nouveau catégorie',color:'#'+Math.floor(Math.random()*0xaaaaaa+0x222222).toString(16).padStart(6,'0')});save();render();break;
-  case'chdel':S.channels=S.channels.filter(c=>c.id!==id);S.tasks.forEach(t=>{if(t.channel===id)t.channel=null});save();render();break;
+  case'chdel':S.fixes=S.fixes||{};S.fixes['del-'+id]=1;S.channels=S.channels.filter(c=>c.id!==id);S.tasks.forEach(t=>{if(t.channel===id)t.channel=null});save();render();break;
   case'unpin':{const t=T(modalTask);if(t){t.pinned=false;save();openTask(t.id)}break}
-  case'notifon':{if(!('Notification' in window)){toast('Ce navigateur ne gère pas les notifications');break}const pm=await Notification.requestPermission();S.settings.notif=pm==='granted';save();render();toast(pm==='granted'?'Notifications activées':'Notifications refusées par le navigateur');break}
+  case'notifon':{const st0=notifState();if(st0!=='off'){notifHelpOpen=true;render();break}
+   const pm=await Notification.requestPermission();
+   // refus : on n'éteint pas le réglage partagé (les autres appareils gardent leurs rappels), on explique comment débloquer
+   if(pm==='granted'){S.settings.notif=true;save();markActive();toast('Notifications activées')}else{notifHelpOpen=true;toast(pm==='denied'?'Notifications bloquées par le navigateur':'Notifications pas encore autorisées')}render();break}
+  case'notifcheck':{const st=notifState();if(st==='blocked'||st==='frame')toast('Toujours bloquées : suis les étapes, puis recharge la page');else if('Notification' in window&&Notification.permission==='granted'){S.settings.notif=true;save();markActive();toast('Notifications activées')}render();break}
   case'notifoff':S.settings.notif=false;save();render();break;
-  case'notiftest':{let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(err){n={}}notify('test'+Date.now(),'Diem','Les notifications fonctionnent.');break}
+  case'notiftest':{let n;try{n=JSON.parse(lsGet('diem.notified')||'{}')}catch(err){n={}}notify('test'+Date.now(),'Diem','Les notifications fonctionnent.',true);break}
   case'dumptasks':dumpToTasks();break;
   case'dumpai':dumpSort();break;
   case'dictate':dictate();break;
@@ -200,6 +208,7 @@ document.addEventListener('click',async e=>{
   case'subopen':{if(subOpen.has(id))subOpen.delete(id);else subOpen.add(id);lsSet('diem.subopen',JSON.stringify([...subOpen].filter(x=>T(x))));render();break}
   case'tvclose':treeSel=null;render();break;
   case'blsort':lsSet('diem.blsort',b.dataset.v);render();break;
+  case'blsched':lsSet('diem.blsched',blSchedOn()?'off':'on');render();break;
   case'mselact':mselAct(b.dataset.v);break;
   case'projpick':projPick([id]);break;
   case'selmany':closeModal();mselReset(b.dataset.k);lpMode=true;msel.add(id);mselAnchor=id;renderMsel();toast('Touche d’autres éléments pour les ajouter à la sélection');break;
@@ -248,7 +257,10 @@ document.addEventListener('click',async e=>{
   case'ritapply':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){applyItem(a,b.dataset.k);saveRit();renderRitual()}break}
   case'ritapplyall':{const a=ritual&&ritual.ai&&ritual.ai[ritual.step];if(a){propItems(a.prop).forEach(it=>applyItem(a,it.k));saveRit();renderRitual();toast('Suggestions appliquées')}break}
   case'ev2task':{const pre=undoSnap(),t=evToTask(b.dataset.eid);if(t){undoCommit(pre,'ev2task');toast('« '+t.title+' » ajouté comme tâche, à son heure · ⌘/Ctrl Z pour annuler')}else toast('Rendez-vous introuvable : actualise l’agenda');break}
-  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=Object.values(gEvents).flat().find(x=>evKey(x)===k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
+  case'uasheet':uaSheet(b.dataset.k);break;
+  case'uatoggle':{const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);S.evMode[k]=ev&&evFree(ev)?'busy':'free';save();render();queueFlow();uaSheet(k);break}
+  case'uareset':{const ev=findEvByKey(b.dataset.k);if(ev&&S.uaDay){delete S.uaDay[ev._ua+'|'+ev._day]}save();render();queueFlow();uaSheet(b.dataset.k);break}
+  case'evtoggle':{if(e.target.closest('a'))break;const k=b.dataset.k;S.evMode=S.evMode||{};const ev=findEvByKey(k);const cur0=ev?evFree(ev):false;S.evMode[k]=cur0?'busy':'free';save();render();queueFlow();toast(cur0?'Marqué occupé':'Disponible : les tâches du jour viennent s’y placer');break}
   case'aisplit':{const t=T(id);if(t)aiSplit(t);break}
   case'modalapply':{if(modalAI){applyItem(modalAI,b.dataset.k);openTask(modalTask)}break}
   case'modalapplyall':{if(modalAI){propItems(modalAI.prop).forEach(it=>applyItem(modalAI,it.k));openTask(modalTask)}break}
@@ -293,6 +305,7 @@ document.addEventListener('change',async e=>{
  const el=e.target,f=el.dataset.f;
  // heures du jour (puce « Il te reste ») : début / fin de cette journée
  if(el.dataset.dh){const d=el.dataset.day,[a,b]=(el.value||'').split(':').map(Number);if(!isNaN(a)){const v=a+(b||0)/60;S.days[d]=Object.assign(S.days[d]||{},el.dataset.dh==='s'?{hs:v,he:typeof (S.days[d]||{}).he==='number'?S.days[d].he:dayHours(d).end}:{he:v,hs:dayHours(d).s});if(flowOn()&&typeof reflow==='function')reflow(d);save();render();toast('Heures du jour : '+hhmm(dayHours(d).s)+' → '+hhmm(dayHours(d).end))}return}
+ if(el.dataset.uadt){const k=el.dataset.k,ev=findEvByKey(k),u=ev&&(S.unavail||[]).find(x=>x.id===ev._ua);if(u&&el.value){S.uaDay=S.uaDay||{};const key=u.id+'|'+ev._day,o=Object.assign({},S.uaDay[key]||{},{[el.dataset.uadt]:el.value});if((o.s||u.s)>=(o.e||u.e)){toast('La fin doit être après le début');uaSheet(k);return}if(o.s===u.s)delete o.s;if(o.e===u.e)delete o.e;if(Object.keys(o).length)S.uaDay[key]=o;else delete S.uaDay[key];save();render();queueFlow();uaSheet(k)}return}
  if(el.hasAttribute('data-ua')){const r=el.closest('[data-uaid]'),u=r&&(S.unavail||[]).find(x=>x.id===r.dataset.uaid);if(u){u[el.dataset.ua]=el.value;save();if(el.dataset.ua!=='label')render()}return}
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
@@ -324,7 +337,7 @@ document.addEventListener('change',async e=>{
  }
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
- if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
+ if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}if(k==='notifWhere'){const v=el.value;if(v==='here'){S.settings.notifWhere='one';S.settings.notifDev={id:devId,kind:devKind()}}else if(v!=='one')S.settings.notifWhere=v;save();render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
  if(el.hasAttribute('data-tips')){lsSet('diem.tips',el.checked?'on':'off');renderTip();return}
  if(el.dataset.sheetday){const t=T(el.dataset.sheetday);if(t&&el.value&&t.day!==el.value){const pre=undoSnap();closeModal();moveTask(t.id,el.value,true);undoCommit(pre,'sheetmv');save();render();toast('Déplacée au '+fmtDay(T(t.id).day||el.value,{weekday:'long',day:'numeric',month:'short'})+' · ⌘/Ctrl Z pour annuler')}return}
  if(el.dataset.sheettime){const t=T(el.dataset.sheettime);if(t&&el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day);save();closeModal();render();toast('Heure fixée à '+el.value)}return}
@@ -348,7 +361,7 @@ document.addEventListener('change',async e=>{
 
 /* ---------- glisser-déposer ---------- */
 function calMinute(z,y){const r=z.getBoundingClientRect();let m=calGeom().st*60+(y-r.top)/PX*60;m=Math.round(m/15)*15;return Math.max(calGeom().st*60,Math.min(24*60-15,m))}
-document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(!c)return;drag=c.dataset.drag;try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}
+document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(!c)return;drag=c.dataset.drag;dragSched=c.classList.contains('blsched');try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}
  // la tuile reste bien visible sous la souris : copie nette (pas l'original estompé) comme image de glissement
  try{const r=c.getBoundingClientRect(),g=c.cloneNode(true);g.classList.add('dragimg');{const id=(c.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){g.classList.add('dragmulti');g.setAttribute('data-n',msel.size)}}g.style.width=r.width+'px';document.body.appendChild(g);e.dataTransfer.setDragImage(g,Math.min(e.clientX-r.left,r.width-10),Math.min(e.clientY-r.top,r.height-6));setTimeout(()=>g.remove(),0)}catch(err){}
  lvStart(c);requestAnimationFrame(()=>{c.classList.add('dragging');const id=drag.split('|')[1];if(drag.startsWith('task|')&&msel.size>1&&msel.has(id))msel.forEach(x=>document.querySelectorAll(`#main .card[data-id="${x}"]`).forEach(k=>k.classList.add('dragging')))})});
@@ -430,7 +443,7 @@ document.addEventListener('drop',async e=>{
  if(src[0]!=='todo'&&msel.size>1&&msel.has(t.id)){const grp=mselOrdered([...msel]);msel.clear();renderMsel();return dropGroup(grp,z,dz,e)}
  if(dz==='cal'){const dd=z.dataset.day||cur,dt=parseYmd(dd);dt.setMinutes(calMinute(z,e.clientY));t.pinned=true;if(t.day!==dd)t.order=nextOrder(dd);const p=setBlock(t,dt,true);syncOrder(dd);save();render();await p;return}
  if(z.dataset.pz){const to=z.dataset.pz;moveTask(t.id,to);toast(to==='backlog'?'Dans Plus tard':'Repoussée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));if(ritual)renderRitual();return}
- if(dz==='backlog'){if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée dans Plus tard')}else render();return}
+ if(dz==='backlog'){if(dragSched&&$('#main').contains(z)){dragSched=false;render();toast('Toujours planifiée : menu › Plus tard pour lui retirer sa date');return}if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée dans Plus tard')}else render();return}
  if(dz.startsWith('proj:')){projDrop([t],z,dz.slice(5),e);return}
  if(dz.startsWith('day:')){
   const day=dz.slice(4),hit=z.querySelector('.card.dropbefore,.card.dropafter')||e.target.closest('.card:not(.lvcol)')||((z.dataset.drop||'').startsWith('day:')&&(nearCard(z,e.clientY)||{}).c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&!e.target.closest('.card')&&!hit.classList.contains('dropbefore')&&nearCard(z,e.clientY)&&nearCard(z,e.clientY).cls==='dropafter')),before=hit;document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
@@ -469,7 +482,7 @@ async function dropGroup(grp,z,dz,e){
 const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
 function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
-function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<720){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
+function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<=760){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
 setInterval(renderTip,20000);setTimeout(renderTip,1500);
 function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today'&&view!=='week')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
 function closePop(){const p=$('#pop');if(p)p.remove()}
@@ -538,7 +551,7 @@ function runPal(it){
  if(!it)return;const q=pal?pal.q.trim():'';closePal();const k=it.k;
  if(k.startsWith('go:'))return go(k.slice(3));
  if(k.startsWith('day:')){cur=k.slice(4);return go('today')}
- if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){cur=t.day;if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
+ if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
  if(k.startsWith('arch:')){const a=(S.archive||[]).find(x=>x.id===k.slice(5));if(a)showModal(`<div class="rit"><h2>${esc(a.t)}</h2><p class="lead">Terminée le ${fmtDay(a.d)}${a.a?' · '+fmtMin(a.a/60)+' passées':''}${a.e?' · '+fmtMin(a.e)+' estimées':''}${ch(a.c)?' · '+esc(ch(a.c).name):''}${a.o?' · objectif « '+esc(a.o)+' »':''}</p><div class="mfoot"><button class="ghost" data-act="close">Fermer</button><span class="sp"></span><button class="pri" data-act="archcopy" data-id="${esc(a.id)}">Refaire aujourd’hui</button></div></div>`);return}
  if(k.startsWith('tpl:'))return applyTpl(k.slice(4),today());
  if(k.startsWith('rtd:')){const r=(S.recurring||[]).find(x=>x.id===k.slice(4));if(r){routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui')}return}
@@ -708,8 +721,8 @@ function renderMsel(){
  if(!msel.size){bar.className='hidden';bar.innerHTML='';return}
  const B=(v,i,l,sh)=>`<button data-act="mselact" data-v="${v}" title="${l}" aria-label="${l}">${sh?'':ico(i)}<span class="ml">${l}</span>${sh?`<span class="ms">${sh}</span>`:''}</button>`;
  bar.className='';
- if(mselKind!=='task'){bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionné${msel.size>1?'s':''}</span></b>${selActs(mselKind).map(([v,l,i])=>B(v,i,l)).join('')}<button class="mselx" data-act="mselact" data-v="clear" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner">×</button>`;return}
- const tot=[...msel].map(T).filter(Boolean).reduce((x,t)=>x+(t.done?0:(t.est||0)),0);bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionnée${msel.size>1?'s':''}</span>${tot?` <small>· ${fmtMin(tot)}</small>`:''}</b>${B('done','check','Cocher')}${B('today','sunrise','Aujourd’hui','Auj.')}${B('tomorrow','next','Demain','Demain')}${B('d3','next','Dans 3 jours','+3 j')}${B('nextw','calendar','Semaine prochaine','Sem. pro.')}${B('backlog','tray','Plus tard','Plus tard')}${B('top','addtop','En haut')}${B('bottom','addbottom','En bas')}<span class="mselprio">${PRIOS.map(([v,l])=>`<button data-act="mselact" data-v="p:${v}" title="Priorité ${l.toLowerCase()}" aria-label="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</span>${B('del','trash','Supprimer')}<button class="mselx" data-act="mselact" data-v="clear" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner">×</button>`}
+ if(mselKind!=='task'){bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionné${msel.size>1?'s':''}</span></b>${selActs(mselKind).map(([v,l,i])=>B(v,i,l)).join('')}${closeBtn('mselact',{v:'clear',t:'Tout désélectionner (Échap)'})}`;return}
+ const tot=[...msel].map(T).filter(Boolean).reduce((x,t)=>x+(t.done?0:(t.est||0)),0);bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionnée${msel.size>1?'s':''}</span>${tot?` <small>· ${fmtMin(tot)}</small>`:''}</b>${B('done','check','Cocher')}${B('today','sunrise','Aujourd’hui','Auj.')}${B('tomorrow','next','Demain','Demain')}${B('d3','next','Dans 3 jours','+3 j')}${B('nextw','calendar','Semaine prochaine','Sem. pro.')}${B('backlog','tray','Plus tard','Plus tard')}${B('top','addtop','En haut')}${B('bottom','addbottom','En bas')}<span class="mselprio">${PRIOS.map(([v,l])=>`<button data-act="mselact" data-v="p:${v}" title="Priorité ${l.toLowerCase()}" aria-label="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</span>${B('del','trash','Supprimer')}${closeBtn('mselact',{v:'clear',t:'Tout désélectionner (Échap)'})}`}
 function mselOrdered(ids){const pos=[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id);return ids.filter(id=>T(id)).sort((a,b)=>{const x=pos.indexOf(a),y=pos.indexOf(b);return (x<0?1e9:x)-(y<0?1e9:y)||(T(a).order||0)-(T(b).order||0)})}
 function mselMove(ids,top){
  const days=new Set(ids.map(id=>T(id).day));
@@ -745,9 +758,9 @@ function selActs(k){const lst=k==='proj'?(S.projects||[]).filter(p=>msel.has(p.i
   ...(k==='hab'?[['cat','Catégorie…','tree'],['pause',hs.length&&hs.every(h=>h.paused)?'Reprendre':'Mettre en pause','pause']]:[]),
   ['del','Supprimer','trash']]}
 function selSheet(){const k=mselKind,n=msel.size,W={proj:'projets',rec:'routines',hab:'habitudes',tpl:'listes'}[k];
- showModal(`<div class="rit tsheet mselsheet"><button class="sheetx" data-act="close" aria-label="Fermer" title="Fermer (Échap)">×</button><h2>${n} ${W} sélectionnés</h2><div class="menu">
+ showModal(menuSheet({cls:'mselsheet',titre:`${n} ${W} sélectionnés`,menu:`
   <div class="mvrow">${['top','bottom'].map(w=>`<button class="mvico" data-act="mselact" data-v="${w}" aria-label="${MVLAB[w]}" title="${MVLAB[w]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MVICO[w]}</svg></button>`).join('')}</div>
-  ${selActs(k).slice(2).map(([v,l])=>`<button${v==='del'?' class="danger"':''} data-act="mselact" data-v="${v}">${l}</button>`).join('')}</div></div>`)}
+  ${selActs(k).slice(2).map(([v,l])=>`<button${v==='del'?' class="danger"':''} data-act="mselact" data-v="${v}">${l}</button>`).join('')}`}))}
 function selAct(k,v,ids){const done=msg=>{msel.clear();lpMode=false;save();render();renderMsel();if(msg)toast(msg+' · ⌘/Ctrl Z pour annuler')};
  if(v==='top'||v==='bottom'){const all=sortIds(k,ids[0]);if(!all.length)return done();const sel=all.filter(x=>ids.includes(x)),rest=all.filter(x=>!ids.includes(x));sortApply(k,v==='top'?[...sel,...rest]:[...rest,...sel]);return done(MVLAB[v])}
  if(v==='cat'){openPicker({title:'Catégorie de '+ids.length+' '+(k==='proj'?'projets':'habitudes'),current:null,noneLabel:'Sans catégorie',onPick:to=>{const pre=undoSnap();

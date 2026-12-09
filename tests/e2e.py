@@ -167,6 +167,27 @@ def tick(pg, ms=400):
 TOKEN = "localStorage.setItem('diem.g',JSON.stringify({t:'tok',exp:Date.now()+3600e3,scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'}));localStorage.setItem('diem.g.on','1');"
 
 # ---------------------------------------------------------------- tests
+@test('Catégorie disparue : une nouvelle tâche reçoit quand même une catégorie qui existe')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{const S=window.diem.state;S.channels=S.channels.filter(x=>x.id!=='c-menage');
+      const a=newTask({title:'Lessive draps'}),b=newTask({title:'Lessive draps',channel:'c-menage'});
+      return [a,b].map(t=>!!S.channels.find(x=>x.id===t.channel))}""")
+    assert r == [True, True], r
+    assert not errs, errs; ctx.close()
+
+@test('Catégorie de base disparue toute seule : recréée, tâches Ménage remises ; supprimée exprès : pas recréée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{const S=window.diem.state;S.channels=S.channels.filter(x=>x.id!=='c-menage');
+      S.tasks.push(mk({id:'z1',title:'Lessive draps'}),mk({id:'z2',title:'Piscine',channel:'c-natation'}));S.tasks.find(t=>t.id==='z1').channel=null;
+      treeFixes();const z=id=>S.tasks.find(t=>t.id===id);
+      const a=[!!S.channels.find(x=>x.id==='c-menage'),z('z1').channel,z('z2').channel];
+      S.channels=S.channels.filter(x=>x.id!=='c-menage');nodeDel&&0;S.fixes['del-c-menage']=1;treeFixes();
+      return [a,!!S.channels.find(x=>x.id==='c-menage')]}""")
+    assert r == [[True, 'c-menage', 'c-natation'], False], r
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -264,8 +285,10 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state;const {dayTasks,today}=window.diem.fn;const t=dayTasks(today())[1];t.subtasks=[{id:'s1',t:'Étape A',d:false},{id:'s2',t:'Étape B',d:false}];window.diem.save()}")
     pg.click('#main .card >> nth=1 >> [data-act="play"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape A'
+    assert pg.locator('#focus .fsteps i').count() == 2 and pg.locator('#focus .fsteps i.cur').count() == 1
     pg.click('[data-act="focussubdone"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape B'
+    assert pg.locator('#focus .fsteps i.d').count() == 1
     pg.keyboard.press('Escape'); tick(pg)
     before = st(pg, "dayTasks(today()).filter(t=>!t.done&&!(S.running&&S.running.taskId===t.id)).map(t=>t.block.start)")
     tick(pg, 70 * 60 * 1000)
@@ -961,6 +984,42 @@ def _(c):
     assert st(pg, "S.days[today()].job===undefined") is True and pg.locator('#sheet .jobseg').count() == 1
     assert not errs, errs; ctx.close()
 
+@test('Moteur 3 : un créneau libre avant un rendez-vous est rempli (plusieurs trous, trou trop court pour la 1re tâche)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    setup = """(spec)=>{const S=window.diem.state,f=window.diem.fn,d=f.today();S.tasks=S.tasks.filter(t=>t.day!==d);S.days[d]={hs:7,he:23};S.settings.breakEvery=0;S.settings.liveShift=true;
+      const at=h=>{const x=new Date(parseYmd(d));x.setMinutes(h*60);return x.toISOString()};
+      gEvents[d]=spec.ev.map(([a,b],i)=>({id:'rv'+i,summary:'Rendez-vous '+i,start:{dateTime:at(a)},end:{dateTime:at(b)}}));
+      spec.t.forEach(([n,est],i)=>S.tasks.push({id:'f'+n,title:'T'+n,day:d,order:i+1,est,done:false,subtasks:[]}));window.diem.save()}"""
+    plan = lambda: st(pg, "Object.fromEntries(simFlow(today()).map(([t,s])=>[t.id,new Date(s).getHours()+':'+String(new Date(s).getMinutes()).padStart(2,'0')]))")
+    # il est 10 h, rendez-vous 11–12 : la 1re tâche (1 h 30) ne tient pas avant, les suivantes oui
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30], ['C', 45], ['D', 20]]})
+    p = plan(); assert p['fB'] == '10:00' and p['fD'] == '10:30' and p['fA'] == '12:00' and p['fC'] == '13:30', p
+    # plusieurs trous : 10–11, 12–13 avant deux rendez-vous
+    pg.evaluate(setup, {'ev': [[11, 12], [13, 14]], 't': [['A', 90], ['B', 45], ['C', 60], ['D', 30]]})
+    p = plan(); assert p['fB'] == '10:00' and p['fC'] == '12:00' and p['fA'] == '14:00' and p['fD'] == '15:30', p
+    # rien ne tient dans le trou : il reste vide et l'ordre de la liste est gardé
+    pg.evaluate(setup, {'ev': [[10.25, 12]], 't': [['A', 30], ['B', 20]]})
+    p = plan(); assert p['fA'] == '12:00' and p['fB'] == '12:30', p
+    # une tâche à heure fixe plus tard compte aussi comme occupée
+    pg.evaluate(setup, {'ev': [], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{const d=today(),x=new Date(parseYmd(d));x.setMinutes(11*60);window.diem.state.tasks.push({id:'fP',title:'Fixe',day:d,order:0,est:60,done:false,subtasks:[],pinned:true,block:{start:x.toISOString(),end:new Date(+x+3600e3).toISOString()}})}")
+    p = plan(); assert p['fB'] == '10:00' and p['fA'] == '12:00', p
+    # vraie journée : le placement automatique écrit bien ces créneaux
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>runFlow()"); tick(pg, 100)
+    assert st(pg, "new Date(T('fB').block.start).getHours()") == 10 and st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    # agenda figé (placement automatique coupé) : remettre dans l'ordre de la liste remplit aussi le trou
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{const S=window.diem.state,d=today(),x=new Date(parseYmd(d));S.settings.liveShift=false;x.setMinutes(10*60);T('fA').block={start:x.toISOString(),end:new Date(+x+90*60e3).toISOString()};T('fB').block={start:new Date(+x+90*60e3).toISOString(),end:new Date(+x+120*60e3).toISOString()};reflow(d)}")
+    assert st(pg, "new Date(T('fB').block.start).getHours()+':'+new Date(T('fB').block.start).getMinutes()") == '10:0', 'reflow : trou non rempli'
+    assert st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    # et « placer automatiquement » (agenda figé) aussi
+    pg.evaluate(setup, {'ev': [[11, 12]], 't': [['A', 90], ['B', 30]]})
+    pg.evaluate("()=>{S.settings.liveShift=false;S.settings.workStart=9;S.settings.workEnd=18;autoBox(today())}")
+    assert st(pg, "new Date(T('fB').block.start).getHours()") == 10 and st(pg, "new Date(T('fA').block.start).getHours()") == 12
+    assert not errs, errs; ctx.close()
+
 @test('Rituels : onglets cliquables, heures gardées, heures invalides bloquent')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -1257,7 +1316,7 @@ def _(c):
     assert st(pg, "[...msel]") == ['k2'] and st(pg, "lpMode")
     pg.wait_for_timeout(950); pg.click('#main .card[data-id="k3"] .ctitle'); tick(pg, 100)
     assert set(st(pg, "[...msel]")) == {'k2', 'k3'} and pg.locator('#modal:not(.hidden)').count() == 0
-    pg.click('#mselbar .mselx'); tick(pg, 100); assert not st(pg, "lpMode")
+    pg.click('#mselbar .xclose'); tick(pg, 100); assert not st(pg, "lpMode")
     # filtre du backlog
     pg.evaluate("()=>go('backlog')"); tick(pg, 150)
     pg.fill('[data-blf]', 'garage'); tick(pg, 100)
@@ -1312,8 +1371,43 @@ def _(c):
     pg.evaluate("()=>{S.settings.liveShift=false;S.unavail=S.unavail.slice(0,1);S.tasks.push(mk({id:'o1',title:'Un',day:today(),est:60,order:5}),mk({id:'o2',title:'Deux',day:today(),est:60,order:6}));const dt=parseYmd(today());dt.setHours(9,0,0,0);setBlock(T('o1'),dt,true);dt.setHours(9,30);setBlock(T('o2'),dt,true);pushOverlaps(today(),T('o1'));save()}"); tick(pg, 300)
     assert hhmm('o1') == '09:00' and hhmm('o2') == '12:00', (hhmm('o1'), hhmm('o2'))
     # passée en « disponible » ce jour-là, l'indisponibilité ne bloque plus
-    pg.evaluate("()=>{S.evMode={'ua-ua1':'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
+    pg.evaluate("()=>{S.evMode={['ua-ua1-'+today()]:'free'};const dt=parseYmd(today());dt.setHours(10,30,0,0);setBlock(T('o1'),dt,true);save()}"); tick(pg, 300)
     assert hhmm('o1') == '10:30', hhmm('o1')
+    assert not errs, errs; ctx.close()
+
+@test('v3.9 : indisponibilité du jour — rien ne s’y place, activer/désactiver, déplacer, durée, ce jour seulement')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    hhmm = lambda i: st(pg, f"(t=>t&&t.block?new Date(t.block.start).toTimeString().slice(0,5):null)(T('{i}'))")
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'11:00',e:'12:00'}];S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=5;i++)S.tasks.push(mk({id:'q'+i,title:'Q'+i,day:today(),est:60,order:i}));save();go('today');sideTab='cal';render()}"); tick(pg, 500)
+    clash = lambda lo, hi: st(pg, f"S.tasks.filter(t=>t.block&&t.day===today()&&!t.done).filter(t=>{{const a=new Date(t.block.start).getHours()+new Date(t.block.start).getMinutes()/60,b=new Date(t.block.end).getHours()+new Date(t.block.end).getMinutes()/60;return a<{hi}&&b>{lo}}}).map(t=>t.id)")
+    assert clash(11, 12) == [], clash(11, 12)
+    # cliquer la tuile ouvre la fenêtre du jour (pas de bascule muette de toute la série)
+    pg.click('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua'); tick(pg, 200)
+    assert pg.locator('.uasheet').count() == 1
+    # désactiver ce jour : les tâches peuvent s'y placer, et on peut la réactiver (avant : impossible)
+    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    assert st(pg, "Object.keys(S.evMode||{}).join()") == 'ua-ua1-' + st(pg, 'today()')
+    assert clash(11, 12) != [], 'désactivée : une tâche aurait dû venir dedans'
+    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    assert clash(11, 12) == [], clash(11, 12)
+    # déplacer pour ce jour seulement (14 h-15 h) : 11 h se libère, 14 h se bloque, la série garde 11 h-12 h
+    pg.fill('.uasheet [data-uadt="e"]', '15:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 200)
+    pg.fill('.uasheet [data-uadt="s"]', '14:00'); pg.dispatch_event('.uasheet [data-uadt="s"]', 'change'); tick(pg, 600)
+    assert clash(14, 15) == [], clash(14, 15)
+    assert clash(11, 12) != [], 'les heures habituelles se sont libérées'
+    u = st(pg, "S.unavail[0]"); assert u['s'] == '11:00' and u['e'] == '12:00', u
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '14:00', 'e': '15:00'}
+    # le lendemain garde 11 h-12 h
+    assert st(pg, "uaEvents(addDays(today(),1)).map(e=>new Date(e.start.dateTime).getHours())") == [11]
+    # durée plus longue (14 h-16 h), puis retour aux heures habituelles
+    pg.fill('.uasheet [data-uadt="e"]', '16:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 600)
+    assert clash(15, 16) == [], clash(15, 16)
+    pg.click('.uasheet [data-act="uareset"]'); tick(pg, 600)
+    assert st(pg, "S.uaDay['ua1|'+today()]") is None and clash(11, 12) == []
+    # un créneau posé à la main ou un focus terminé ne se pose jamais dedans (règle commune de setRange)
+    pg.evaluate("()=>{const t=T('q1'),dt=parseYmd(today());t.pinned=true;dt.setHours(11,15,0,0);setRange(t,dt,new Date(+dt+3600e3),true);save()}"); tick(pg, 200)
+    assert hhmm('q1') == '12:00', hhmm('q1')
     assert not errs, errs; ctx.close()
 
 @test('v3.4 : logo du menu replié toujours visible après les boutons de volet, icônes à jour')
@@ -1358,8 +1452,8 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.tasks.push(mk({id:'q1',title:'Un',day:today(),order:-2}),mk({id:'q2',title:'Deux',day:today(),order:-1}));save();render()}"); tick(pg, 150)
     pg.click('#main .card[data-id="q1"] .ctitle', button='right'); tick(pg, 150)
-    assert pg.locator('#modal:not(.hidden) .sheetx').count() == 1
-    pg.click('#modal .sheetx'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
+    assert pg.locator('#modal:not(.hidden) .xclose').count() == 1
+    pg.click('#modal .xclose'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
     assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
@@ -1584,12 +1678,13 @@ def _(c):
         ids = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         mv = ids[2]
         w = cards.nth(0).bounding_box()['width']
-        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w * .7, 'y': 6}); tick(pg)
+        cards.nth(2).drag_to(cards.nth(0), target_position={'x': w * .7, 'y': 6}); tick(pg, 500)  # laisser finir l'animation avant de mesurer (sous charge)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, (clk, ids, o)
         # au-dessus de la première tuile, dans l'espace libre
         ids = o; mv = ids[1]; b0 = cards.nth(0).bounding_box()
-        cards.nth(1).hover(); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); pg.mouse.up(); tick(pg)
+        cards.nth(1).hover(); tick(pg, 100); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] + 8, steps=3); tick(pg, 100)
+        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100); pg.mouse.up(); tick(pg, 400)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, ('au-dessus', ids, o)
         assert not errs, errs; ctx.close()
@@ -1628,8 +1723,8 @@ def _(c):
     pg.click('#nav [data-view="today"]'); tick(pg, 200)
     assert st(pg, "cur===today()")
     pg.click('[data-act="daymenu"]'); tick(pg, 150)
-    assert pg.locator('#sheet .mclose').count() == 1
-    pg.click('#sheet .mclose'); tick(pg, 150)
+    assert pg.locator('#sheet .xclose').count() == 1
+    pg.click('#sheet .xclose'); tick(pg, 150)
     assert pg.locator('#modal.hidden').count() == 1
     assert not errs, errs; ctx.close()
 
@@ -2346,6 +2441,11 @@ def _(c):
     P = "pipWin.document"
     assert st(pg, f"{P}.querySelector('.piptitle').textContent") == st(pg, f"T('{id}').title")
     assert st(pg, "!!S.running")
+    # sous-tâche en cours affichée (la première non cochée), absente sans sous-tâche
+    assert st(pg, f"{P}.querySelector('.pipsub')===null")
+    pg.evaluate(f"()=>{{const t=T('{id}');t.subtasks=[{{id:'s1',t:'Alpha',d:true}},{{id:'s2',t:'Beta',d:false}}];pipRender()}}")
+    assert st(pg, f"{P}.querySelector('.pipsub').textContent").strip() == '2/2 Beta', st(pg, f"{P}.querySelector('.pipsub').textContent")
+    pg.evaluate(f"()=>{{T('{id}').subtasks=[];pipRender()}}")
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=timer]').click()"); tick(pg, 200)
     assert st(pg, "!S.running") and st(pg, f"{P}.querySelector('[data-pa=timer]').getAttribute('aria-label')") == 'Reprendre'
     pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
@@ -3364,6 +3464,142 @@ def _(c):
         pg.click('#focus .fnextgo'); tick(pg)
         assert st(pg, "focusOn") == nx
         assert not errs, errs; ctx.close()
+
+@test('Plus tard : tâches déjà planifiées visibles à part, triables, bouton Planifiées, glisser sans perdre la date, téléphone')
+def _(c):
+    drag = """([s,dsel])=>{const src=document.querySelector(s),dst=document.querySelector(dsel);const dt=new DataTransfer();src.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));const r=dst.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;dst.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));dst.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));src.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}))}"""
+    for w in (1440, 390):
+        ctx, pg, errs = new_page(c['b'], w=w, h=900 if w > 400 else 844, clock=at(9, 0))
+        pg.evaluate("()=>{localStorage.removeItem('diem.blsort');S.tasks.push(mk({id:'pb1',title:'Sans date',est:30,day:null,order:1}),mk({id:'pf1',title:'Dans 3 jours',est:20,day:addDays(today(),3),order:1,prio:'high'}),mk({id:'pf2',title:'Dans 70 jours',est:10,day:addDays(today(),70),order:1}),mk({id:'pfx',title:'Faite',day:addDays(today(),2),order:2,done:true}),mk({id:'pfr',title:'Routine',day:addDays(today(),2),order:3,recurId:'R1'}),mk({id:'pft',title:'Aujourd’hui',day:today(),order:4}));save();go('backlog')}"); tick(pg, 200)
+        ids = pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)")
+        assert 'pb1' in ids and 'pf1' in ids and 'pf2' in ids, ids
+        assert not any(x in ids for x in ('pfx', 'pfr', 'pft')), ids
+        # tri « Quand » par défaut : ordre chronologique, le backlog en bas
+        assert ids.index('pf1') < ids.index('pf2') < ids.index('pb1'), ids
+        assert 'Backlog' in pg.inner_text('#main .group[data-g="none"] h3')
+        assert pg.locator('#main .group[data-g="none"] .card[data-id="pb1"]').count() == 1
+        assert pg.locator('#main .group[data-g="later"] .card[data-id="pf2"]').count() == 1
+        assert pg.locator('#main .card.blsched[data-id="pf1"] .bldate').count() == 1 and pg.locator('#main .card[data-id="pb1"].blsched').count() == 0
+        # triable avec les autres : priorité haute en tête
+        pg.click('.blsort [data-v="prio"]'); tick(pg, 150)
+        ids = pg.evaluate("[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id)")
+        assert ids[0] == 'pf1', ids
+        # glisser une planifiée dans Plus tard : elle garde sa date
+        pg.evaluate(drag, ['#main .card[data-id="pf1"]', '#main .group .list[data-drop="backlog"]']); tick(pg, 150)
+        assert st(pg, "dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'la date doit rester'
+        # bouton Planifiées : cacher puis montrer (mémorisé)
+        pg.click('#main [data-act="blsched"]'); tick(pg, 150)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 0 and pg.locator('#main .card[data-id="pb1"]').count() == 1
+        pg.evaluate("()=>render()"); tick(pg, 100)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 0, 'le choix doit rester'
+        pg.click('#main [data-act="blsched"]'); tick(pg, 150)
+        assert pg.locator('#main .card[data-id="pf1"]').count() == 1
+        if w < 400:
+            assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement de côté au téléphone'
+        else:
+            # vers « Plus tard » du menu : là, on retire bien la date
+            pg.evaluate(drag, ['#main .card[data-id="pf1"]', '#nav [data-drop="backlog"]']); tick(pg, 150)
+            assert st(pg, "!dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'déposée sur le menu Plus tard : sans date'
+        assert not errs, errs; ctx.close()
+
+@test('Projets : tâches planifiées en haut, par date, avec leur date (même tuile que Plus tard)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{S.projects.push({id:'PQ',name:'Projet Q',end:null,done:false,order:0});S.tasks.push(mk({id:'q1',title:'Backlog 1',proj:'PQ',po:0,day:null}),mk({id:'q2',title:'Dans 9 jours',proj:'PQ',po:1,day:addDays(today(),9)}),mk({id:'q3',title:'Demain',proj:'PQ',po:2,day:addDays(today(),1)}),mk({id:'q4',title:'Backlog 2',proj:'PQ',po:3,day:null}));save();go('projects')}"); tick(pg, 200)
+    ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
+    assert ids == ['q3', 'q2', 'q1', 'q4'], ids
+    assert pg.locator('#proj-PQ .card.blsched[data-id="q3"] .bldate').inner_text().strip() == 'Demain'
+    assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
+    assert not errs, errs; ctx.close()
+
+@test('Rappels : un seul appareil sonne (le dernier utilisé, ou le réglage)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{window.__n=[];window.Notification=function(t){window.__n.push(t)};window.Notification.permission='granted';if(window.ServiceWorkerRegistration)ServiceWorkerRegistration.prototype.showNotification=function(t){window.__n.push(t);return Promise.resolve()};S.settings.notif=true}")
+    n = lambda: (pg.wait_for_timeout(250), pg.evaluate("window.__n.filter(t=>['Un','Deux','Trois','Quatre','Cinq','Diem','Six','Sept'].includes(t)).length"))[1]  # seulement nos rappels (la vraie horloge de Diem peut en ajouter)
+    # un autre appareil a été utilisé en dernier : ici, rien ne sonne
+    pg.evaluate("()=>{S.settings.lastDev={id:'autre',kind:'téléphone',at:Date.now()};notify('k1','Un','x')}"); tick(pg, 100)
+    assert n() == 0, pg.evaluate('window.__n')
+    # on touche Diem ici : cet appareil reprend la main, et le signale aux autres par la synchro
+    pg.mouse.click(700, 5); tick(pg, 100)
+    assert st(pg, 'S.settings.lastDev.id') == pg.evaluate("localStorage.getItem('diem.dev')")
+    pg.evaluate("()=>notify('k2','Deux','x')"); tick(pg, 100)
+    assert n() == 1
+    # le choix d'un autre appareil, plus récent, arrive par la synchro et l'emporte
+    m = pg.evaluate("()=>{const R=JSON.parse(JSON.stringify(S));R.settings.lastDev={id:'autre',kind:'téléphone',at:Date.now()+5000};R.su=Object.assign({},R.su,{'set.lastDev':Date.now()+5000});return mergeState(S,R,null).settings.lastDev.id}")
+    assert m == 'autre', m
+    # réglage « Tous mes appareils » ; « Seulement mon téléphone » ; le bouton Tester sonne toujours ici
+    pg.evaluate("()=>{S.settings.lastDev={id:'autre',kind:'téléphone'};S.settings.notifWhere='all';notify('k3','Trois','x')}"); tick(pg, 100)
+    assert n() == 2, pg.evaluate('[window.__n,S.settings.notifWhere,S.settings.lastDev,localStorage.getItem("diem.dev"),!!navigator.serviceWorker.controller]')
+    pg.evaluate("()=>{S.settings.notifWhere='one';S.settings.notifDev={id:'autre',kind:'téléphone'};notify('k4','Quatre','x')}"); tick(pg, 100)
+    assert n() == 2, pg.evaluate('[window.__n,S.settings.notifWhere,S.settings.lastDev,localStorage.getItem("diem.dev"),!!navigator.serviceWorker.controller]')
+    pg.mouse.click(700, 5); tick(pg, 100)
+    pg.evaluate("()=>notify('k5','Cinq','x')"); tick(pg, 100)
+    assert n() == 2, 'réglage « seulement le téléphone » : cliquer ici ne change rien'
+    pg.evaluate("()=>{go('settings')}"); tick(pg, 200)
+    assert 'Seulement ton téléphone' in pg.inner_text('select[data-set="notifWhere"]')
+    assert 'pas ici' in pg.inner_text('[data-live="ringdev"]')
+    pg.click('[data-act="notiftest"]'); tick(pg, 100)
+    assert n() == 3
+    pg.select_option('select[data-set="notifWhere"]', 'here'); tick(pg, 200)
+    assert st(pg, "S.settings.notifWhere+'/'+(S.settings.notifDev.id===localStorage.getItem('diem.dev'))") == 'one/true'
+    assert 'sur cet appareil' in pg.inner_text('[data-live="ringdev"]')
+    pg.evaluate("()=>notify('k6','Six','x')"); tick(pg, 100)
+    assert n() == 4
+    # Diem en arrière-plan : elle demande d'abord à la synchro si un autre appareil a pris le relais
+    pg.evaluate("()=>{S.settings.notifWhere='last';S.settings.lastDev={id:localStorage.getItem('diem.dev')};Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.gTok=()=>'tok';window.driveSync=async()=>{S.settings.lastDev={id:'autre',kind:'téléphone'}};notify('k7','Sept','x')}"); tick(pg, 300)
+    assert n() == 4, 'le téléphone a repris la main pendant que Diem était en arrière-plan'
+    assert not errs, errs; ctx.close()
+
+@test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=1440, h=900)
+    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(monday(today()),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
+    pg.evaluate("go('week')"); pg.wait_for_timeout(300)
+    d3 = pg.evaluate("addDays(monday(today()),3)"); d5 = pg.evaluate("addDays(monday(today()),5)")  # jours de la semaine affichée, quel que soit le jour du test
+    # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
+    pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
+    assert pg.evaluate('cur') == d3 and pg.evaluate('view') == 'week'
+    assert pg.locator(f'.wcol[data-day="{d3}"].sel').count() == 1
+    # ouvrir une tâche datée dans la Semaine → l'agenda passe à son jour
+    pg.locator(f'.wcol[data-day="{d5}"] .card').first.click(); pg.wait_for_timeout(300)
+    assert pg.evaluate('cur') == d5
+    assert pg.evaluate("document.querySelector('#sidebody .calday[data-cd=\"'+cur+'\"]')!==null")
+    pg.keyboard.press('Escape')
+    # Plus tard : tâche planifiée ouverte → l'agenda s'actualise
+    pg.evaluate("cur=today()"); pg.evaluate("go('backlog')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.diem.state.tasks.push({id:'selb',title:'Plus tard planifiee',day:addDays(today(),4),est:20,done:false,cat:'',order:950,created:Date.now()});window.diem.render()")
+    d4 = pg.evaluate("addDays(today(),4)")
+    pg.evaluate("pickDay(addDays(today(),4))"); pg.wait_for_timeout(200)
+    assert pg.evaluate('cur') == d4 and pg.evaluate('view') == 'backlog'
+    assert not errs, errs; ctx.close()
+    # téléphone : volet ouvert, un toucher sur un bouton de la page le ferme sans le déclencher
+    ctx, pg, errs = new_page(c['b'], w=390, h=760)
+    pg.click('#phonebar [data-t=cal]'); assert 'side-open' in pg.evaluate('document.body.className')
+    n0 = pg.locator('#modal:not(.hidden)').count()
+    pg.mouse.click(5, 300); pg.wait_for_timeout(250)   # la bande de page visible à gauche du volet
+    assert 'side-open' not in pg.evaluate('document.body.className')
+    assert pg.locator('#modal:not(.hidden)').count() == n0
+    assert not errs, errs; ctx.close()
+
+@test('Notifications bloquées par le navigateur : Diem le dit et explique comment débloquer')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate("()=>{window.Notification=function(){};window.Notification.permission='denied';window.Notification.requestPermission=async()=>'denied';S.settings.notif=true;S.settings.lastDev={id:'autre',kind:'téléphone'};save();go('settings')}"); tick(pg, 300)
+    txt = pg.inner_text('#main')
+    assert 'Bloquées par le navigateur' in txt and 'à gauche de l’adresse' in txt, txt[:600]
+    assert pg.locator('#main [data-act="notifon"]').count() == 0
+    # cet appareil ne peut pas sonner : le toucher ne prend pas les rappels du téléphone, et le réglage commun reste allumé
+    pg.mouse.click(700, 5); tick(pg, 100)
+    assert st(pg, 'S.settings.lastDev.id') == 'autre'
+    pg.click('#main [data-act="notifcheck"]'); tick(pg, 200)
+    assert st(pg, 'S.settings.notif') is True
+    # débloqué à la main : « C’est fait, vérifier » active ici
+    pg.evaluate("()=>{window.Notification.permission='granted'}")
+    pg.click('#main [data-act="notifcheck"]'); tick(pg, 200)
+    assert 'Activées' in pg.inner_text('#main') and pg.locator('#main .notifhelp').count() == 0
+    assert st(pg, 'S.settings.lastDev.id') == pg.evaluate("localStorage.getItem('diem.dev')")
+    assert not errs, errs; ctx.close()
 
 def run_chunk(idx):
     """Un processus : son propre Chrome, une part des tests (le serveur reste dans le parent)."""
