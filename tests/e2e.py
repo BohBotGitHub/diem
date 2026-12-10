@@ -216,6 +216,22 @@ def _(c):
     assert pg.locator('.uasheet').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('10/12 : temps réel par sous-tâche (agenda et fiche) ; rituel du soir : étape Demain')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    pg.evaluate("()=>{S.tasks.push(mk({id:'pp',title:'Parent',day:today(),est:60,order:0,subtasks:[{id:'a',t:'Un',d:false},{id:'b',t:'Deux',d:false}]}));save();render();openFocus('pp','a')}"); tick(pg, 200)
+    tick(pg, 5 * 60 * 1000)
+    pg.evaluate("()=>{focusSub='b';renderFocus()}"); tick(pg, 4 * 60 * 1000)
+    pg.evaluate("()=>{stopTimer()}"); tick(pg, 100)
+    r = st(pg, "[T('pp').subSec&&Math.round(T('pp').subSec.a/60),T('pp').subSec&&Math.round(T('pp').subSec.b/60),(T('pp').sess||[]).map(x=>x[2])]")
+    assert r[0] == 5 and r[1] == 4 and r[2] == ['a', 'b'], r
+    pg.evaluate("()=>{focusOn=null;focusSub=null;document.getElementById('focus').classList.add('hidden');go('today');layout='cal';render()}"); tick(pg, 200)
+    txt = pg.evaluate("[...document.querySelectorAll('.rblk b')].map(x=>x.textContent).join('|')")
+    assert 'Parent › Un' in txt and 'Parent › Deux' in txt, txt
+    pg.evaluate("()=>{S.tasks.push(mk({id:'lt',title:'Plus tard',day:null,est:10,order:9}));startRitual('shutdown',today());ritNext()}"); tick(pg, 200)
+    assert 'Demain' in pg.inner_text('#modal') and pg.locator('#modal [data-act="mv"][data-id="lt"]').count() == 1
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -2478,21 +2494,6 @@ def _(c):
     # « Quitter » le focus ferme aussi la fenêtre flottante
     pg.click('#focus [data-act="focusclose"]'); tick(pg, 200)
     assert st(pg, "!pipWin")
-    assert not errs, errs; ctx.close()
-
-@test('v3.2.1 : rituel express en un écran (⇧P) : heures, tâches, phrase, journée planifiée')
-def _(c):
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
-    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.keyboard.press('Shift+P'); tick(pg, 200)
-    assert pg.locator('#sheet .xlist .rrow').count() == st(pg, "dayTasks(today()).filter(t=>!t.done).length")
-    id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
-    pg.click(f'#sheet [data-act="mv"][data-id="{id}"][data-to="backlog"]'); tick(pg, 150)
-    assert st(pg, f"!T('{id}').day")
-    pg.fill('#sheet [data-intent]', 'Finir le devis')
-    pg.click('#sheet [data-act="ritnext"]'); tick(pg, 200)
-    assert st(pg, "S.days[today()].planned") and st(pg, "S.days[today()].intent") == 'Finir le devis'
-    assert pg.is_hidden('#modal')
     assert not errs, errs; ctx.close()
 
 @test('Synchro : un téléphone en retard ne ramène ni une tâche replanifiée ailleurs, ni une tâche supprimée, ni une routine déplacée')

@@ -421,14 +421,18 @@ function setRecur(t,rule,o){
 }
 
 /* ---------- minuteur ---------- */
-function startTimer(id){stopTimer();S.running={taskId:id,start:Date.now()};save();render()}
+function startTimer(id){stopTimer();S.running={taskId:id,start:Date.now(),sub:null};save();render()}
+// temps par sous-tâche (10/12) : quand le focus change de sous-tâche, la séance en cours est coupée et attribuée à la précédente (t.subSec = secondes par sous-tâche)
+function subTrack(){const r=S.running;if(!r)return;const want=(typeof focusOn!=='undefined'&&focusOn===r.taskId&&typeof focusSub!=='undefined'&&focusSub)?focusSub:null,cur=r.sub||null;if(want===cur)return;
+ const t=T(r.taskId),now=Date.now();if(t){const secs=Math.round((now-r.start)/1000);t.actual=Math.round((t.actual||0)+secs);if(now-r.start>=60000)t.sess=[...(t.sess||[]),[r.start,now,cur]].slice(-50);if(cur&&secs>0){t.subSec=t.subSec||{};t.subSec[cur]=(t.subSec[cur]||0)+secs}}
+ r.start=now;r.sub=want;save()}
 // chaque séance de chrono est gardée (t.sess = [[début, fin], …]) : l'agenda montre le temps réel en blocs à part, comme Sunsama
-function stopTimer(){if(!S.running)return;const t=T(S.running.taskId),st=S.running.start,en=Date.now();if(t){t.actual=Math.round((t.actual||0)+(en-st)/1000);if(en-st>=60000)t.sess=[...(t.sess||[]),[st,en]].slice(-50)}S.running=null;save()}
+function stopTimer(){if(!S.running)return;const t=T(S.running.taskId),st=S.running.start,en=Date.now();if(t){t.actual=Math.round((t.actual||0)+(en-st)/1000);if(en-st>=60000)t.sess=[...(t.sess||[]),[st,en,S.running.sub||null]].slice(-50);if(S.running.sub){t.subSec=t.subSec||{};t.subSec[S.running.sub]=(t.subSec[S.running.sub]||0)+Math.round((en-st)/1000)}}S.running=null;save()}
 // séances réelles d'une tâche, rognées au temps passé (s'il a été corrigé à la main) ; le temps saisi sans chrono finit à l'heure où la tâche a été cochée
 function realSegs(t){const out=[],now=Date.now();let left=(t.actual||0)*1000;
- for(const [a,b] of (t.sess||[])){if(left<60000)break;const e=Math.min(b,a+left);out.push([a,e]);left-=e-a}
+ for(const [a,b,sb] of (t.sess||[])){if(left<60000)break;const e=Math.min(b,a+left);out.push([a,e,sb||null]);left-=e-a}
  if(left>=60000&&t.done&&t.doneAt){const e=out.length?Math.min(t.doneAt,Math.max(...out.map(x=>x[1]))+left):t.doneAt;const a=e-left;if(!out.some(([x,y])=>x<e&&y>a))out.push([a,e])}
- if(S.running&&S.running.taskId===t.id)out.push([S.running.start,Math.max(now,S.running.start+60000)]);
+ if(S.running&&S.running.taskId===t.id)out.push([S.running.start,Math.max(now,S.running.start+60000),S.running.sub||null]);
  return out}
 let actx=null;
 // son « Cristal » : deux sinus clairs qui s'éteignent doucement (désactivable dans Réglages › Apparence)
