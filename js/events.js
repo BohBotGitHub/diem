@@ -138,6 +138,7 @@ document.addEventListener('click',async e=>{
   case'refineok':{const skip=new Set([...document.querySelectorAll('[data-refine]')].filter(x=>!x.checked).map(x=>x.dataset.refine));const n=applyRefine(skip);closeModal();render();toast(n+' tâches rangées');break}
   case'chadd':S.channels.push({id:uid(),name:'Nouveau catégorie',color:'#'+Math.floor(Math.random()*0xaaaaaa+0x222222).toString(16).padStart(6,'0')});save();render();break;
   case'chdel':S.fixes=S.fixes||{};S.fixes['del-'+id]=1;S.channels=S.channels.filter(c=>c.id!==id);S.tasks.forEach(t=>{if(t.channel===id)t.channel=null});save();render();break;
+  case'pintog':{const t=T(b.dataset.id);if(t&&t.block){t.pinned=!t.pinned;save();toast(t.pinned?'Heure fixée':'Heure libérée : la tâche suit l’ordre');if(modalTask===t.id)openTask(t.id);else render()}break}
   case'unpin':{const t=T(modalTask);if(t){t.pinned=false;save();openTask(t.id)}break}
   case'notifon':{const st0=notifState();if(st0!=='off'){notifHelpOpen=true;render();break}
    const pm=await Notification.requestPermission();
@@ -515,6 +516,21 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-adrz
  adz={el,d,w:h?h.dataset.adrz:'m',y:e.clientY,top:el.offsetTop,h:el.offsetHeight,s:sg.s,e:sg.e};(h||body).setPointerCapture&&(h||body).setPointerCapture(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(!adz)return;if(adz.w==='m'&&adz.ns==null&&Math.abs(e.clientY-adz.y)<5)return;const dh=Math.round((e.clientY-adz.y)/PX*4)/4;let s=adz.s,en=adz.e;if(adz.w==='m'){const len=adz.e-adz.s;s=Math.max(0,Math.min(24-len,adz.s+dh));en=s+len;adz.el.classList.add('moving')}else if(adz.w==='s')s=Math.max(0,Math.min(en-.5,adz.s+dh));else en=Math.min(24,Math.max(s+.5,adz.e+dh));adz.ns=s;adz.ne=en;const top=adz.top+(s-adz.s)*PX,hh=(en-s)*PX;adz.el.style.top=top+'px';adz.el.style.height=hh+'px';const sm=adz.el.querySelector('small');if(sm)sm.textContent='journée entière · '+hShort(s)+'–'+hShort(en)});
 document.addEventListener('pointerup',()=>{if(!adz)return;const a=adz;adz=null;a.el.classList.remove('moving');if(a.ns==null||(a.ns===a.s&&a.ne===a.e)){return}const pre=undoSnap();S.days[a.d]=Object.assign(S.days[a.d]||{},{ad:{s:a.ns,e:a.ne}});undoCommit(pre,'adjob');save();render();queueFlow();toast('Journée entière : '+hShort(a.ns)+'–'+hShort(a.ne)+' ce jour-là · ⌘/Ctrl Z pour annuler')});
+// 10/12 : une indisponibilité récurrente se comporte comme une tuile de travail : on la glisse, on tire ses poignées ; le changement ne vaut que pour CE jour (S.uaDay)
+let uaz=null,uaSwallow=0;
+document.addEventListener('pointerdown',e=>{if(e.button>0)return;const h=e.target.closest('[data-uarz]'),tile=!h&&!e.target.closest('a,button')?e.target.closest('.ev.ua[data-uak]'):null;if(!h&&!tile)return;
+ const el=h?h.closest('.ev.ua'):tile,k=el.dataset.uak,ev=findEvByKey(k);if(!ev||!ev._ua)return;
+ const hh=x=>{const a=new Date(x);return a.getHours()+a.getMinutes()/60};
+ if(h){e.preventDefault();e.stopPropagation()}
+ uaz={el,k,w:h?h.dataset.uarz:'m',y:e.clientY,top:el.offsetTop,s:hh(ev.start.dateTime),e:hh(ev.end.dateTime),ev};(h||tile).setPointerCapture&&(h||tile).setPointerCapture(e.pointerId)},true);
+document.addEventListener('pointermove',e=>{if(!uaz)return;if(uaz.ns==null&&Math.abs(e.clientY-uaz.y)<5)return;const dh=Math.round((e.clientY-uaz.y)/PX*4)/4;let s=uaz.s,en=uaz.e;
+ if(uaz.w==='m'){const len=uaz.e-uaz.s;s=Math.max(0,Math.min(24-len,uaz.s+dh));en=s+len;uaz.el.classList.add('moving')}else if(uaz.w==='s')s=Math.max(0,Math.min(en-.25,uaz.s+dh));else en=Math.min(24,Math.max(s+.25,uaz.e+dh));
+ uaz.ns=s;uaz.ne=en;uaz.el.style.top=(uaz.top+(s-uaz.s)*PX)+'px';uaz.el.style.height=((en-s)*PX)+'px';const sm=uaz.el.querySelector('small');if(sm)sm.textContent=hShort(s)+'–'+hShort(en)});
+document.addEventListener('pointerup',()=>{if(!uaz)return;const a=uaz;uaz=null;a.el.classList.remove('moving');if(a.ns==null||(a.ns===a.s&&a.ne===a.e))return;uaSwallow=Date.now();
+ const u=(S.unavail||[]).find(x=>x.id===a.ev._ua);if(!u)return;const pre=undoSnap(),hm2=v=>{const m=Math.round(v*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+ S.uaDay=S.uaDay||{};S.uaDay[u.id+'|'+a.ev._day]={s:hm2(a.ns),e:hm2(a.ne)};undoCommit(pre,'ua');save();render();queueFlow();toast((u.label||'Indisponibilité')+' : '+hShort(a.ns)+'–'+hShort(a.ne)+' ce jour-là seulement · ⌘/Ctrl Z pour annuler')});
+document.addEventListener('click',e=>{if(Date.now()-uaSwallow<400&&e.target.closest('.ev.ua')){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.ua[data-uak]');if(!b)return;const ev=findEvByKey(b.dataset.uak);if(ev&&ev._ua&&S.uaDay&&S.uaDay[ev._ua+'|'+ev._day]){const pre=undoSnap();delete S.uaDay[ev._ua+'|'+ev._day];undoCommit(pre,'ua');save();render();queueFlow();toast('Horaires habituels rétablis')}});
 document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.allday[data-adday]');if(!b)return;const d=b.dataset.adday;if(S.days[d]&&S.days[d].ad){const pre=undoSnap();delete S.days[d].ad;undoCommit(pre,'adjob');save();render();toast('Horaires par défaut rétablis')}});
 let rz=null;
 document.addEventListener('pointerdown',e=>{
@@ -659,10 +675,10 @@ function keepUnder(b){
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
 const UNDO_ACTS=new Set(['reckind','setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
-const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
+const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[],uaDay:S.uaDay||{}});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
 const UNDO_LBL={subtotask:'sous-tâche devenue tâche',ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
-function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
+function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;if(o.uaDay)S.uaDay=o.uaDay;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
 // ---------- clavier sur la liste : ↑↓ pour choisir, X ou Espace pour cocher, Entrée pour ouvrir, F pour le focus ----------
 let kbSel=null;
 function kbCards(){return [...document.querySelectorAll('#main .list > .card[data-id], #main .donegrp[open] .card[data-id]')]}

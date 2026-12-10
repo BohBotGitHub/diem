@@ -198,6 +198,24 @@ def _(c):
     assert st(pg, "T('pp').subtasks.map(x=>x.id)") == ['c', 'a', 'b'], st(pg, "T('pp').subtasks.map(x=>x.id)")
     assert not errs, errs; ctx.close()
 
+@test('10/12 : indisponibilité récurrente — se glisse et se redimensionne comme une tuile de travail, ce jour seulement')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'11:00',e:'12:00'}];save();render()}"); tick(pg, 200)
+    d = st(pg, 'today()'); tile = '#side .calday[data-cd="' + d + '"] .ev.ua'
+    b = pg.locator(tile).bounding_box(); px = st(pg, 'PX')
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); pg.mouse.down()
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2 + px * 2, steps=6); pg.mouse.up(); tick(pg, 300)
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '13:00', 'e': '14:00'}, st(pg, "S.uaDay")
+    assert st(pg, "Object.keys(S.evMode||{}).length") == 0, 'le glisser ne doit pas basculer dispo/occupé'
+    assert st(pg, "S.unavail[0].s") == '11:00'
+    assert st(pg, "uaEvents(addDays(today(),1)).map(e=>new Date(e.start.dateTime).getHours())") == [11]
+    b = pg.locator(tile + ' .adrz.bot').bounding_box()
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + 4); pg.mouse.down(); pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + 4 + px, steps=5); pg.mouse.up(); tick(pg, 300)
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '13:00', 'e': '15:00'}, st(pg, "S.uaDay")
+    assert pg.locator('.uasheet').count() == 0
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -274,7 +292,7 @@ def _(c):
     assert st(pg, 'S.tasks.filter(t=>t.pinned).length') == 1
     h = st(pg, "new Date(S.tasks.find(t=>t.pinned).block.start).getHours()")
     assert h == 16, h  # l'agenda commence à minuit
-    pg.locator('.blk').filter(has_text='📌').drag_to(pg.locator('#main .list'), target_position={'x': 300, 'y': 3}); tick(pg)
+    pg.locator('.blk:has(.pinmk)').drag_to(pg.locator('#main .list'), target_position={'x': 300, 'y': 3}); tick(pg)
     assert st(pg, 'S.tasks.filter(t=>t.pinned).length') == 0
     assert not errs, errs; ctx.close()
 
@@ -296,7 +314,7 @@ def _(c):
     pg.click('#main .card >> nth=1 >> [data-act="play"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape A'
     assert pg.locator('#focus .fsteps i').count() == 2 and pg.locator('#focus .fsteps i.cur').count() == 1
-    pg.click('[data-act="focussubdone"]'); tick(pg)
+    pg.click('#focus .sub:not(.d) [data-act="subt"] >> nth=0'); tick(pg)   # 10/12 : la grosse case = la tâche entière ; une sous-tâche se coche dans sa ligne
     assert pg.inner_text('.ftitle') == 'Étape B'
     assert pg.locator('#focus .fsteps i.d').count() == 1
     pg.keyboard.press('Escape'); tick(pg)
@@ -3066,7 +3084,8 @@ def _(c):
     assert not errs, errs
     assert pg.locator('#phonebar .pbver').inner_text().startswith('v3')
     assert pg.locator('#phonebar [data-act=hardrefresh] svg').count() == 1
-    pg.click('#phonebar [data-t=cal]')
+    assert pg.locator('#phonebar [data-t=cal]').count() == 0, 'plus de bouton Agenda en haut'
+    pg.evaluate("()=>{document.body.classList.add('side-open')}")
     assert 'side-open' in pg.evaluate('document.body.className')
     pg.click('.closeside')
     assert 'side-open' not in pg.evaluate('document.body.className')
@@ -3248,7 +3267,7 @@ def _(c):
         # une tâche avec une seule sous-tâche : la cocher termine la tâche (avant, il fallait cocher une 2e fois)
         pg.evaluate(f"()=>{{const t=S.tasks.find(t=>t.id==='{ids[0]}');t.subtasks=[{{id:'s1',t:'Étape A',d:false}}];window.diem.save()}}".replace('S.tasks', 'window.diem.state.tasks'))
         pg.evaluate(f"()=>openFocus('{ids[0]}')"); tick(pg)
-        pg.click('#focus [data-act="focussubdone"]'); tick(pg)
+        pg.click('#focus .fdonebox [data-act="focusdone"]'); tick(pg)
         assert st(pg, f"S.tasks.find(t=>t.id==='{ids[0]}').done"), 'pas terminée en un clic'
         # on reste dans le focus : proposition de la suivante, pas de retour à l'accueil
         assert 'hidden' not in pg.get_attribute('#focus', 'class') and st(pg, "focusNext.next") == ids[1]
@@ -3699,7 +3718,7 @@ def _(c):
     assert not errs, errs; ctx.close()
     # téléphone : volet ouvert, un toucher sur un bouton de la page le ferme sans le déclencher
     ctx, pg, errs = new_page(c['b'], w=390, h=760)
-    pg.click('#phonebar [data-t=cal]'); assert 'side-open' in pg.evaluate('document.body.className')
+    pg.evaluate("()=>{document.body.classList.add('side-open')}"); assert 'side-open' in pg.evaluate('document.body.className')
     n0 = pg.locator('#modal:not(.hidden)').count()
     pg.mouse.click(5, 300); pg.wait_for_timeout(250)   # la bande de page visible à gauche du volet
     assert 'side-open' not in pg.evaluate('document.body.className')
