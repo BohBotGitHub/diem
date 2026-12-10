@@ -164,21 +164,13 @@ function treeFixes(){
  if(treeRescue())ch=true;
  if(ch){treeColors();save()}
 }
-// Rattrapage (9/12) : une catégorie de l'arbre de base disparue SANS que Jonathan l'ait supprimée (suppression volontaire = S.fixes['del-id']) est recréée,
-// et seules les tâches / routines / modèles / historique sans catégorie que sa règle de mots-clés désigne y retournent. Rien d'autre n'est touché.
+// Une catégorie de base absente de l'arbre n'est JAMAIS recréée toute seule (bug 10/12 : le rattrapage du 9/12 ressuscitait natation, mobilité…
+// supprimées avant que la suppression soit mémorisée). Au premier passage, toute catégorie de base absente est donc notée « supprimée volontairement »
+// (S.fixes['del-id'], synchronisé) ; ensuite seules les suppressions et fusions déjà mémorisées comptent, et rien n'est recréé.
 function treeRescue(){
- S.fixes=S.fixes||{};if(!hasTree())return false;let ch=false;
- const base=buildTree().filter(n=>n.lvl===2),gone=[];
- for(const n of base){if(node(n.id)||S.fixes['del-'+n.id]||(S.merged||{})[n.id]||!node(n.parent))continue;
-  S.channels.push({id:n.id,name:n.name,key:n.key,lvl:2,parent:n.parent,o:kids(n.parent).length});
-  if(S.deleted)delete S.deleted['channels:'+n.id];gone.push(n.id);ch=true}
- if(!gone.length)return ch;
- const back=(x,get,set)=>{if(get(x))return;const r=ruleFor(x.title!==undefined?x.title:(x.t!==undefined?x.t:x.name));if(r&&gone.includes(r)){set(x,r);S.fixes['rescue-'+r]=(S.fixes['rescue-'+r]||0)+1}};
- S.tasks.forEach(t=>back(t,x=>x.channel,(x,r)=>{x.channel=r;x.catAuto=1;if(x.block&&typeof pushBlock==='function')try{pushBlock(x)}catch(e){}}));
- (S.archive||[]).forEach(a=>back(a,x=>x.c,(x,r)=>{x.c=r}));
- (S.recurring||[]).forEach(r=>back(r,x=>x.channel,(x,c)=>{x.channel=c}));
- (S.habits||[]).forEach(h=>back(h,x=>x.channel,(x,c)=>{x.channel=c}));
- for(const tp of S.templates||[])for(const i of tp.items||[])back(i,x=>x.channel,(x,c)=>{x.channel=c});
+ S.fixes=S.fixes||{};if(!hasTree()||S.fixes.noresc)return false;
+ S.fixes.noresc=1;
+ for(const n of buildTree())if(n.lvl===2&&!node(n.id)&&!S.fixes['del-'+n.id])S.fixes['del-'+n.id]=1;
  return true;
 }
 function ensureTree(){

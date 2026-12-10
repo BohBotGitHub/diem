@@ -176,16 +176,15 @@ def _(c):
     assert r == [True, True], r
     assert not errs, errs; ctx.close()
 
-@test('Catégorie de base disparue toute seule : recréée, tâches Ménage remises ; supprimée exprès : pas recréée')
+@test('Catégorie de base supprimée : ne revient JAMAIS (même supprimée avant la mémorisation des suppressions)')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    r = pg.evaluate("""()=>{const S=window.diem.state;S.channels=S.channels.filter(x=>x.id!=='c-menage');
-      S.tasks.push(mk({id:'z1',title:'Lessive draps'}),mk({id:'z2',title:'Piscine',channel:'c-natation'}));S.tasks.find(t=>t.id==='z1').channel=null;
-      treeFixes();const z=id=>S.tasks.find(t=>t.id===id);
-      const a=[!!S.channels.find(x=>x.id==='c-menage'),z('z1').channel,z('z2').channel];
-      S.channels=S.channels.filter(x=>x.id!=='c-menage');nodeDel&&0;S.fixes['del-c-menage']=1;treeFixes();
-      return [a,!!S.channels.find(x=>x.id==='c-menage')]}""")
-    assert r == [[True, 'c-menage', 'c-natation'], False], r
+    r = pg.evaluate("""()=>{const S=window.diem.state;S.fixes=S.fixes||{};delete S.fixes.noresc;
+      ['c-natation','c-mobilite','c-menage'].forEach(i=>{delete S.fixes['del-'+i]});
+      S.channels=S.channels.filter(x=>!['c-natation','c-mobilite','c-menage'].includes(x.id));
+      treeFixes();treeFixes();
+      return ['c-natation','c-mobilite','c-menage','c-callisthenie'].map(i=>!!S.channels.find(x=>x.id===i))}""")
+    assert r == [False, False, False, True], r
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
