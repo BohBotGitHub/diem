@@ -187,6 +187,17 @@ def _(c):
     assert r == [False, False, False, True], r
     assert not errs, errs; ctx.close()
 
+@test('10/12 : glisser une sous-tâche par son nom (champ) à la souris ; clic maintenu ne force plus un menu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    pg.evaluate("()=>{S.tasks.push(mk({id:'pp',title:'Parent',day:today(),est:20,order:0,subtasks:[{id:'a',t:'Un',d:false},{id:'b',t:'Deux',d:false},{id:'c',t:'Trois',d:false}]}));save();render();openTask('pp')}"); tick(pg, 200)
+    a = pg.locator('[data-drag="sub|pp|c"] input.subname').bounding_box(); b = pg.locator('[data-drag="sub|pp|a"]').bounding_box()
+    pg.mouse.move(a['x'] + 20, a['y'] + a['height'] / 2); pg.mouse.down(); pg.wait_for_timeout(700)
+    assert pg.locator('.menu, .subsheet').count() == 0, 'menu ouvert par un clic maintenu'
+    pg.mouse.move(b['x'] + 40, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 200)
+    assert st(pg, "T('pp').subtasks.map(x=>x.id)") == ['c', 'a', 'b'], st(pg, "T('pp').subtasks.map(x=>x.id)")
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -1436,6 +1447,9 @@ def _(c):
     pg.click('#modal .xclose'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .tsheet').count() == 0, 'clic maintenu : plus de menu (il sert à glisser)'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    pg.click('#main .card[data-id="q1"] .ctitle', button='right'); tick(pg, 150)
     assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
     pg.click('#modal [data-act="sheetsel"]'); tick(pg, 150)
     assert st(pg, "[...msel]") == ['q1'] and pg.locator('#modal:not(.hidden)').count() == 0
