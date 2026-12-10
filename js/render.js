@@ -137,7 +137,7 @@ function ficheHtml(v,tg,x){
  ${on('notes')?`<label class="full">Notes<textarea data-f="notes" rows="3">${esc(v.notes||'')}</textarea></label>`:''}
  ${x.foot||''}</div>`}
 // le lien vers le modèle d'une tâche répétée (routine, tâche récurrente, habitude)
-function modelLinkHtml(t){const m=tplOf(t);if(!m)return '';const k=isHabit(m)?'l’habitude':recIsPack(m)?'la routine':'la tâche récurrente';
+function modelLinkHtml(t){const m=tplOf(t);if(!m)return '';const k=isHabit(m)?'l’habitude':'la tâche récurrente';
  return `<button type="button" class="sm ghost fmodel" data-act="openmodel" data-id="${t.id}" title="Ses réglages passent à toutes les prochaines">${ico('edit')} Modifier ${k}</button>`}
 function openTask(id){
  const t=T(id);if(!t)return;if(modalAI&&modalAI.tid!==id)modalAI=null;modalTask=id;ritual=null;

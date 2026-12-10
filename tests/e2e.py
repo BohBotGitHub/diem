@@ -3011,9 +3011,9 @@ def _(c):
     assert k == [d(0)], k
     # page Habitudes : routines (paquets) puis tâches récurrentes isolées
     pg.evaluate("()=>{S.recurring.push({id:'PK',title:'Routine du soir',rule:'daily',from:today(),skip:[],subs:['Dents','Lecture'],kind:'pack'});genRecurring();save();go('habits')}"); tick(pg, 200)
-    assert pg.locator('#main .reclist:not([data-reckind]) .recrow[data-sid="PK"]').count() == 1
+    assert pg.locator('#main .reclist .recrow[data-sid="PK"]').count() == 1   # 10/12 : une seule liste
     fid = st(pg, "S.recurring.find(r=>r.title==='Actualiser France Travail').id")
-    row = pg.locator(f'#main .reclist[data-reckind="task"] .recrow[data-sid="{fid}"]')
+    row = pg.locator(f'#main .reclist .recrow[data-sid="{fid}"]')
     assert row.count() == 1 and 'le 28 du mois' in row.inner_text(), row.inner_text()
     # sa fiche : Répéter avec le jour du mois ; passer à « tous les N jours » montre le nombre
     pg.click(f'#main .recrow[data-sid="{fid}"] b'); tick(pg, 150)
@@ -3157,7 +3157,7 @@ def _(c):
     assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
     # boutons de l'écran : même style
     pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
-    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly|sm ionly'
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly'
     assert not errs, errs; ctx.close()
 
 

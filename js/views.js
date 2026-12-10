@@ -167,7 +167,7 @@ function viewToday(){
  const main=past?null:!isT||(!info.planned&&h<S.settings.workEnd)?['plan',planLbl,'P']:h>=S.settings.workEnd&&!info.shutdown?['shutdown','Clôturer la journée','S']:dayTasks(d).some(t=>!t.done)?['focusnext','Focus','F']:['shutdown',info.shutdown?'Revoir le bilan':'Clôturer la journée','S'];
  const pct=ts.length?Math.round(done.length/ts.length*100):0,ring=ts.length?`<span class="dayring${pct===100?' full':''}" title="${done.length}/${ts.length} tâches faites" aria-label="${done.length} sur ${ts.length} tâches faites"><svg viewBox="0 0 36 36"><circle class="rbg" cx="18" cy="18" r="15.9"/><circle class="rfg" cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="${pct} 100"/>${pct===100?'<g class="rsun"><circle cx="18" cy="18" r="5"/><path d="M18 8.5v2.5M18 25v2.5M8.5 18h2.5M25 18h2.5M11.3 11.3l1.8 1.8M22.9 22.9l1.8 1.8M24.7 11.3l-1.8 1.8M13.1 22.9l-1.8 1.8"/></g>':`<text x="18" y="21.5">${done.length}</text>`}</svg></span>`:'<span class="dayring" style="visibility:hidden" aria-hidden="true"></span>';
  const hz=isT?(()=>{const h=dayHours(d),b=+parseYmd(d),p=Math.max(0,Math.min(1,(Date.now()-(b+h.s*3600e3))/((h.e-h.s)*3600e3))),hr=new Date().getHours();const sky=hr<5||hr>=21?'night':hr<9?'dawn':hr<17?'day':'dusk';return `<div class="horizon sky-${sky}" style="--p:${p.toFixed(3)}" title="Ta journée : ${Math.round(p*100)} % du temps écoulé" aria-hidden="true"><i class="hsun${hr>=20||hr<6?' moon':''}"></i></div>`})():'<div class="horizon hzoff" aria-hidden="true"></div>';
- return `${hz}${mantraHtml(d)}${pageHead({t:`${title}${ring}`,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</span>${isT?clockHtml():''}${info.intent?'<span class="dtxt"> · <em>'+esc(info.intent)+'</em></span>':''}`,back:isT?'':'Revenir à aujourd’hui'},acts:`${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${isT?gnBtn():''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${multiBtn()}${layoutBtn()}`})}
+ return `${hz}${mantraHtml(d)}${pageHead({t:`${title}${ring}`,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}</span>${isT?clockHtml():''}${info.intent?'<span class="dtxt"> · <em>'+esc(info.intent)+'</em></span>':''}`,back:isT?'':'Aujourd’hui'},acts:`${main?`<button class="pri" data-act="${main[0]}">${main[1]}<kbd class="k">${main[2]}</kbd></button>`:''}${isT?gnBtn():''}${genieBtn('day',null,'Organiser')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${multiBtn()}${layoutBtn()}`})}
  ${summaryHtml(d,isT)}
 
  <button class="addopen" data-act="addopen" data-d="${d}" aria-label="Ajouter une tâche (touche A)">${ico('plus')}<span>Ajouter une tâche</span><kbd>A</kbd></button>
@@ -239,7 +239,7 @@ function mScroll(){
 function viewMulti(){
  const days=mWindow(),t0=today(),mn=Math.max(2,Math.min(5,Math.floor(($('#main').clientWidth||innerWidth)/300)));
  const title=cap1(fmtDay(cur,{month:'long',year:'numeric'}));
- return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Revenir à aujourd’hui'},acts:`${multiBtn()}${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
+ return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${multiBtn()}${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
  <div class="week multi" style="--mn:${mn}">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d),P=dayPvr(d),lbl=d===t0?'Aujourd’hui':d===addDays(t0,1)?'Demain':cap1(fmtDay(d,{weekday:'short',day:'numeric'}))+(d.slice(8)==='01'?' '+fmtDay(d,{month:'short'}):'');return `<div class="wcol${d===t0?' today':''}${d===cur?' sel':''}" data-day="${d}">
   <h3>${lbl}<small class="${L.over>0?'':'mute'}${P.real>=1?' wpvr':''}" title="${P.real>=1?'Réel / prévu : '+esc(pvrLine(d)):'Prévu'}">${P.real>=1?fmtMin(P.real)+' / ':''}${fmtMin(L.task)}</small></h3>
   ${addForm(d,'+ Tâche')}
@@ -568,7 +568,7 @@ const bigDays=()=>{const n=innerWidth<=760?1:calSpan;const s0=n===7?monday(cur):
 function viewBigCal(){
  const days=bigDays(),{st,en,H}=calGeom();
  const axis=[...Array(en-st+1)].map((_,i)=>`<div class="hr" style="top:${i*PX}px"><span>${pad(st+i)}:00</span></div>`).join('');
- return `${pageHead({t:days.length===1?cap1(fmtDay(days[0],{weekday:'long',day:'numeric',month:'long'})):cap1(fmtDay(days[0],{day:'numeric',month:'short'}))+' – '+fmtDay(days[days.length-1],{day:'numeric',month:'short'}),nav:{prev:days.length===7?'prevw':'prev',next:days.length===7?'nextw':'next',label:['Précédent','Suivant'],txt:'<span class="dtxt">Grand agenda · tes tâches sont à droite</span>',back:days.includes(today())?'':'Revenir à aujourd’hui'},acts:`${zoomBtns()}<div class="seg">${[1,3,7].map(n=>`<button class="sm${calSpan===n?' on':''}" data-act="span" data-n="${n}">${n===1?'Jour':n===3?'3 jours':'Semaine'}</button>`).join('')}</div>${layoutBtn()}`})}
+ return `${pageHead({t:days.length===1?cap1(fmtDay(days[0],{weekday:'long',day:'numeric',month:'long'})):cap1(fmtDay(days[0],{day:'numeric',month:'short'}))+' – '+fmtDay(days[days.length-1],{day:'numeric',month:'short'}),nav:{prev:days.length===7?'prevw':'prev',next:days.length===7?'nextw':'next',label:['Précédent','Suivant'],txt:'<span class="dtxt">Grand agenda · tes tâches sont à droite</span>',back:days.includes(today())?'':'Aujourd’hui'},acts:`${zoomBtns()}<div class="seg">${[1,3,7].map(n=>`<button class="sm${calSpan===n?' on':''}" data-act="span" data-n="${n}">${n===1?'Jour':n===3?'3 jours':'Semaine'}</button>`).join('')}</div>${layoutBtn()}`})}
  ${gStateHtml(cur)}
  <div class="bigcal" style="--n:${days.length}">
   <div class="bchead"><div></div>${days.map(d=>`<div class="bcday${d===today()?' today':''}" data-act="openday" data-day="${d}"><b>${cap1(fmtDay(d,{weekday:'short',day:'numeric'}))}</b><small>${fmtMin(loadInfo(d).task)} de tâches</small>${alldayHtml(d)}</div>`).join('')}</div>
@@ -656,7 +656,7 @@ function addSheetHtml(){
  </div>
  <div class="mfoot"><small class="mute">Entrée : ajouter · Maj + Entrée : ajouter et continuer</small><span class="sp"></span>${SR?`<button class="ghost" data-act="addictate" aria-label="Dicter">${rec?'■':ico('mic')}<span class="lg"> ${rec?'Arrêter':'Dicter'}</span></button>`:''}<button class="genie" data-act="adgenie" title="Le Génie transforme ton texte en plan (tâches, projet, routines) · G">${LAMP_SVG}<span>Génie</span></button><button class="pri" data-act="adok">Ajouter</button></div></div>`}
 // pendant la frappe : ce qui existe déjà (pour éviter les doublons) et les écrans du même nom
-const AD_VIEWS=[['today','Aujourd’hui'],['backlog','Plus tard'],['habits','Habitudes & routines'],['projects','Projets'],['tree','Arbre'],['stats','Statistiques'],['settings','Réglages']];
+const AD_VIEWS=[['today','Aujourd’hui'],['backlog','Plus tard'],['habits','Habitudes & récurrentes'],['projects','Projets'],['tree','Arbre'],['stats','Statistiques'],['settings','Réglages']];
 function adMatches(txt){const q=norm(parseQuick(txt||'').title||'').trim();if(q.length<3)return '';
  const W=q.split(/\s+/).filter(w=>w.length>2);const hits=S.tasks.filter(t=>!t.done&&W.length&&W.every(w=>norm(t.title).includes(w))).slice(0,4);
  const vs=AD_VIEWS.filter(([,l])=>norm(l).startsWith(q)).slice(0,2);
@@ -684,7 +684,7 @@ function moreMenu(){
   ${it('data-act="morego"','data-v="rit-plan"','sunrise','Planifier ma journée')}
   ${it('data-act="morego"','data-v="rit-shutdown"','moon','Clôturer la journée')}
   ${it('data-act="morego"','data-v="rit-week"','cal','Ma semaine (planifier ou revoir)')}
-  ${it('data-act="morego"','data-v="habits"','hb-spark','Habitudes & routines')}
+  ${it('data-act="morego"','data-v="habits"','hb-spark','Habitudes & récurrentes')}
   ${it('data-act="morego"','data-v="stats"','target','Statistiques')}
   ${it('data-act="morego"','data-v="projects"','folder','Projets')}
   ${it('data-act="morego"','data-v="tree"','tree','Arbre')}
@@ -794,7 +794,7 @@ function structSugs(){
  const part=gnPart(new Date().getHours()),fit=x=>{const nm=norm(x.title),tp=/matin|reveil/.test(nm)?'matin':/soir|nuit|coucher/.test(nm)?'soir':/midi|dejeuner/.test(nm)?'après-midi':null;return (tp?(tp===part?2:-2):0)+(part==='soir'&&x.est&&x.est<=30?1:0)};
  out.forEach((x,i)=>x.o=i);out.sort((a,b)=>fit(b)-fit(a)||a.o-b.o);
  return out}
-const SKIND={mail:'Mail',habit:'Habitude',routine:'Routine',recur:'Tâche récurrente',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
+const SKIND={mail:'Mail',habit:'Habitude',routine:'Tâche récurrente',recur:'Tâche récurrente',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
 // composant commun « suggestion du Génie » : UNE seule par zone (kind, et pid pour un projet), calculée sur l'appareil (aucun token) ;
 // l'icône écarte celle-ci pour de bon et la suivante prend sa place
 function structSugHtml(kind,pid){const no=new Set(S.settings.structNo||[]),x=structSugs().find(y=>y.kind===kind&&(!pid||y.pid===pid)&&!no.has(y.k));if(!x)return '';
@@ -802,7 +802,7 @@ function structSugHtml(kind,pid){const no=new Set(S.settings.structNo||[]),x=str
  return `<span class="sugchip skind-${x.kind}">${LAMP_SVG}<button data-act="ssugadd" data-k="${esc(x.k)}" title="${esc(x.why)}">+ ${SKIND[x.kind]} : ${esc(x.title)}<small>${esc(sm)}</small></button><button class="sugno" data-act="ssugno" data-k="${esc(x.k)}" aria-label="Pas celle-ci : en proposer une autre" title="Pas celle-ci : en proposer une autre">${ico('refresh')}</button></span>`}
 const sugRow=(kind,pid)=>{const h=structSugHtml(kind,pid);return h?`<div class="sugrow"><span class="mute dslbl">Suggestion</span>${h}</div>`:''};
 function structSugApply(k){const x=structSugs().find(y=>y.k===k);if(!x)return null;
- if(x.kind==='routine'||x.kind==='recur'){const d=addDays(today(),((x.dow-parseYmd(today()).getDay()+7)%7));S.recurring.push({id:uid(),kind:x.kind==='recur'?'task':'pack',title:x.title,channel:catGuess(x.title),est:x.est,notes:'',subs:[],from:d,skip:[],rule:'weekly',dow:x.dow,dom:parseYmd(d).getDate()});genRecurring();return 'Routine créée : '+x.title+' chaque '+JOURS[x.dow]}
+ if(x.kind==='routine'||x.kind==='recur'){const d=addDays(today(),((x.dow-parseYmd(today()).getDay()+7)%7));S.recurring.push({id:uid(),kind:'task',title:x.title,channel:catGuess(x.title),est:x.est,notes:'',subs:[],from:d,skip:[],rule:'weekly',dow:x.dow,dom:parseYmd(d).getDate()});genRecurring();return 'Tâche récurrente créée : '+x.title+' chaque '+JOURS[x.dow]}
  if(x.kind==='mail'){const d=today();if(!T('gmail-'+d))S.tasks.push(newTask({id:'gmail-'+d,title:'Lire mes mails ('+x.why.split(' ')[0]+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));return 'Tâche « Lire mes mails » ajoutée'}
  if(x.kind==='ptask'){const t=T(x.id);if(!t)return null;t.proj=x.pid;return '« '+t.title+' » ajoutée au projet'}
  if(x.kind==='later'){moveTask(x.id,today(),true);return '« '+x.title+' » est dans ta journée'}
