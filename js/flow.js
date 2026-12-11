@@ -85,12 +85,17 @@ function simFlow(d){
  // ou qui attend d'être chez toi) laisse passer les suivantes qui tiennent avant : un créneau libre n'est jamais laissé vide (earliestFit)
  // pauses automatiques (comme Sunsama) : après « breakEvery » min de travail d'affilée, « breakLen » min de pause avant la tâche suivante
  const BE=(S.settings.breakEvery??90)*60000,BL=(S.settings.breakLen??10)*60000,brks=[];
- let chain=null,lastEnd=null;if(r&&r.day===d&&r.block){chain=+new Date(r.block.start);lastEnd=+new Date(r.block.end)}
+ let chain=null,lastEnd=null,lastKey=null;const catKey=t=>{const dm=t.channel&&typeof domainOf==='function'?domainOf(t.channel):null;return (dm&&dm.id)||t.channel||'-'};if(r&&r.day===d&&r.block){lastKey=catKey(r);chain=+new Date(r.block.start);lastEnd=+new Date(r.block.end)}
  while(pend.length){
   let [k,ns]=earliestFit(pend,t=>fit(t,cursor,true));
   const t=pend.splice(k,1)[0];
-  if(BE>0&&BL>0){if(lastEnd!=null&&ns-lastEnd<BL){if(lastEnd-chain>=BE){brks.push([lastEnd,lastEnd+BL]);ns=fit(t,Math.max(ns,lastEnd+BL),true);chain=ns}}else chain=ns}
-  const ne=ns+D(t);out.push([t,ns,ne]);busy.push([ns,ne]);if(k===0)cursor=ne;lastEnd=Math.max(lastEnd??0,ne);
+  // pauses intelligentes (10/12) : elles tombent entre deux « paquets » (changement de domaine : Corps → Métier…), pas au milieu d'une série
+  // de la même famille (on la finit, jusqu'à 1,35 × le temps de travail réglé) ; une série de toutes petites tâches (≤ 10 min) n'est jamais coupée ;
+  // la pause est proportionnelle au travail qui vient d'être fait (5 min après ~45 min, la durée réglée après le temps réglé, jusqu'à 2 ×)
+  if(BE>0&&BL>0){if(lastEnd!=null&&ns-lastEnd<BL){const worked=lastEnd-chain,same=lastKey!=null&&lastKey===catKey(t),tiny=(t.est||30)<=10&&same;
+    const need=!tiny&&(same?worked+D(t)>BE*1.35&&worked>=BE*.5:worked>=BE||worked>=BE*.75&&lastKey!=null&&lastKey!==catKey(t));
+    if(need){const bl=Math.max(5*60000,Math.min(2*BL,Math.round(BL*(worked/BE)/300000)*300000));brks.push([lastEnd,lastEnd+bl]);ns=fit(t,Math.max(ns,lastEnd+bl),true);chain=ns}}else chain=ns}
+  const ne=ns+D(t);out.push([t,ns,ne]);busy.push([ns,ne]);if(k===0)cursor=ne;lastEnd=Math.max(lastEnd??0,ne);lastKey=catKey(t);
  }
  flowBreaks[d]=brks;
  out.sort((a,b)=>a[1]-b[1]);

@@ -232,6 +232,24 @@ def _(c):
     assert 'Demain' in pg.inner_text('#modal') and pg.locator('#modal [data-act="mv"][data-id="lt"]').count() == 1
     assert not errs, errs; ctx.close()
 
+@test('10/12 : pauses intelligentes — entre deux paquets (domaines), jamais au milieu d’une série ni entre de toutes petites tâches')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();S.days[d]=Object.assign(S.days[d]||{},{hs:9,he:20});S.settings.breakEvery=90;S.settings.breakLen=10;
+      [['X1','c-callisthenie',40],['X2','c-natation',40],['Y1','c-villette',40],['Y2','c-villette',40]].forEach(([x,c,e],i)=>S.tasks.push(mk({id:x,title:x,channel:c,day:d,est:e,order:i+1})));save();runFlow();render()}""")
+    tick(pg, 300)
+    g = lambda a, b: st(pg, f"(+new Date(T('{b}').block.start)-+new Date(T('{a}').block.end))/60000")
+    r = (g('X1', 'X2'), g('X2', 'Y1'), g('Y1', 'Y2'))
+    assert r[0] == 0 and r[1] >= 5 and r[2] == 0, r   # pas de pause dans un paquet ; pause au changement de domaine (80 min ≥ 75 % de 90)
+    # une série de toutes petites tâches n'est jamais coupée
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();
+      ['a','b','c','d','e','f','g','h','i','j'].forEach((x,i)=>S.tasks.push(mk({id:'s'+x,title:x,channel:'c-admin',day:d,est:10,order:i+1})));
+      S.tasks.push(mk({id:'big',title:'big',channel:'c-admin',day:d,est:90,order:0}));save();runFlow();render()}""")
+    tick(pg, 300)
+    assert st(pg, "(flowBreaks[today()]||[]).length") <= 1
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -2326,7 +2344,7 @@ def _(c):
     tick(pg, 300)
     b = st(pg, "['pA','pB','pC'].map(i=>{const t=T(i);return [+new Date(t.block.start),+new Date(t.block.end)]})")
     assert b[1][0] == b[0][1], b
-    assert b[2][0] - b[1][1] == 10*60000, b
+    assert b[2][0] - b[1][1] == 15*60000, b   # 10/12 : la pause suit le travail fait (120 min → 15 min)
     assert st(pg, "(flowBreaks[today()]||[]).length") == 1
     pg.evaluate("()=>{sideTab='cal';render()}"); tick(pg, 150)
     assert pg.locator('#sidebody .brk').count() == 1
