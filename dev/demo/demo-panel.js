@@ -4,15 +4,19 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['v3.9 · Rappels : notifications bloquées, un seul appareil','Si le navigateur bloque les notifications, Diem le dit (Réglages › Notifications) et montre les étapes pour débloquer selon ton appareil ; un refus n’éteint plus les rappels des autres appareils. Et un rappel ne sonne que sur l’appareil utilisé en dernier (ou celui choisi, ou tous).','notifs'],
-  ['9/12 · Prévu / temps réel, comme Sunsama (v3.9, revu)','Revu d’après ta remarque : plus de rouge ni de vert, dépasser n’est pas grave (écarts en gris, focus et fenêtre flottante compris). Dans l’agenda, comme Sunsama : à côté de chaque créneau prévu, le temps réel apparaît en bloc à part, hachuré, à l’heure où tu as vraiment travaillé (« Réel · 7:15–8:00 · 45 min ») ; le chrono en cours grandit en direct. Le reste ne change pas : réel / prévu sur chaque tâche, puce « Réel » du jour avec le tableau, Semaine, bilan du soir, Statistiques.','pvr'],
-  ['v3.9 · Sous-tâche renommable, lisible, clic droit','Dans la fiche d’une tâche, le focus, les modèles et le menu d’une sous-tâche : « Renommer ». Le champ de nom est lisible en sombre et le clic droit (ou le toucher) fonctionne toujours sur la ligne. « Montrer » ouvre le menu de « Câbles et adaptateurs ».','subren'],
-  ['v3.9 · Le volet agenda va au créneau de la tâche','Touche une tâche de la journée : l’agenda du volet défile précisément jusqu’à son créneau (au jour choisi), sans qu’il faille chercher.','cal'],
-  ['v3.9 · Indisponibilités : jamais de tâche dedans','Aucune tâche n’est placée dans une indisponibilité (hachurée dans l’agenda), quel que soit le chemin (glisser, rituel, placement auto). Touche une indisponibilité dans l’agenda : tu la règles pour CE jour (activer / désactiver, déplacer, durée), sans toucher aux autres jours ; synchronisé entre appareils.','cal'],
-  ['v3.9 · Rituels : matin en 2 écrans, soir en 1','Rituel du matin : Choisir puis Prêt. Rituel du soir : un seul écran, le Bilan. Façon Sunsama. « Montrer » ouvre le matin ; le soir : menu ••• › Clôturer la journée.','plan'],
-  ['v3.9 · Plusieurs jours à la place de Semaine','Sur Aujourd’hui, le bouton « Plusieurs jours » (ou la touche N) affiche plusieurs jours à la suite, avec défilement infini (tablette et plus). Il remplace la page Semaine.','multi'],
-  ['v3.9 · Sous-tâche en cours dans le focus et la fenêtre flottante','Quand tu travailles sur une sous-tâche, elle est affichée dans le focus et dans la petite fenêtre flottante.','focusone'],
-  ['v3.9 · Démo : choisir ordinateur ou téléphone','En haut à gauche : « Ordinateur » (plein écran d’un MacBook Pro 16"), « Téléphone » (HMD XR21), « Tablette ». L’appli se redimensionne vraiment, comme sur l’appareil.','']
+  ['10/12 · Catégories supprimées : elles ne reviennent plus','Corrigé à la source : une catégorie que tu as supprimée (natation, mobilité…) n’est plus jamais recréée toute seule. Si elles sont revenues chez toi, supprime-les une dernière fois : elles ne reviendront plus. (Rien à voir dans la démo.)',''],
+  ['10/12 · « Dans 2 jours »','Le menu « Autre jour » (et la sélection multiple) propose « Dans 2 jours » à la place de « Dans 3 jours ». « Montrer » ouvre le menu de la première tâche.','jour2'],
+  ['10/12 · Indisponibilités récurrentes : une tuile de travail','Dans l’agenda, « Cours de piano » (12 h–13 h) se comporte comme une tuile de travail, sans fenêtre : un clic l’active ou la désactive, tu la glisses, et ses poignées (haut et bas) changent l’heure, pour ce jour seulement. Double-clic : heures habituelles.','cal'],
+  ['10/12 · « Lire mes mails » devient une suggestion','Diem n’ajoute plus aucune tâche tout seul. Quand beaucoup de mails s’accumulent, il propose « + Lire mes mails » ; la tâche n’est créée que si tu la prends. (Dans la vraie appli, avec Gmail autorisé.)',''],
+  ['10/12 · Glisser une sous-tâche par son nom','Dans la fiche d’une tâche, une sous-tâche se glisse (réordonner, autre tâche) en la saisissant par son nom, plus seulement par la poignée.','fiche'],
+  ['10/12 · Mac : clic maintenu = glisser, plus de pop-up','À la souris ou au trackpad, maintenir le clic sur une tâche ou une sous-tâche ne fait plus ouvrir de menu : on glisse. Le menu reste sur le clic droit (ou deux doigts). Au téléphone, rien ne change.','today'],
+  ['10/12 · Téléphone : barre du haut épurée','Choisis « Téléphone » en haut à gauche : la barre version / actualiser / Maintenant / Génie est plus légère, sans cadre, ne chevauche plus la barre des jours, et le bouton Agenda en est retiré.','today'],
+  ['10/12 · Focus : plus de « Tout terminer »','La grosse case du focus termine toute la tâche ; une sous-tâche se coche dans sa propre ligne. « Montrer » lance le focus.','focusone'],
+  ['10/12 · L’épingle fixe ou libère l’heure','« Libérer l’heure » disparaît : l’icône d’épingle est le bouton, dans la fiche et sur les tuiles. Colorée = heure fixée.','pin'],
+  ['10/12 · Plusieurs jours : le jour choisi ressort','Le jour sélectionné a un cadre fort, un fond clair et son titre en couleur ; les autres s’effacent un peu. « Revenir à aujourd’hui » devient « Aujourd’hui ».','multi'],
+  ['10/12 · Routines et tâches récurrentes : une seule chose','Une seule liste « Tâches récurrentes », un bouton « Nouvelle tâche récurrente », une fiche avec ses sous-tâches. Le mot « routine » disparaît. Tes données ne changent pas.','habits'],
+  ['10/12 · Rituels : express supprimé, étape « Demain »','Le rituel express n’existe plus. Le rituel du soir a une 2e étape « Demain » : charge, tâches de demain, ajout depuis Plus tard (comme « Planifier demain » de Sunsama). « Montrer » ouvre le rituel du soir : « Préparer demain ».','shutdown'],
+  ['10/12 · Temps réel par sous-tâche','Dans l’agenda, les blocs « réel » se détaillent « Tâche › sous-tâche » (ex. « Préparer le sac de régie › Câbles et adaptateurs »), et la fiche montre le temps passé à côté de chaque sous-tâche.','cal']
 ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -45,7 +49,7 @@
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
   if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
-  if(k==='fiche'){go('habits');setTimeout(()=>{const r=document.querySelector('#main .recrow');if(r)r.click()},150)}
+  if(k==='fiche'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t)openTask(t.id)},150)}
   if(k==='notifs'){document.querySelector('#nav [data-view="settings"]').click();setTimeout(()=>{const h=[...document.querySelectorAll('#main h2')].find(x=>/Notifications/.test(x.textContent));if(h)h.scrollIntoView({block:'start'})},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
@@ -53,6 +57,8 @@
   if(k==='subren'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t&&t.subtasks[0])subSheet(t.id,t.subtasks[0].id)},150)}
   if(k==='multi'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const b=document.querySelector('[data-act="multi"]');if(b&&!multiOn())b.click()},200)}
   if(k==='plan')startRitual('plan',today());
+  if(k==='jour2'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=dayTasks(today()).find(x=>!x.done);if(t)taskSheet(t.id)},150)}
+  if(k==='pin'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=dayTasks(today()).find(x=>!x.done&&x.block);if(t)openTask(t.id)},150)}
   if(!MINI&&window.innerWidth<760){min=true;draw()}
  }
  function draw(){

@@ -2,7 +2,7 @@
 // 8/12 : exemples inspirés de l'usage réel (régie à la Villette, JDR, piano, natation, callisthénie, France Travail, mails du matin),
 // et la démo s'ouvre sur une journée déjà entamée : rituel du matin fait, plus de fenêtre qui s'ouvre toute seule.
 (function(){
- const KEY='diem.v1',VER='demo-52';
+ const KEY='diem.v1',VER='demo-53';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const day=n=>ymd(new Date(d.getTime()+n*864e5)),ago=n=>Date.now()-n*864e5;
@@ -17,7 +17,7 @@
   // reste à faire aujourd'hui
   mk('Envoyer le plan de feu à l’équipe','c-villette',15,{day:y,roll:3,proj:'pj-spec',po:0}),
   mk('Relire le devis lumière pour le spectacle','c-villette',10,{prio:'high',due:day(1),proj:'pj-spec',po:1}),
-  mk('Préparer le sac de régie','c-villette',20,{actual:1500,sess:[[h(1.2),h(1.2)+1500e3]],subtasks:[{id:'dv1',t:'Câbles et adaptateurs',d:false}]}),
+  mk('Préparer le sac de régie','c-villette',20,{actual:1500,sess:[[h(1.2),h(1.2)+900e3,'dv1'],[h(1.2)+900e3,h(1.2)+1500e3,'dv2']],subSec:{dv1:900,dv2:600},subtasks:[{id:'dv1',t:'Câbles et adaptateurs',d:true},{id:'dv2',t:'Casque et micros',d:false}]}),
   // 7/12 : doublon d'habitude venu d'un « autre appareil » : Diem n'en garde qu'une
   mk('5 min de piano','c-piano',5,{habitId:'h1'}),mk('5 min de piano','c-piano',5,{habitId:'h1'}),
   mk('Natation 1 km','c-natation',45),
@@ -71,7 +71,7 @@
   {id:'pj-vj',name:'Set VJ',end:day(20),done:false,channel:'c-vj'},
   {id:'pj-salon',name:'Aménager le salon',end:day(40),done:false,channel:'c-deco'}];
  const days={[t0]:{planned:true,intent:'Boucler le plan de feu avant la régie'},[y]:{planned:true,shutdown:true}};
- localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,days,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects,recurring}));
+ localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,days,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects,recurring,unavail:[{id:'ua1',label:'Cours de piano',days:['1','3'],s:'12:00',e:'13:00'}]}));
  // journée entamée : le rituel du matin est déjà fait, il ne s'ouvre pas tout seul
  localStorage.setItem('diem.sync.hide',t0);localStorage.setItem('diem.ritauto',t0);localStorage.removeItem('diem.rit');
  localStorage.setItem('diem.demo',VER);
