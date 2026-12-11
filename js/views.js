@@ -210,7 +210,7 @@ const VOCAB=[
  ['Plus tard','Les tâches qui n’ont pas encore de jour.'],
  ['Projet','Des tâches qui vont ensemble, avec une date de fin.'],
  ['Routine','Une liste de tâches qui reviennent ensemble.'],
- ['Tâche récurrente','Une seule tâche qui revient à son rythme.'],
+ ['Routine','Une tâche qui revient à son rythme, avec ou sans sous-tâches.'],
  ['Habitude','Une petite étape à tenir dans la durée : série et force.'],
  ['Agenda vivant','Les créneaux suivent l’ordre de ta liste et l’heure. « Figer la journée » les arrête.'],
  ['Rituel','Planifier la journée le matin, la clôturer le soir.'],
@@ -774,6 +774,8 @@ function structSugs(){
  }
  // pas encore assez d'historique pour une routine : quelques idées courantes, que tu choisis ou écartes
  if(!out.some(x=>x.kind==='routine'||x.kind==='recur'))[['Faire le point budget',0,20],['Préparer la semaine',0,20],['Ménage',6,45],['Courses',6,45],['Sortir les poubelles',2,5]].forEach(([title,dow,est])=>{const k=norm(title).trim();if(!known.has(k)&&!no.has('ri:'+k))out.push({k:'ri:'+k,kind:'routine',title,why:'idée · chaque '+JOURS[dow],dow,est})});
+ // pas encore assez d'historique pour une habitude : quelques idées de toutes petites étapes
+ if(!out.some(x=>x.kind==='habit'))[['Marcher dix minutes',10],['S’étirer le matin',5],['Lire dix pages',15],['Écrire trois lignes le soir',5]].forEach(([title,est])=>{const k=norm(title).trim();if(!known.has(k)&&!no.has('hi:'+k))out.push({k:'hi:'+k,kind:'habit',title,why:'idée · tous les jours, une toute petite étape',est})});
  // projet : au moins 3 tâches à faire, hors projet, qui partagent un mot important
  const open=S.tasks.filter(t=>!t.done&&!t.proj&&!t.recurId&&!t.habitId),words={};
  open.forEach(t=>{new Set(norm(t.title).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>=5&&!STOPW.has(w))).forEach(w=>{(words[w]=words[w]||[]).push(t.id)})});
@@ -781,6 +783,8 @@ function structSugs(){
  Object.entries(words).filter(([w,ids])=>ids.length>=3&&!projN.has(w)&&!no.has('p:'+w)).sort((a,b)=>b[1].length-a[1].length).slice(0,2).forEach(([w,ids])=>{
   const t=T(ids[0]),m=t.title.match(new RegExp('[^\\s]*','g')).find(x=>norm(x).replace(/[^a-z0-9]/g,'')===w)||w;
   out.push({k:'p:'+w,kind:'project',title:cap1(m.replace(/[^\p{L}\p{N}'’-]/gu,'')),why:`${ids.length} tâches en parlent : ${ids.slice(0,3).map(id=>T(id).title).join(', ')}`,ids})});
+ // pas encore de tâches qui se regroupent : quelques idées de projets, vides au départ
+ if(!out.some(x=>x.kind==='project'))['Organiser un week-end','Ranger et trier','Apprendre quelque chose de nouveau'].forEach(title=>{const k=norm(title).trim();if(!projN.has(k)&&!no.has('pi:'+k))out.push({k:'pi:'+k,kind:'project',title,why:'idée · un projet à remplir à ton rythme',ids:[]})});
  // tâches d'un projet : une tâche libre qui partage un mot avec le projet ou sa catégorie
  (S.projects||[]).filter(p=>!p.done).forEach(p=>{const pw=new Set(norm(p.name).split(/\s+/).filter(w=>w.length>=5)),free=S.tasks.filter(t=>!t.done&&!t.proj&&!t.recurId&&!t.habitId&&!t.evId);
   const m=free.find(t=>norm(t.title).split(/\s+/).some(w=>pw.has(w)))||(p.channel?free.find(t=>t.channel===p.channel):null);
@@ -794,7 +798,7 @@ function structSugs(){
  const part=gnPart(new Date().getHours()),fit=x=>{const nm=norm(x.title),tp=/matin|reveil/.test(nm)?'matin':/soir|nuit|coucher/.test(nm)?'soir':/midi|dejeuner/.test(nm)?'après-midi':null;return (tp?(tp===part?2:-2):0)+(part==='soir'&&x.est&&x.est<=30?1:0)};
  out.forEach((x,i)=>x.o=i);out.sort((a,b)=>fit(b)-fit(a)||a.o-b.o);
  return out}
-const SKIND={mail:'Mail',habit:'Habitude',routine:'Tâche récurrente',recur:'Tâche récurrente',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
+const SKIND={mail:'Mail',habit:'Habitude',routine:'Routine',recur:'Routine',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
 // composant commun « suggestion du Génie » : UNE seule par zone (kind, et pid pour un projet), calculée sur l'appareil (aucun token) ;
 // l'icône écarte celle-ci pour de bon et la suivante prend sa place
 function structSugHtml(kind,pid){const no=new Set(S.settings.structNo||[]),x=structSugs().find(y=>y.kind===kind&&(!pid||y.pid===pid)&&!no.has(y.k));if(!x)return '';
@@ -802,11 +806,11 @@ function structSugHtml(kind,pid){const no=new Set(S.settings.structNo||[]),x=str
  return `<span class="sugchip skind-${x.kind}">${LAMP_SVG}<button data-act="ssugadd" data-k="${esc(x.k)}" title="${esc(x.why)}">+ ${SKIND[x.kind]} : ${esc(x.title)}<small>${esc(sm)}</small></button><button class="sugno" data-act="ssugno" data-k="${esc(x.k)}" aria-label="Pas celle-ci : en proposer une autre" title="Pas celle-ci : en proposer une autre">${ico('refresh')}</button></span>`}
 const sugRow=(kind,pid)=>{const h=structSugHtml(kind,pid);return h?`<div class="sugrow"><span class="mute dslbl">Suggestion</span>${h}</div>`:''};
 function structSugApply(k){const x=structSugs().find(y=>y.k===k);if(!x)return null;
- if(x.kind==='routine'||x.kind==='recur'){const d=addDays(today(),((x.dow-parseYmd(today()).getDay()+7)%7));S.recurring.push({id:uid(),kind:'task',title:x.title,channel:catGuess(x.title),est:x.est,notes:'',subs:[],from:d,skip:[],rule:'weekly',dow:x.dow,dom:parseYmd(d).getDate()});genRecurring();return 'Tâche récurrente créée : '+x.title+' chaque '+JOURS[x.dow]}
+ if(x.kind==='routine'||x.kind==='recur'){const d=addDays(today(),((x.dow-parseYmd(today()).getDay()+7)%7));S.recurring.push({id:uid(),kind:'task',title:x.title,channel:catGuess(x.title),est:x.est,notes:'',subs:[],from:d,skip:[],rule:'weekly',dow:x.dow,dom:parseYmd(d).getDate()});genRecurring();return 'Routine créée : '+x.title+' chaque '+JOURS[x.dow]}
  if(x.kind==='mail'){const d=today();if(!T('gmail-'+d))S.tasks.push(newTask({id:'gmail-'+d,title:'Lire mes mails ('+x.why.split(' ')[0]+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));return 'Tâche « Lire mes mails » ajoutée'}
  if(x.kind==='ptask'){const t=T(x.id);if(!t)return null;t.proj=x.pid;return '« '+t.title+' » ajoutée au projet'}
  if(x.kind==='later'){moveTask(x.id,today(),true);return '« '+x.title+' » est dans ta journée'}
  if(x.kind==='week'){moveTask(x.id,x.day,true);return '« '+x.title+' » : '+fmtDay(x.day,{weekday:'long'})}
  if(x.kind==='habit'){S.habits=S.habits||[];S.habits.push({id:uid(),name:x.title,kind:'build',freq:'daily',days:[1,2,3,4,5,6,0],n:3,channel:catGuess(x.title),icon:'spark',est:x.est,toDay:false,paused:false,log:{},skip:[],created:Date.now(),order:Math.max(0,...S.habits.map(h=>h.order||0))+1});return 'Habitude créée : '+x.title}
- if(x.kind==='project'){S.projects=S.projects||[];const p={id:uid(),name:x.title,end:null,done:false};S.projects.push(p);x.ids.forEach(id=>{const t=T(id);if(t)t.proj=p.id});return 'Projet « '+x.title+' » créé avec '+x.ids.length+' tâches'}
+ if(x.kind==='project'){S.projects=S.projects||[];const p={id:uid(),name:x.title,end:null,done:false};S.projects.push(p);x.ids.forEach(id=>{const t=T(id);if(t)t.proj=p.id});return 'Projet « '+x.title+' » créé'+(x.ids.length?' avec '+x.ids.length+' tâches':'')}
  return null}

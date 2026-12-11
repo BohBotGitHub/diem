@@ -2314,7 +2314,7 @@ def _(c):
       ['Peindre le salon','Choisir rideaux salon','Mesurer le salon'].forEach((t,i)=>S.tasks.push(mk({id:'ps'+i,title:t,day:null})));save();go('habits')}""")
     tick(pg, 200)
     txt = pg.inner_text('#main')
-    assert 'Tâche récurrente : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
+    assert 'Routine : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
     assert 'Routine : Courses' not in txt  # les idées toutes faites ne viennent que sans historique
     pg.click('#main [data-act="ssugadd"][data-k="r:lessive"]'); tick(pg, 150)
     r = st(pg, "S.recurring.find(r=>r.title==='Lessive')"); assert r and r['rule'] == 'weekly' and r['dow'] == datetime.date.fromisoformat(d()).isoweekday() % 7, r
@@ -3058,7 +3058,7 @@ def _(c):
     assert row.count() == 1 and 'le 28 du mois' in row.inner_text(), row.inner_text()
     # sa fiche : Répéter avec le jour du mois ; passer à « tous les N jours » montre le nombre
     pg.click(f'#main .recrow[data-sid="{fid}"] b'); tick(pg, 150)
-    assert 'Tâche récurrente' in pg.inner_text('#modal') and pg.locator('#modal [data-rf="dom"]').input_value() == '28'
+    assert 'Routine' in pg.inner_text('#modal') and pg.locator('#modal [data-rf="dom"]').input_value() == '28'
     pg.select_option('#modal [data-rf="rule"]', 'everyN'); tick(pg, 150)
     pg.fill('#modal [data-rf="n"]', '5'); pg.locator('#modal [data-rf="n"]').blur(); tick(pg, 150)
     assert st(pg, f"S.recurring.find(r=>r.id==='{fid}').n") == 5
@@ -3073,7 +3073,7 @@ def _(c):
     # nouvelle tâche récurrente depuis la page
     pg.evaluate("()=>go('habits')"); tick(pg, 150)
     pg.click('#main [data-act="recnew"][data-kind="task"]'); tick(pg, 150)
-    assert st(pg, "S.recurring.some(r=>r.title==='Nouvelle tâche récurrente'&&r.kind==='task')")
+    assert st(pg, "S.recurring.some(r=>r.title==='Nouvelle routine'&&r.kind==='task')")
     assert not errs, errs; ctx.close()
 
 @test('v3.5 : clic sur une habitude sous « Ajouter » = l’ajouter en tâche ; réagencer les habitudes par la ligne entière')
