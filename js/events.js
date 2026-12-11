@@ -154,6 +154,8 @@ document.addEventListener('click',async e=>{
   case'dumpapplyall':{if(dumpAI){propItems(dumpAI.prop).forEach(it=>applyItem(dumpAI,it.k));S.dump='';dumpAI=null;save();render();toast('Braindump transformé en tâches')}break}
   case'inbox':{const t=T(id);if(t){t.inbox=false;moveTask(t.id,b.dataset.to);toast(b.dataset.to==='backlog'?'Rangée dans Plus tard':'Planifiée')}break}
   case'keys':showKeys();break;
+  case'remopen':remOpen();break;
+  case'remsend':remSend();break;
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;

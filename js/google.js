@@ -13,7 +13,7 @@ const gWas=()=>!!lsGet('diem.g.on');
 function gLogin(silent){
  if(!S.settings.googleClientId){toast('Ajoute d’abord ton identifiant client Google dans Réglages');go('settings');return}
  const hint=lsGet('diem.g.email');
- const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('diem.g.mail')?' https://www.googleapis.com/auth/gmail.readonly':'')+(lsGet('diem.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':''),include_granted_scopes:'true',state:(silent?'gs':'g')+'|'+view+'|'+cur,prompt:silent?'none':'consent'});
+ const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('diem.g.mail')?' https://www.googleapis.com/auth/gmail.readonly':'')+(lsGet('diem.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':'')+(lsGet('diem.g.remarks')?' https://www.googleapis.com/auth/drive.file':''),include_granted_scopes:'true',state:(silent?'gs':'g')+'|'+view+'|'+cur,prompt:silent?'none':'consent'});
  if(hint)p.set('login_hint',hint);
  if(silent)lsSet('diem.g.last',String(Date.now()));
  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;

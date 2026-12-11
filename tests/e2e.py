@@ -34,6 +34,7 @@ class Google:
         self.ver = 0
         self.downloads = 0
         self.inbox = {}
+        self.remarks = []
         self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
         self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
@@ -61,6 +62,10 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if 'Diem · remarques' in qq and m == 'GET': return J({'files': []})
+        if path == '/drive/v3/files' and m == 'POST': return J({'id': 'remfold'})
+        if '/upload/drive/v3/files' in path and 'remarque-' in (req.post_data or ''):
+            self.remarks.append(req.post_data); return J({'id': 'rem1'})
         if '/drive/v3/files' in path and 'diem-archive.json' in qq and m == 'GET':
             return J({'files': [{'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'}] if self.arch is not None else []})
         if path.endswith('/files/fa') and 'alt=media' in req.url:
@@ -249,6 +254,23 @@ def _(c):
     tick(pg, 300)
     assert st(pg, "(flowBreaks[today()]||[]).length") <= 1
     assert not errs, errs; ctx.close()
+
+@test('11/12 : Remarques (volet gauche) : écrire, envoyer dans le dossier Drive « Diem · remarques », brouillon gardé sans accès')
+def _(c):
+    g = Google()
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.file'"))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.click('#nav [data-act="remopen"]'); pg.fill('#remtxt', 'Le bouton X est trop petit')
+    pg.click('[data-act="remsend"]'); pg.wait_for_timeout(1000)
+    assert len(g.remarks) == 1 and 'Le bouton X est trop petit' in g.remarks[0], g.remarks
+    assert not pg.is_visible('#remtxt'), 'fenêtre encore ouverte'
+    assert not errs, errs; ctx.close()
+    # sans l'accès drive.file : la remarque est gardée comme brouillon
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.click('#nav [data-act="remopen"]'); pg.fill('#remtxt', 'brouillon')
+    assert st(pg, "lsGet('diem.remarks.draft')") == 'brouillon'
+    ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
@@ -574,7 +596,7 @@ def _(c):
     assert 'Raccourcis clavier' in pg.inner_text('#sheet')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     order = pg.evaluate("[...document.querySelectorAll('#nav > *')].slice(-5).map(e=>e.id||e.className.split(' ')[0])")
-    assert order == ['runchip', 'navrefresh', 'navkeys', 'navset', 'navver'], order
+    assert order == ['navrem', 'navrefresh', 'navkeys', 'navset', 'navver'], order
     ic = [round(pg.locator(s).first.bounding_box()['x']) for s in ('#nav [data-view="today"] svg', '#nav .navset svg', '#nav .navrefresh svg', '#nav .navver .vlogo')]
     assert round(pg.locator('#nav .navver b').bounding_box()['x']) == round(pg.locator('#nav .navrefresh .ll').bounding_box()['x'])
     assert len(set(ic)) == 1, ic
