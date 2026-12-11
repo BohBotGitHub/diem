@@ -79,6 +79,7 @@ const selManyBtn=(k,id)=>`<button data-act="selmany" data-k="${k}" data-id="${es
 function subSheet(tid,sid){const t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;
  showModal(menuSheet({cls:'subsheet',titre:esc(s.t),sub:`Sous-tâche de « ${esc(t.title)} »`,menu:`
   <button data-act="subt" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">${s.d?'Décocher':'Cocher'}</button>
+  <button data-act="subren" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Renommer</button>
   ${s.d?'':`<button data-act="focussub" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Focus</button>`}
   <button data-act="subtotask" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">En faire une tâche <small class="mute">juste après sa tâche</small></button>
   <button class="danger" data-act="subd" data-tid="${esc(t.id)}" data-s="${esc(s.id)}">Supprimer</button>`}))}
@@ -96,6 +97,7 @@ const LIFT_MS=400;
  const clear=()=>{if(lp){clearTimeout(lp.t);lp=null}};
  const drop=()=>{if(hold){hold.it.el.classList.remove('lifted');hold=null}};
  const start=(el,x,y,touch)=>{clear();if(!el.closest||el.closest(GEST_SKIP+',[data-tgrip],[data-sgrip]')||!itemAt(el))return;
+  if(!touch)return; // 10/12 : à la souris / au trackpad, maintenir le clic sert à glisser (le menu = clic droit ou deux doigts)
   lp={x,y,t:setTimeout(()=>{lp=null;const it=itemAt(el);if(!it||!el.isConnected)return;try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
    if(touch){lift(it,x,y);return}
    lpSheetAt=Date.now();itemMenu(it)},touch?LIFT_MS:480)}};
@@ -123,7 +125,7 @@ const LIFT_MS=400;
  document.addEventListener('dragstart',clear,true);
  ['pointerdown','touchstart'].forEach(n=>document.addEventListener(n,()=>{if(lpSheetAt&&Date.now()-lpSheetAt>60)lpSheetAt=0},true));
  document.addEventListener('click',e=>{if(Date.now()-lpSheetAt<900){e.preventDefault();e.stopPropagation();lpSheetAt=0}},true);
- document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('input:not(.subname),textarea,select,[contenteditable]'))return;
   if(Date.now()-lpSheetAt<900){e.preventDefault();return} // le téléphone envoie aussi un clic droit après l'appui long : le menu est déjà là
   const it=itemAt(e.target);if(!it)return;e.preventDefault();
   if(hold||lp||touchOn||Date.now()-lastTouch<1500||Date.now()-gestAt<1500)return; // au doigt, le menu vient au relâcher (on peut encore glisser)
@@ -155,7 +157,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
  const hscroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return n}return null};
  const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement};
  document.addEventListener('pointerdown',e=>{if(G||e.button>0)return;const mouse=e.pointerType==='mouse';let src,g=null;
-  if(mouse){if(e.ctrlKey||e.metaKey||e.shiftKey)return;src=e.target.closest('[data-drag]');const sk=e.target.closest(DRAG_SKIP);if(!src||(sk&&src.contains(sk)))return;
+  if(mouse){if(e.ctrlKey||e.metaKey||e.shiftKey)return;src=e.target.closest('[data-drag]');const sk=e.target.closest(DRAG_SKIP);if(!src||(sk&&src.contains(sk)&&!sk.matches('input.subname')))return; // le nom d'une sous-tâche (champ) se glisse aussi
    const s=e.target.closest('[data-sid]');if(s&&src.contains(s)&&s!==src)return}
   else{g=e.target.closest('[data-tgrip]');src=g&&g.closest('[data-drag]');if(!src)return;e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(err){}}
   G={src,mouse,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,dt:null,ghost:null,dx:0,dy:0}},{passive:false});
@@ -163,7 +165,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
  dragBegin=(src,pid,x,y)=>{if(G)return;G={src,mouse:false,id:pid,x,y,on:false,dt:null,ghost:null,dx:0,dy:0}};
  document.addEventListener('pointermove',e=>{if(!G||e.pointerId!==G.id)return;const x=e.clientX,y=e.clientY;
   if(!G.on){if(Math.hypot(x-G.x,y-G.y)<5){if(!G.mouse)e.preventDefault();return}
-   G.on=true;if(!G.mouse)gestAt=Date.now();G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
+   G.on=true;if(!G.mouse)gestAt=Date.now();{const a=document.activeElement;if(a&&a.matches&&a.matches('input.subname')){try{a.setSelectionRange(0,0)}catch(err){}a.blur()}}G.dt=mkDT();try{getSelection().removeAllRanges()}catch(err){}fire(G.src,'dragstart',G.x,G.y,G.dt);
    const r=G.src.getBoundingClientRect(),gh=G.src.cloneNode(true);gh.classList.add('touchghost');gh.classList.remove('dragging');{const id=(G.src.dataset.drag||'').split('|')[1];if(msel.size>1&&msel.has(id)){gh.classList.add('dragmulti');gh.setAttribute('data-n',msel.size)}}
    gh.style.width=r.width+'px';G.dx=G.x-r.left;G.dy=G.y-r.top;document.body.appendChild(gh);G.ghost=gh;document.body.classList.add('touchdrag');if(!G.mouse)try{navigator.vibrate&&navigator.vibrate(10)}catch(err){}}
   e.preventDefault();G.ghost.style.transform=`translate(${x-G.dx}px,${y-G.dy}px)`;
@@ -218,13 +220,13 @@ let SRT=null;
 })();
 
 /* ---------- balayer à gauche / à droite : jour suivant / précédent (au doigt) ----------
-   Vues Aujourd'hui et Semaine (une semaine par balayage, comme les flèches du clavier).
+   Vues Aujourd'hui et Revue (une semaine par balayage dans la Revue, comme les flèches du clavier).
    Ne gêne pas le glisser (poignée ⋮⋮), le réordonnancement, l'appui long, les champs,
    les zones qui défilent de côté, ni le geste « retour » du téléphone sur les bords de l'écran. */
 (function(){let W=null;
  const SWIPE_SKIP='input,textarea,select,[contenteditable],[data-tgrip],[data-sgrip],[data-rz],[data-adrz],.sidegrip';
  const sideScroll=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
- document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='week'||view==='objectives'))return;
+ document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='objectives'))return;
   const t=e.touches[0],el=e.target;
   if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn)return;
   if(t.clientX<24||t.clientX>innerWidth-24||sideScroll(el))return;

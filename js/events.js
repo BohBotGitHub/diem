@@ -7,7 +7,7 @@ function toast(msg,act,fn){if(!act&&typeof msg==='string'&&/⌘\/Ctrl Z pour ann
 document.addEventListener('click',e=>{if(innerWidth>760||drag||!document.body.classList.contains('side-open'))return;const t=e.target;if(!t.closest||t.closest('#side')||(!$('#modal').classList.contains('hidden')&&t.closest('#modal')))return;e.preventDefault();e.stopImmediatePropagation();document.body.classList.remove('side-open')},true);
 document.addEventListener('click',async e=>{
  // jour sélectionné : toucher une colonne de la Semaine ou une tâche datée (hors agenda) met le volet agenda sur ce jour
- {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day&&view!=='today')pickDay(t.day)}}
+ {const wc=e.target.closest('.wcol[data-day]');if(wc)pickDay(wc.dataset.day);else if(!e.target.closest('#side')){const c=e.target.closest('[data-act="open"][data-id]'),t=c&&T(c.dataset.id);if(t&&t.day)pickDay(t.day,t.id)}}
  const nv=e.target.closest('#nav [data-view]');if(nv){if(nv.dataset.view==='add'){if(!$('#modal').classList.contains('hidden'))closeModal();openAdd(cur);return}if(nv.dataset.view==='today')cur=today();go(nv.dataset.view);return}
  const sd=e.target.closest('[data-side]');if(sd){sideTab=sd.dataset.side;renderSide();return}
  if(e.target.id==='modal'){if(!ritual&&downOnBackdrop)closeModal();return}
@@ -37,14 +37,14 @@ document.addEventListener('click',async e=>{
   case'mantrakeep':S.settings.mantra='keep';save();render();toast('Mantra gardé');break
   case'mantraoff':S.settings.mantra='off';save();render();toast('Mantra retiré (Réglages pour le remettre)');break
   case'gotoday':{const s=cur>today()?-1:1;cur=today();render();daySlide(s);break}
-  case'openday':pickDay(b.dataset.day);go('today');break;
-  case'express':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('express',cur);break;
+  case'multi':setMulti(!multi);break;
   case'plan':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('plan',cur);break;
   case'shutdown':if(!$('#modal').classList.contains('hidden')&&!ritual)$('#modal').classList.add('hidden');startRitual('shutdown',cur>today()?today():cur);break;
   case'weekplan':startRitual('weekplan',cur);break;
   case'weekreview':startRitual('weekreview',cur);break;
   case'ritnext':ritNext();break;
   case'ritgo':ritGo(+b.dataset.i);break;
+  case'rithours':if(ritKeep()){ritual.hopen=!ritual.hopen;save();renderRitual()}break;
   case'ritback':ritual.step--;renderRitual();break;
   case'ritauto':{const n=autoBox(ritual.day);toast(n?n+' tâche'+(n>1?'s':'')+' placée'+(n>1?'s':''):'Pas de créneau libre assez long dans tes heures de travail');renderRitual();break}
   case'ritunblock':{const t=T(id);if(t)clearBlock(t);renderRitual();break}
@@ -95,7 +95,7 @@ document.addEventListener('click',async e=>{
   case'gout':gLogout();break;
   case'min':msLogin();break;
   case'mout':msLogout();break;
-  case'refresh':{const w=monday(cur);gEvents={};gCals=null;view==='week'?ensureRange(w,addDays(w,6),true):ensureRange(cur,cur,true);break}
+  case'refresh':{const w=monday(cur);gEvents={};gCals=null;multiOn()?ensureRange(mFrom,mTo,true):ensureRange(cur,cur,true);break}
   case'goset':go('settings');document.body.classList.remove('side-open');break;
   case'todoreload':todo.lists=null;todo.tasks={};renderSide();syncTodo();break;
   case'todoadd':{const l=b.dataset.l,x=(todo.tasks[l]||[]).find(x=>x.id===b.dataset.t);if(x){importTodo(l,x,b.dataset.day||cur);render();if(ritual)renderRitual();toast('Ajoutée au '+fmtDay(b.dataset.day||cur,{weekday:'long',day:'numeric'}))}break}
@@ -137,6 +137,7 @@ document.addEventListener('click',async e=>{
   case'refineok':{const skip=new Set([...document.querySelectorAll('[data-refine]')].filter(x=>!x.checked).map(x=>x.dataset.refine));const n=applyRefine(skip);closeModal();render();toast(n+' tâches rangées');break}
   case'chadd':S.channels.push({id:uid(),name:'Nouveau catégorie',color:'#'+Math.floor(Math.random()*0xaaaaaa+0x222222).toString(16).padStart(6,'0')});save();render();break;
   case'chdel':S.fixes=S.fixes||{};S.fixes['del-'+id]=1;S.channels=S.channels.filter(c=>c.id!==id);S.tasks.forEach(t=>{if(t.channel===id)t.channel=null});save();render();break;
+  case'pintog':{const t=T(b.dataset.id);if(t&&t.block){t.pinned=!t.pinned;save();toast(t.pinned?'Heure fixée':'Heure libérée : la tâche suit l’ordre');if(modalTask===t.id)openTask(t.id);else render()}break}
   case'unpin':{const t=T(modalTask);if(t){t.pinned=false;save();openTask(t.id)}break}
   case'notifon':{const st0=notifState();if(st0!=='off'){notifHelpOpen=true;render();break}
    const pm=await Notification.requestPermission();
@@ -156,6 +157,7 @@ document.addEventListener('click',async e=>{
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
   case'span':calSpan=+b.dataset.n;lsSet('diem.span',String(calSpan));render();break;
+  case'subren':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(!t)break;if(focusOn===t.id){const i=document.querySelector(`#focus [data-subname="${t.id}|${b.dataset.s}"]`);if(i){i.focus();i.select();break}}openTask(t.id);setTimeout(()=>{const i=document.querySelector(`[data-subname="${t.id}|${b.dataset.s}"]`);if(i){i.scrollIntoView({block:'center'});i.focus();i.select()}},60);break}
   case'focussub':{if(b.closest('.subsheet'))closeModal();const t=T(b.dataset.tid);if(t){if(focusOn!==t.id)openFocus(t.id,b.dataset.s);else{focusSub=b.dataset.s;renderFocus()}}break}
   case'focussubdone':{const t=T(focusOn),x=t&&t.subtasks.find(z=>z.id===focusSub);if(x){x.d=true;chime(780);genieWish();const nx=t.subtasks.find(z=>!z.d);
    // dernière sous-tâche cochée : la tâche est terminée du même coup (plus besoin de cocher une 2e fois)
@@ -171,6 +173,10 @@ document.addEventListener('click',async e=>{
   case'tplsug':{const x=tplSuggestions().find(z=>z.c===b.dataset.c);if(x){S.templates=S.templates||[];S.templates.push({id:uid(),name:'Routine '+ch(x.c).name,items:x.items});save();render();toast('Routine créée')}break}
   case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(newTask({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
+  case'gnow':gnSkip.clear();gnSheet();break;
+  case'gnowmore':b.dataset.ids.split(',').forEach(i=>gnSkip.add(i));gnSheet();break;
+  case'gnowreset':gnSkip.clear();gnSheet();break;
+  case'gnowgo':{const t=T(b.dataset.id);if(!t)break;closeModal();if(t.day!==today()){t.day=today();t.order=nextOrder(today())}openFocus(t.id);break}
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
   case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(newTask({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
@@ -195,7 +201,7 @@ document.addEventListener('click',async e=>{
   case'rollmenu':rollMenu(id);break;
   case'rolltomorrow':{const t=T(id);if(!t)break;t.roll=0;closeModal();const to=nextFreeDay(t);moveTask(id,to,true);putFront([id],T(id).day);save();render();toast(to===addDays(today(),1)?'Reportée à demain':asked===addDays(today(),1)?'Demain est plein : reportée au '+fmtDay(to,{weekday:'long',day:'numeric'}):'Déplacée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));break}
   case'rolldrop':deleteTask(id);closeModal();render();toast('Tâche supprimée');break;
-  case'energy':{const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
+  case'energy':{if(ritual&&ritual.type==='plan'&&!ritKeep())break;const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
   case'setjob':{const dd=b.dataset.d;S.days[dd]=S.days[dd]||{};if(b.dataset.v==='auto'){delete S.days[dd].job;delete S.days[dd].js;delete S.days[dd].je}else{const j0=jobOf(dd);S.days[dd].job=b.dataset.v||'';if(b.dataset.v&&j0&&j0.auto){S.days[dd].js=j0.s;S.days[dd].je=j0.e}}save();render();queueFlow();if(ritual)renderRitual();break}
   case'setwhere':if(b.dataset.tg){ficheSet(b.dataset.tg,'where',b.dataset.v||'');break}{const t=T(id);if(t){t.where=b.dataset.v||'';save();render();openTask(id)}break}
   case'addposcycle':{const o=['bottom','top','auto'],k=o[(o.indexOf(S.settings.addPos||'bottom')+1)%3];S.settings.addPos=k;save();if(ad){adKeep();renderAdd()}else dayMenu();break}
@@ -230,7 +236,7 @@ document.addEventListener('click',async e=>{
   case'projcat':{const p=proj(b.dataset.id);if(!p)break;openPicker({title:'Catégorie du projet « '+p.name+' »',current:p.channel,suggest:[],noneLabel:'Sans catégorie',onPick:to=>{p.channel=to;projTasks(p.id).forEach(t=>{if(!t.channel||t.catAuto){if(to){t.channel=to;t.catAuto=1}else autoCat(t)}});save();render()}});break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
   case'reckind':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);if(r){r.kind=recIsPack(r)?'task':'pack';save();render();recSheet(r.id);toast(r.kind==='pack'?'C’est maintenant une routine':'C’est maintenant une tâche récurrente')}break}
-  case'recnew':{S.recurring=S.recurring||[];const tk=b.dataset&&b.dataset.kind==='task';const r={id:uid(),title:tk?'Nouvelle tâche récurrente':'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom',kind:tk?'task':'pack'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
+  case'recnew':{S.recurring=S.recurring||[];const tk=true;const r={id:uid(),title:tk?'Nouvelle tâche récurrente':'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom',kind:tk?'task':'pack'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'rectoday':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);closeModal();if(!r)break;routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui · ⌘/Ctrl Z pour annuler');break}
   case'recsheet':if(!e.target.closest('[data-sgrip]'))recSheet(b.dataset.id);break;
   case'rectohab':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const h=recToHabit(r);save();render();toast('« '+h.name+' » est maintenant une habitude · ⌘/Ctrl Z pour annuler');break}
@@ -310,6 +316,8 @@ document.addEventListener('change',async e=>{
  if(el.hasAttribute('data-adest')){adKeep();ad.est=+el.value||0;renderAdd();return}
  if(el.hasAttribute('data-adday')){adKeep();ad.day=el.value||null;renderAdd();return}
  if(el.matches('[data-mselest]')){if(el.value!==''){const pre=undoSnap();mselAct('est:'+el.value);undoCommit(pre,'mselact')}return}
+ if(el.dataset.subname){const [tid,sid]=el.dataset.subname.split('|'),t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid),v=el.value.trim();if(s){if(v)s.t=v;save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}return}
+ if(el.dataset.subnamet){const tg=el.dataset.subnamet,i=+el.dataset.i,src=ficheSrc(tg),v=el.value.trim();if(src){const a=(src.subs||[]).slice();if(v)a[i]=v;ficheSet(tg,'subs',a)}return}
  if(el.dataset.subest){const [tid,sid]=el.dataset.subest.split('|'),t=T(tid),s=t&&(t.subtasks||[]).find(x=>x.id===sid);if(s){if(+el.value>0)s.est=+el.value;else delete s.est;subsSync(t,true);save();if(focusOn)renderFocus();if(modalTask===t.id)openTask(t.id);render()}return}
  if(el.dataset.subestt){const tg=el.dataset.subestt,i=+el.dataset.i,src=ficheSrc(tg);if(src){const a=(src.subs||[]).map((_,j)=>+(src.subsEst||[])[j]||0);a[i]=+el.value||0;ficheSet(tg,'subsEst',a)}return}
  if(el.dataset.durset){const t=T(el.dataset.durset);if(t){setEst(t,+el.value||0);if(ritual)renderRitual();render()}return}
@@ -335,6 +343,7 @@ document.addEventListener('change',async e=>{
   }
   save();render();if(['day','time','recur','recn','recdom','recdow','est','due'].includes(f))openTask(t.id);return;
  }
+ if(el.dataset.rh&&ritual){if(ritKeep())save();return}
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
  if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}if(k==='notifWhere'){const v=el.value;if(v==='here'){S.settings.notifWhere='one';S.settings.notifDev={id:devId,kind:devKind()}}else if(v!=='one')S.settings.notifWhere=v;save();render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
@@ -479,12 +488,12 @@ async function dropGroup(grp,z,dz,e){
  if(!flowOn())reflow(day);save();render();toast(n+' tâches déplacées · ⌘/Ctrl Z pour annuler');
 }
 /* ---------- interactions fluides liste ↔ agenda ---------- */
-const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['T','Aujourd’hui'],['N','Semaine'],['B','Plus tard'],['H','Habitudes & routines'],['P','Planifier la journée'],['⇧P','Rituel express (un écran)'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
+const KEYS=[['A','Ajouter (une tâche, plusieurs lignes, ou ✦ un plan) · aussi ⌘K'],['G','Le Génie, là où tu es'],['M','Que faire maintenant ? (selon l’heure)'],['T','Aujourd’hui'],['N','Un jour ⇄ plusieurs jours (tablette et plus)'],['B','Plus tard'],['H','Habitudes & récurrentes'],['P','Planifier la journée'],['O','Clôturer la journée'],['F','Focus'],['K','Pause du minuteur'],['J','Liste ⇄ grand agenda'],['⇧ Espace','Revenir à aujourd’hui'],['⇧ ← →','Jour précédent / suivant'],['↑ ↓','Choisir une tâche'],['C','Cocher la tâche (aussi dans le focus)'],['Espace','Minuteur de la tâche'],['S','La mettre aujourd’hui'],['D','La reporter d’un jour'],['Z','Plus tard (⇧Z : en tête)'],['X','La placer dans l’agenda (⌘X : l’en retirer)'],['Q','Catégorie (⇧Q : celle suggérée)'],['W','Durée prévue'],['E','Temps passé'],['!','Priorité'],['@','Date'],['V','Ajouter une sous-tâche'],['⌘D','Dupliquer'],['⌘ ↑ ↓','Monter / descendre (⇧ : tout en haut / en bas)'],['Entrée','Ouvrir la tâche'],['⌘Z','Annuler'],['⇧L','Mode sombre'],['< >','Masquer / afficher les volets'],['?','Cette liste']];
 function showKeys(){showModal(`<div class="rit"><h2>Raccourcis clavier</h2><div class="keys" style="margin-top:12px">${KEYS.map(([k,l])=>`<kbd>${k}</kbd><span>${l}</span>`).join('')}</div><div class="mfoot"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-tips ${lsGet('diem.tips')==='off'?'':'checked'} style="width:auto;min-height:0">Rappels réguliers en bas de l’écran</label><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`)}
 let tipI=0;
 function renderTip(){const el=$('#tip');if(!el)return;if(lsGet('diem.tips')==='off'||innerWidth<=760){el.innerHTML='';return}const [k,l]=KEYS[tipI%KEYS.length];el.innerHTML=`<span>Raccourci</span><kbd>${k}</kbd><span>${l}</span>`;tipI++}
 setInterval(renderTip,20000);setTimeout(renderTip,1500);
-function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today'&&view!=='week')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
+function toggleLayout(){layout=layout==='cal'?'tasks':'cal';lsSet('diem.layout',layout);scrolledBig=false;if(view!=='today')view='today';if(layout==='cal')sideTab='cal';render();toast(layout==='cal'?'Grand agenda au centre, tâches à droite':'Liste au centre, agenda à droite')}
 function closePop(){const p=$('#pop');if(p)p.remove()}
 function estMenu(t,el){
  closePop();const r=el.getBoundingClientRect(),p=document.createElement('div');p.id='pop';
@@ -506,6 +515,21 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-adrz
  adz={el,d,w:h?h.dataset.adrz:'m',y:e.clientY,top:el.offsetTop,h:el.offsetHeight,s:sg.s,e:sg.e};(h||body).setPointerCapture&&(h||body).setPointerCapture(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(!adz)return;if(adz.w==='m'&&adz.ns==null&&Math.abs(e.clientY-adz.y)<5)return;const dh=Math.round((e.clientY-adz.y)/PX*4)/4;let s=adz.s,en=adz.e;if(adz.w==='m'){const len=adz.e-adz.s;s=Math.max(0,Math.min(24-len,adz.s+dh));en=s+len;adz.el.classList.add('moving')}else if(adz.w==='s')s=Math.max(0,Math.min(en-.5,adz.s+dh));else en=Math.min(24,Math.max(s+.5,adz.e+dh));adz.ns=s;adz.ne=en;const top=adz.top+(s-adz.s)*PX,hh=(en-s)*PX;adz.el.style.top=top+'px';adz.el.style.height=hh+'px';const sm=adz.el.querySelector('small');if(sm)sm.textContent='journée entière · '+hShort(s)+'–'+hShort(en)});
 document.addEventListener('pointerup',()=>{if(!adz)return;const a=adz;adz=null;a.el.classList.remove('moving');if(a.ns==null||(a.ns===a.s&&a.ne===a.e)){return}const pre=undoSnap();S.days[a.d]=Object.assign(S.days[a.d]||{},{ad:{s:a.ns,e:a.ne}});undoCommit(pre,'adjob');save();render();queueFlow();toast('Journée entière : '+hShort(a.ns)+'–'+hShort(a.ne)+' ce jour-là · ⌘/Ctrl Z pour annuler')});
+// 10/12 : une indisponibilité récurrente se comporte comme une tuile de travail : on la glisse, on tire ses poignées ; le changement ne vaut que pour CE jour (S.uaDay)
+let uaz=null,uaSwallow=0;
+document.addEventListener('pointerdown',e=>{if(e.button>0)return;const h=e.target.closest('[data-uarz]'),tile=!h&&!e.target.closest('a,button')?e.target.closest('.ev.ua[data-uak]'):null;if(!h&&!tile)return;
+ const el=h?h.closest('.ev.ua'):tile,k=el.dataset.uak,ev=findEvByKey(k);if(!ev||!ev._ua)return;
+ const hh=x=>{const a=new Date(x);return a.getHours()+a.getMinutes()/60};
+ if(h){e.preventDefault();e.stopPropagation()}
+ uaz={el,k,w:h?h.dataset.uarz:'m',y:e.clientY,top:el.offsetTop,s:hh(ev.start.dateTime),e:hh(ev.end.dateTime),ev};(h||tile).setPointerCapture&&(h||tile).setPointerCapture(e.pointerId)},true);
+document.addEventListener('pointermove',e=>{if(!uaz)return;if(uaz.ns==null&&Math.abs(e.clientY-uaz.y)<5)return;const dh=Math.round((e.clientY-uaz.y)/PX*4)/4;let s=uaz.s,en=uaz.e;
+ if(uaz.w==='m'){const len=uaz.e-uaz.s;s=Math.max(0,Math.min(24-len,uaz.s+dh));en=s+len;uaz.el.classList.add('moving')}else if(uaz.w==='s')s=Math.max(0,Math.min(en-.25,uaz.s+dh));else en=Math.min(24,Math.max(s+.25,uaz.e+dh));
+ uaz.ns=s;uaz.ne=en;uaz.el.style.top=(uaz.top+(s-uaz.s)*PX)+'px';uaz.el.style.height=((en-s)*PX)+'px';const sm=uaz.el.querySelector('small');if(sm)sm.textContent=hShort(s)+'–'+hShort(en)});
+document.addEventListener('pointerup',()=>{if(!uaz)return;const a=uaz;uaz=null;a.el.classList.remove('moving');if(a.ns==null||(a.ns===a.s&&a.ne===a.e))return;uaSwallow=Date.now();
+ const u=(S.unavail||[]).find(x=>x.id===a.ev._ua);if(!u)return;const pre=undoSnap(),hm2=v=>{const m=Math.round(v*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+ S.uaDay=S.uaDay||{};S.uaDay[u.id+'|'+a.ev._day]={s:hm2(a.ns),e:hm2(a.ne)};undoCommit(pre,'ua');save();render();queueFlow();toast((u.label||'Indisponibilité')+' : '+hShort(a.ns)+'–'+hShort(a.ne)+' ce jour-là seulement · ⌘/Ctrl Z pour annuler')});
+document.addEventListener('click',e=>{if(Date.now()-uaSwallow<400&&e.target.closest('.ev.ua')){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.ua[data-uak]');if(!b)return;const ev=findEvByKey(b.dataset.uak);if(ev&&ev._ua&&S.uaDay&&S.uaDay[ev._ua+'|'+ev._day]){const pre=undoSnap();delete S.uaDay[ev._ua+'|'+ev._day];undoCommit(pre,'ua');save();render();queueFlow();toast('Horaires habituels rétablis')}});
 document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.allday[data-adday]');if(!b)return;const d=b.dataset.adday;if(S.days[d]&&S.days[d].ad){const pre=undoSnap();delete S.days[d].ad;undoCommit(pre,'adjob');save();render();toast('Horaires par défaut rétablis')}});
 let rz=null;
 document.addEventListener('pointerdown',e=>{
@@ -516,7 +540,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(!rz)return;const nh=Math.max(PX/4,rz.h+(e.clientY-rz.y));const m=Math.max(15,Math.round(nh/PX*60/15)*15);rz.blk.style.height=(m/60*PX)+'px';rz.m=m;const sm=rz.blk.querySelector('small');if(sm){const end=new Date(rz.start.getTime()+m*60000);sm.textContent=hm(rz.start)+'–'+hm(end)+' · '+fmtMin(m)}});
 document.addEventListener('pointerup',()=>{if(!rz)return;const {t,m}=rz;rz=null;if(m&&m!==t.est){setEst(t,m);toast('Durée : '+fmtMin(m))}else render()});
 // rafraîchissement régulier de l'agenda Google
-setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;const w=monday(cur);view==='week'?ensureRange(w,addDays(w,6),true):ensureRange(cur,cur,true)}},5*60*1000);
+setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;multiOn()?ensureRange(mFrom,mTo,true):ensureRange(cur,cur,true)}},5*60*1000);
 
 setInterval(liveTick,30000);setTimeout(liveTick,3000);
 setInterval(gSilent,60000);setTimeout(gSilent,2000);
@@ -524,7 +548,7 @@ setInterval(gSilent,60000);setTimeout(gSilent,2000);
 let pal=null;
 function palItems(q){
  const out=[],ql=norm(q).trim();
- const cmds=[['Aujourd’hui','go:today'],['Semaine','go:week'],['Braindump','go:dump'],['Plus tard','go:backlog'],['Revue : semaine et projets','go:objectives'],['Projets & Routines','go:projects'],['Arbre des catégories','go:tree'],['Revue : statistiques','go:stats'],['Figer ou libérer la journée','freeze'],['Réglages','go:settings'],['Planifier ma journée','plan'],['Clôturer la journée','shutdown'],['Focus sur la prochaine tâche','focus'],['Inverser liste et grand agenda','layout'],['Planifier la semaine','weekplan'],['Revue de la semaine','weekreview'],['Nouvelle routine','recnew'],...(S.recurring||[]).filter(r=>r.rule==='manual').map(t=>['Ajouter « '+t.title+' » aujourd’hui','rtd:'+t.id])];
+ const cmds=[['Aujourd’hui','go:today'],['Plusieurs jours (N)','multi'],['Braindump','go:dump'],['Plus tard','go:backlog'],['Revue : semaine et projets','go:objectives'],['Projets & Routines','go:projects'],['Arbre des catégories','go:tree'],['Revue : statistiques','go:stats'],['Figer ou libérer la journée','freeze'],['Réglages','go:settings'],['Planifier ma journée','plan'],['Clôturer la journée','shutdown'],['Focus sur la prochaine tâche','focus'],['Inverser liste et grand agenda','layout'],['Planifier la semaine','weekplan'],['Revue de la semaine','weekreview'],['Nouvelle routine','recnew'],...(S.recurring||[]).filter(r=>r.rule==='manual').map(t=>['Ajouter « '+t.title+' » aujourd’hui','rtd:'+t.id])];
  const cmdHit=ql&&cmds.some(([l])=>norm(l).startsWith(ql));
  if(cmdHit)cmds.filter(([l])=>norm(l).includes(ql)).slice(0,6).forEach(([l,k])=>out.push({k,label:l,grp:'Commandes'}));
  if(ql){
@@ -551,7 +575,7 @@ function runPal(it){
  if(!it)return;const q=pal?pal.q.trim():'';closePal();const k=it.k;
  if(k.startsWith('go:'))return go(k.slice(3));
  if(k.startsWith('day:')){cur=k.slice(4);return go('today')}
- if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day);if(view!=='today'&&view!=='week')view='today';render()}openTask(t.id)}return}
+ if(k.startsWith('task:')){const t=T(k.slice(5));if(t){if(t.day){pickDay(t.day,t.id);if(view!=='today')view='today';render()}openTask(t.id)}return}
  if(k.startsWith('arch:')){const a=(S.archive||[]).find(x=>x.id===k.slice(5));if(a)showModal(`<div class="rit"><h2>${esc(a.t)}</h2><p class="lead">Terminée le ${fmtDay(a.d)}${a.a?' · '+fmtMin(a.a/60)+' passées':''}${a.e?' · '+fmtMin(a.e)+' estimées':''}${ch(a.c)?' · '+esc(ch(a.c).name):''}${a.o?' · objectif « '+esc(a.o)+' »':''}</p><div class="mfoot"><button class="ghost" data-act="close">Fermer</button><span class="sp"></span><button class="pri" data-act="archcopy" data-id="${esc(a.id)}">Refaire aujourd’hui</button></div></div>`);return}
  if(k.startsWith('tpl:'))return applyTpl(k.slice(4),today());
  if(k.startsWith('rtd:')){const r=(S.recurring||[]).find(x=>x.id===k.slice(4));if(r){routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui')}return}
@@ -559,6 +583,7 @@ function runPal(it){
  if(k==='dump'){S.dump=(S.dump?S.dump.replace(/\s*$/,'')+'\n':'')+q;save();toast('Ajouté au braindump');return}
  if(k==='ask'){sideTab='ai';document.body.classList.add('side-open');return aiAsk(q,false)}
  if(k==='plan')return startRitual('plan',cur);if(k==='shutdown')return startRitual('shutdown',cur>today()?today():cur);if(k==='weekplan')return startRitual('weekplan',cur);if(k==='weekreview')return startRitual('weekreview',cur);
+ if(k==='multi'){if(innerWidth<768)return toast('Plusieurs jours : à partir de la largeur tablette');return setMulti(view==='today'&&layout!=='cal'?!multi:true)}
  if(k==='focus'){const t=dayTasks(cur).find(t=>!t.done);return t?openFocus(t.id):toast('Aucune tâche à faire')}
  if(k==='freeze'){const d=cur;S.days[d]=Object.assign(S.days[d]||{},{frozen:!(S.days[d]||{}).frozen});save();render();return toast(S.days[d].frozen?'Journée figée':'Journée libérée')}
  if(k==='layout')return toggleLayout();if(k==='tplnew')return editTpl('');if(k==='recnew'){go('habits');return setTimeout(()=>{const b=document.querySelector('[data-act="recnew"]');if(b)b.click()},50)}
@@ -578,7 +603,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('[data-pal]');if
 // sélection et rangement au clavier : Maj+↑↓ étend la sélection, ⌘/Ctrl+A tout sélectionner, Alt+↑↓ déplace la tâche, Suppr efface la sélection
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select,[contenteditable]')||!$('#modal').classList.contains('hidden')||focusOn||focusNext)return;
- if(!['today','week','backlog','projects'].includes(view))return;
+ if(!['today','backlog','projects'].includes(view))return;
  const cs=kbCards(),ids=cs.map(c=>c.dataset.id);if(!ids.length)return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();mselReset('task');ids.forEach(id=>{const t=T(id);if(t&&!t.done)msel.add(id)});renderMsel();return}
  if(e.shiftKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();mselReset('task');const i=ids.indexOf(kbSel),j=i<0?0:Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));if(i>=0)msel.add(ids[i]);msel.add(ids[j]);kbSel=ids[j];mselAnchor=mselAnchor||ids[i<0?j:i];renderMsel();kbShow();return}
@@ -601,16 +626,17 @@ document.addEventListener('keydown',e=>{
  if(e.shiftKey&&k==='l'){const dk=document.documentElement.dataset.mode==='dark'||(!document.documentElement.dataset.mode&&matchMedia('(prefers-color-scheme: dark)').matches);S.settings.mode=dk?'light':'dark';applyLook();save();return}
  if(e.key==='<'){paneTog('nav');return}if(e.key==='>'){paneTog('side');return}
  if(k==='a'){e.preventDefault();openAdd(view==='backlog'?null:cur)}
- else if(k==='n')go('week');
+ else if(k==='n'&&innerWidth>=768){setMulti(view==='today'&&layout!=='cal'?!multi:true)}
  else if(k==='t'){cur=today();go('today')}
  else if(k==='j'){toggleLayout()}
  else if(k==='g'){e.preventDefault();genieHere()}
+ else if(k==='m'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();gnSkip.clear();gnSheet()}
  else if(k==='h')go('habits');
  else if(k==='k'){if(S.running){stopTimer();render();renderFocus();toast('Pause')}}
  else if(e.key==='?'){showKeys()}
  else if(e.key==='/'){e.preventDefault();openAdd(cur)}
  else if(k==='b')go('backlog');else if(k==='r')go('review');
- else if(k==='p')startRitual(e.shiftKey?'express':'plan',cur);else if(k==='o')startRitual('shutdown',cur>today()?today():cur);
+ else if(k==='p')startRitual('plan',cur);else if(k==='o')startRitual('shutdown',cur>today()?today():cur);
  else if(k==='f'){const t=(kbSel&&T(kbSel)&&!T(kbSel).done)?T(kbSel):dayTasks(cur).find(t=>!t.done);if(t)openFocus(t.id)}
  else if(e.key==='ArrowLeft'||e.key==='ArrowRight')dayStep(e.key==='ArrowLeft'?-1:1);
 });
@@ -618,11 +644,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&
 
 // annuler la remise à zéro du minuteur (Ctrl/⌘+Z dans les 10 s)
 let timerUndo=null;
-document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.subname')){e.preventDefault();e.target.blur();return}if(e.code!=='Space'||e.target.matches('input,textarea,select,[contenteditable]'))return;
  // un bouton de la page qui a gardé la main (après un clic) ne vole pas l'Espace ; dans le focus, une fenêtre ou la palette, il garde son rôle
  if(e.target.matches('button,[role=button]')&&(e.target.closest('#modal,#focus,#pal,#pop')||!e.target.closest('#main,#nav,#side,#phonebar,header')))return;
  // en grand, ou réduit en pastille (fenêtre fermée) : Espace met en pause et relance
- if(!focusOn&&kbSel&&T(kbSel)&&['today','week','backlog','projects'].includes(view))return;
+ if(!focusOn&&kbSel&&T(kbSel)&&['today','backlog','projects'].includes(view))return;
  const big=focusOn&&!$('#focus').classList.contains('hidden');
  // dans le focus : pause / reprise. Ailleurs (accueil…) : Espace lance le focus de la tâche en cours (sinon la prochaine à faire)
  if(big){e.preventDefault();const id=focusOn;if(S.running&&S.running.taskId===id){stopTimer();render()}else startTimer(id);renderFocus();renderMini();return}
@@ -648,15 +674,15 @@ function keepUnder(b){
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
 const UNDO_ACTS=new Set(['reckind','setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
 let undoStack=[];
-const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[]});
+const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[],uaDay:S.uaDay||{}});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
 const UNDO_LBL={subtotask:'sous-tâche devenue tâche',ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
-function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
+function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;if(o.uaDay)S.uaDay=o.uaDay;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
 // ---------- clavier sur la liste : ↑↓ pour choisir, X ou Espace pour cocher, Entrée pour ouvrir, F pour le focus ----------
 let kbSel=null;
 function kbCards(){return [...document.querySelectorAll('#main .list > .card[data-id], #main .donegrp[open] .card[data-id]')]}
 function kbShow(){document.querySelectorAll('#main .card.kbsel').forEach(c=>c.classList.remove('kbsel'));if(!kbSel)return;const c=document.querySelector(`#main .card[data-id="${kbSel}"]`);if(c){c.classList.add('kbsel');c.scrollIntoView({block:'nearest'})}else kbSel=null}
-function kbList(e){if(!['today','week','backlog','projects'].includes(view))return false;const cs=kbCards();if(!cs.length)return false;const ids=cs.map(c=>c.dataset.id),i=ids.indexOf(kbSel);
+function kbList(e){if(!['today','backlog','projects'].includes(view))return false;const cs=kbCards();if(!cs.length)return false;const ids=cs.map(c=>c.dataset.id),i=ids.indexOf(kbSel);
  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&e.shiftKey)return true;
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const s=e.key==='ArrowDown'?1:-1;kbSel=ids[i<0?(s>0?0:ids.length-1):Math.max(0,Math.min(ids.length-1,i+s))];kbShow();return true}
  if(!kbSel||i<0)return false;
@@ -722,7 +748,7 @@ function renderMsel(){
  const B=(v,i,l,sh)=>`<button data-act="mselact" data-v="${v}" title="${l}" aria-label="${l}">${sh?'':ico(i)}<span class="ml">${l}</span>${sh?`<span class="ms">${sh}</span>`:''}</button>`;
  bar.className='';
  if(mselKind!=='task'){bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionné${msel.size>1?'s':''}</span></b>${selActs(mselKind).map(([v,l,i])=>B(v,i,l)).join('')}${closeBtn('mselact',{v:'clear',t:'Tout désélectionner (Échap)'})}`;return}
- const tot=[...msel].map(T).filter(Boolean).reduce((x,t)=>x+(t.done?0:(t.est||0)),0);bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionnée${msel.size>1?'s':''}</span>${tot?` <small>· ${fmtMin(tot)}</small>`:''}</b>${B('done','check','Cocher')}${B('today','sunrise','Aujourd’hui','Auj.')}${B('tomorrow','next','Demain','Demain')}${B('d3','next','Dans 3 jours','+3 j')}${B('nextw','calendar','Semaine prochaine','Sem. pro.')}${B('backlog','tray','Plus tard','Plus tard')}${B('top','addtop','En haut')}${B('bottom','addbottom','En bas')}<span class="mselprio">${PRIOS.map(([v,l])=>`<button data-act="mselact" data-v="p:${v}" title="Priorité ${l.toLowerCase()}" aria-label="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</span>${B('del','trash','Supprimer')}${closeBtn('mselact',{v:'clear',t:'Tout désélectionner (Échap)'})}`}
+ const tot=[...msel].map(T).filter(Boolean).reduce((x,t)=>x+(t.done?0:(t.est||0)),0);bar.innerHTML=`<b>${msel.size}<span class="mlw"> sélectionnée${msel.size>1?'s':''}</span>${tot?` <small>· ${fmtMin(tot)}</small>`:''}</b>${B('done','check','Cocher')}${B('today','sunrise','Aujourd’hui','Auj.')}${B('tomorrow','next','Demain','Demain')}${B('d3','next','Dans 2 jours','+3 j')}${B('nextw','calendar','Semaine prochaine','Sem. pro.')}${B('backlog','tray','Plus tard','Plus tard')}${B('top','addtop','En haut')}${B('bottom','addbottom','En bas')}<span class="mselprio">${PRIOS.map(([v,l])=>`<button data-act="mselact" data-v="p:${v}" title="Priorité ${l.toLowerCase()}" aria-label="Priorité ${l.toLowerCase()}">${flagSvg(v)}</button>`).join('')}</span>${B('del','trash','Supprimer')}${closeBtn('mselact',{v:'clear',t:'Tout désélectionner (Échap)'})}`}
 function mselOrdered(ids){const pos=[...document.querySelectorAll('#main .card[data-id]')].map(c=>c.dataset.id);return ids.filter(id=>T(id)).sort((a,b)=>{const x=pos.indexOf(a),y=pos.indexOf(b);return (x<0?1e9:x)-(y<0?1e9:y)||(T(a).order||0)-(T(b).order||0)})}
 function mselMove(ids,top){
  const days=new Set(ids.map(id=>T(id).day));
@@ -742,7 +768,7 @@ function mselAct(v){
  if(v==='done'){ids.forEach(id=>{const t=T(id);if(!t.done){t.done=true;t.doneAt=Date.now()}});msg=n+' cochée'+(n>1?'s':'')}
  else if(v==='today'){ids.forEach(id=>moveTask(id,today(),true));msg='Pour aujourd’hui'}
  else if(v==='tomorrow'){ids.forEach(id=>moveTask(id,nextFreeDay(T(id)),true));const by={};ids.forEach(id=>{const t=T(id);if(t&&t.day)(by[t.day]=by[t.day]||[]).push(id)});Object.entries(by).forEach(([dd,xs])=>putFront(xs,dd));msg='Reportées'}
- else if(v==='d3'||v==='nextw'){const to=DAYMOVES().find(x=>x[1]===(v==='d3'?'Dans 3 jours':'Semaine prochaine'))[0];ids.forEach(id=>moveTask(id,to,true));msg=v==='d3'?'Dans 3 jours':'Semaine prochaine'}
+ else if(v==='d3'||v==='nextw'){const to=DAYMOVES().find(x=>x[1]===(v==='d3'?'Dans 2 jours':'Semaine prochaine'))[0];ids.forEach(id=>moveTask(id,to,true));msg=v==='d3'?'Dans 2 jours':'Semaine prochaine'}
  else if(v==='backlog'){ids.forEach(id=>{T(id).roll=0;moveTask(id,'backlog',true)});msg='Dans Plus tard'}
  else if(v==='top'||v==='bottom'){mselMove(ids,v==='top');save();render();renderMsel();toast((v==='top'?'En haut':'En bas')+' · ⌘/Ctrl Z pour annuler');return}
  else if(v.startsWith('p:')){ids.forEach(id=>{T(id).prio=v.slice(2)});msg='Priorité changée'}
@@ -784,8 +810,8 @@ function rippleAt(r){try{if(!r||!r.width||matchMedia('(prefers-reduced-motion: r
 function ripple(id){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.querySelector(`#main [data-id="${id}"] .chk`)||document.querySelector(`[data-id="${id}"] .chk`);if(!c)return;const r=c.getBoundingClientRect(),o=document.createElement('i');o.className='ripple';o.style.left=(r.left+r.width/2)+'px';o.style.top=(r.top+r.height/2)+'px';document.body.appendChild(o);setTimeout(()=>o.remove(),1200)}catch(e){}}
 
 // surprise v1.9.3 : en changeant de jour, la journée glisse doucement dans le sens du temps ; les flèches, elles, ne bougent pas
-// un jour (ou une semaine dans la vue Semaine) avant / après : flèches du clavier et balayage au doigt (gestures.js)
-function dayStep(s){cur=addDays(cur,(view==='week'||view==='objectives')?7*s:s);render();daySlide(s)}
+// un jour (ou une semaine dans la Revue) avant / après : flèches du clavier et balayage au doigt (gestures.js)
+function dayStep(s){cur=addDays(cur,view==='objectives'?7*s:s);render();daySlide(s)}
 function daySlide(dir){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const els=document.querySelectorAll('#main .summary,#main .addopen,#main .nownext,#main .list,#main .dtxt,#main .head h1,#main .empty,#main .mlist');els.forEach(el=>{el.classList.remove('dslide-l','dslide-r');void el.offsetWidth;el.classList.add(dir<0?'dslide-l':'dslide-r')})}
 
 // Espace depuis la fenêtre d'une tâche : lance le focus sur cette tâche

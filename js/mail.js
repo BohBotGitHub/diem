@@ -74,7 +74,7 @@ function mailSettingsHtml(){
   <div class="grid2" style="margin-top:10px"><label>Tâche « Lire mes mails » à partir de (non lus, 0 = jamais)<input type="number" min="0" max="500" data-set="mailThresh" value="${esc(S.settings.mailThresh??20)}"></label></div>
   <p class="mute" style="font-size:13px;margin:8px 0 0">Avant d’autoriser : ajoute l’accès <code>gmail.readonly</code> à Diem dans la console Google Cloud (et <code>Mail.Read</code> dans Azure pour Outlook), sinon Google ou Microsoft refusera.</p></section>`;
 }
-/* tâche automatique « Lire mes mails » quand les non-lus s'accumulent (seuil réglable, 0 = jamais) */
+/* suggestion « Lire mes mails » quand les non-lus s'accumulent (seuil réglable, 0 = jamais) */
 async function unreadCount(){let n=0;
  if(gmailOk())try{const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX',{headers:{Authorization:'Bearer '+gTok()}});if(r.ok){const j=await r.json();n+=j.messagesUnread||0}}catch(e){}
  if(outlookOk())try{const j=await graph('/me/mailFolders/inbox?$select=unreadItemCount');n+=(j&&j.unreadItemCount)||0}catch(e){}
@@ -84,9 +84,9 @@ async function mailWatch(){
  const d=today();if(gTok()&&typeof syncTried!=='undefined'&&!syncTried){setTimeout(mailWatch,5000);return} // attendre la première synchro : l'autre appareil l'a peut-être déjà créée
  if(S.tasks.some(t=>t.auto==='mail'&&!t.done&&t.day&&t.day<=d)||(S.days[d]||{}).mailAuto)return;
  const n=await unreadCount();if(n<th)return;
- S.days[d]=Object.assign(S.days[d]||{},{mailAuto:true});
- if(T('gmail-'+d))return; // numéro fixe par jour : le PC et le téléphone retombent sur la même tâche à la synchro
- S.tasks.push(newTask({id:'gmail-'+d,title:'Lire mes mails ('+n+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));
- save();render();toast(n+' mails non lus : tâche « Lire mes mails » ajoutée');
+ S.days[d]=Object.assign(S.days[d]||{},{mailAuto:true,mailSug:n});
+ if(T('gmail-'+d))return;
+ // 10/12 : plus aucune tâche ajoutée sans accord de Jonathan : c'est une suggestion (+ Mail : Lire mes mails) dans la journée
+ save();render();
 }
 setTimeout(mailWatch,4000);setInterval(mailWatch,30*60000);

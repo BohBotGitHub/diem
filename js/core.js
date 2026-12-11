@@ -136,9 +136,10 @@ if(!S.seeded){
 }
 
 /* ---------- état d'interface ---------- */
-const VIEWS=['today','week','dump','habits','backlog','review','objectives','stats','projects','settings','tree'];
+const VIEWS=['today','dump','habits','backlog','review','objectives','stats','projects','settings','tree'];
 // JOUR SÉLECTIONNÉ = `cur`, partagé : toute vue qui choisit un jour ou une tâche datée appelle pickDay(d) ; le volet agenda (viewCal/renderSide) et la Semaine l'écoutent
-function pickDay(d){if(!d||d===cur)return;cur=d;document.querySelectorAll('.wcol[data-day]').forEach(c=>c.classList.toggle('sel',c.dataset.day===d));if(view==='today')render();else if(typeof renderSide==='function')renderSide()}
+let sideFocusId=null;
+function pickDay(d,id){if(!d)return;sideFocusId=id||null;if(d===cur){if(sideFocusId&&typeof renderSide==='function')renderSide();return}cur=d;document.querySelectorAll('.wcol[data-day]').forEach(c=>c.classList.toggle('sel',c.dataset.day===d));if(view==='today'&&multiOn()){window.__mcur=d;renderSide()}else if(view==='today')render();else if(typeof renderSide==='function')renderSide()}
 let view='today',cur=today(),sideTab='cal',modalTask=null,ritual=null,focusOn=null,focusSub=null,drag=null,dragSched=false,scrolledCal='',lastDay=today();
 let gEvents={},gLoading={};
 const todo={lists:null,listId:S.settings.todoList||null,tasks:{},loading:false,tLoading:false};
@@ -420,8 +421,19 @@ function setRecur(t,rule,o){
 }
 
 /* ---------- minuteur ---------- */
-function startTimer(id){stopTimer();S.running={taskId:id,start:Date.now()};save();render()}
-function stopTimer(){if(!S.running)return;const t=T(S.running.taskId);if(t)t.actual=Math.round((t.actual||0)+(Date.now()-S.running.start)/1000);S.running=null;save()}
+function startTimer(id){stopTimer();S.running={taskId:id,start:Date.now(),sub:null};save();render()}
+// temps par sous-tâche (10/12) : quand le focus change de sous-tâche, la séance en cours est coupée et attribuée à la précédente (t.subSec = secondes par sous-tâche)
+function subTrack(){const r=S.running;if(!r)return;const want=(typeof focusOn!=='undefined'&&focusOn===r.taskId&&typeof focusSub!=='undefined'&&focusSub)?focusSub:null,cur=r.sub||null;if(want===cur)return;
+ const t=T(r.taskId),now=Date.now();if(t){const secs=Math.round((now-r.start)/1000);t.actual=Math.round((t.actual||0)+secs);if(now-r.start>=60000)t.sess=[...(t.sess||[]),[r.start,now,cur]].slice(-50);if(cur&&secs>0){t.subSec=t.subSec||{};t.subSec[cur]=(t.subSec[cur]||0)+secs}}
+ r.start=now;r.sub=want;save()}
+// chaque séance de chrono est gardée (t.sess = [[début, fin], …]) : l'agenda montre le temps réel en blocs à part, comme Sunsama
+function stopTimer(){if(!S.running)return;const t=T(S.running.taskId),st=S.running.start,en=Date.now();if(t){t.actual=Math.round((t.actual||0)+(en-st)/1000);if(en-st>=60000)t.sess=[...(t.sess||[]),[st,en,S.running.sub||null]].slice(-50);if(S.running.sub){t.subSec=t.subSec||{};t.subSec[S.running.sub]=(t.subSec[S.running.sub]||0)+Math.round((en-st)/1000)}}S.running=null;save()}
+// séances réelles d'une tâche, rognées au temps passé (s'il a été corrigé à la main) ; le temps saisi sans chrono finit à l'heure où la tâche a été cochée
+function realSegs(t){const out=[],now=Date.now();let left=(t.actual||0)*1000;
+ for(const [a,b,sb] of (t.sess||[])){if(left<60000)break;const e=Math.min(b,a+left);out.push([a,e,sb||null]);left-=e-a}
+ if(left>=60000&&t.done&&t.doneAt){const e=out.length?Math.min(t.doneAt,Math.max(...out.map(x=>x[1]))+left):t.doneAt;const a=e-left;if(!out.some(([x,y])=>x<e&&y>a))out.push([a,e])}
+ if(S.running&&S.running.taskId===t.id)out.push([S.running.start,Math.max(now,S.running.start+60000),S.running.sub||null]);
+ return out}
 let actx=null;
 // son « Cristal » : deux sinus clairs qui s'éteignent doucement (désactivable dans Réglages › Apparence)
 function chime(f){if(S.settings&&S.settings.sounds===false)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,k=(f||660)/660;

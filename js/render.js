@@ -35,23 +35,29 @@ function render(){applyLook();
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}
  document.body.classList.toggle('wideview',view==='tree');document.body.classList.toggle('treemap',view==='tree'&&hasTree()&&(treeMode||'map')==='map');
  const m=$('#main'),st=m.scrollTop,bc0=document.querySelector('.bigcal'),bst=bc0?bc0.scrollTop:null;
- patch(m,layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday());
+ patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday());
  m.scrollTop=st;
- // semaine sur téléphone : s'ouvre sur aujourd'hui
- if(view==='week'){const w=document.querySelector('#main .week'),c=w&&w.scrollWidth>w.clientWidth+4&&w.querySelector('.wcol.today');if(w&&c&&window.__wk!==cur){window.__wk=cur;w.scrollLeft=c.offsetLeft-w.offsetLeft}else if(w&&window.__wkL!=null)w.scrollLeft=window.__wkL;if(w)w.onscroll=()=>{window.__wkL=w.scrollLeft}}
+ // Plusieurs jours : s'ouvre sur le jour choisi ; garde sa place quand on agrandit la fenêtre (défilement infini)
+ if(multiOn()){const w=document.querySelector('#main .week'),col=d=>w.querySelector(`.wcol[data-day="${d}"]`);if(w){const an=window.__mAnc;window.__mAnc=null;w.__mb=true;
+  if(an&&col(an.day))w.scrollLeft=col(an.day).offsetLeft-w.offsetLeft-an.off;
+  else if(window.__mcur!==cur){window.__mcur=cur;const c=col(cur);if(c)w.scrollLeft=c.offsetLeft-w.offsetLeft}
+  else if(window.__wkL!=null)w.scrollLeft=window.__wkL;
+  window.__wkL=w.scrollLeft;setTimeout(()=>{w.__mb=false},60);w.onscroll=mScroll}}
  {const sv=m.querySelector('.tvsvg');if(sv){try{const bb=sv.getBBox(),p=14;sv.setAttribute('viewBox',`${bb.x-p} ${bb.y-p} ${bb.width+2*p} ${bb.height+2*p}`)}catch(e){}}}
  renderSide();renderRun();renderSyncBar();iconize($('#main'));if(typeof kbShow==='function'&&kbSel)kbShow();if(typeof renderMsel==='function'&&msel.size)renderMsel();if(view==='tree'&&typeof fitTree==='function')fitTree();tvPrevView=view;if(view==='backlog'&&blFilter)blApply();
  if(keep){const n=document.querySelector(`[data-keep="${keep}"]`);if(n){n.focus();if(val&&!n.value)n.value=val}}
- if(layout==='cal'&&(view==='today'||view==='week')){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(view==='week'){const w=monday(cur);ensureRange(w,addDays(w,6))}else if(view==='stats'||view==='objectives'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
+ if(layout==='cal'&&view==='today'){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(multiOn()){ensureRange(mFrom,mTo)}else if(view==='stats'||view==='objectives'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
  {const bc=document.querySelector('.bigcal');if(bc){if(!scrolledBig||bst===null){scrolledBig=true;const n=new Date();bc.scrollTop=calFocus(bc,cur===today()||bigDays().includes(today()))}else bc.scrollTop=bst}}
 }
 function renderSide(){
  document.querySelectorAll('.stabs [data-side]').forEach(b=>b.classList.toggle('on',b.dataset.side===sideTab));
  const sb=$('#sidebody'),st=sb.scrollTop;
- const bigOn=layout==='cal'&&(view==='today'||view==='week');patch(sb,sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
+ const bigOn=layout==='cal'&&view==='today';patch(sb,sideTab==='todo'?viewTodo():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
  const tb=document.querySelector('.stabs [data-side="cal"]');if(tb)tb.textContent=bigOn?'Tâches':'Agenda';
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
- if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&scrolledCal!==cur){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today())}else sb.scrollTop=st+(sideShift||0);sideShift=0;
+ if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&(scrolledCal!==cur||sideFocusId)){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today());
+  // une tâche touchée : l'agenda va précisément à son créneau
+  const blk=sideFocusId&&sec&&[...sec.querySelectorAll('.blk[data-id]')].find(x=>x.dataset.id===sideFocusId);if(blk)sb.scrollTop=Math.max(0,blk.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop-sb.clientHeight/3);sideFocusId=null}else sb.scrollTop=st+(sideShift||0);sideShift=0;
 }
 let focusMin=null;
 function renderMini(){let el=$('#minifocus');if(!el){el=document.createElement('div');el.id='minifocus';document.body.appendChild(el)}
@@ -91,10 +97,12 @@ function closeModal(fromBack){{const ae=document.activeElement;if(ae&&ae!==docum
 }
 let focusEdit=null;
 const subDurSel=(attr,cur)=>`<select class="subest${cur?' on':''}" ${attr} aria-label="Durée de la sous-tâche" title="Durée de la sous-tâche"><option value="0">${cur?'—':'+ durée'}</option>${durOpts(cur).filter(n=>n>=5).map(n=>`<option value="${n}" ${n===cur?'selected':''}>${fmtMin(n)}</option>`).join('')}</select>`;
+// nom d'une sous-tâche : champ modifiable sur place (tâche, routine, habitude) ; Entrée ou quitter le champ = enregistré
+const subNameIn=(attr,v)=>`<input class="subname" ${attr} value="${esc(v)}" aria-label="Nom de la sous-tâche" maxlength="200">`;
 function subsHtml(t,tg){
  // sous-tâches d'un modèle (routine, tâche récurrente, habitude) : de simples lignes, cochées dans chaque tâche créée
- if(tg)return (t.subs||[]).map((x,i)=>`<div class="sub tplsub"><span>${esc(x)}</span>${subDurSel(`data-subestt="${tg}" data-i="${i}"`,+(t.subsEst||[])[i]||0)}<button class="x" data-act="tplsubd" data-tg="${tg}" data-i="${i}" aria-label="Supprimer">×</button></div>`).join('');
- return (t.subtasks||[]).map(s=>`<div class="sub${s.d?' d':''}${focusOn===t.id&&focusSub===s.id?' cur':''}" data-drag="sub|${t.id}|${s.id}"><span class="tgrip sgrip" data-tgrip aria-hidden="true" title="Glisse pour déplacer"><svg viewBox="0 0 12 20" width="10" height="18"><g fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></g></svg></span><button class="chk" data-act="subt" data-tid="${t.id}" data-s="${s.id}" aria-label="Cocher">${s.d?'✓':''}</button><span>${esc(s.t)}</span>${subDurSel(`data-subest="${t.id}|${s.id}"`,subEst(s))}${s.d?'':`<button class="play" data-act="focussub" data-tid="${t.id}" data-s="${s.id}" aria-label="Focus sur cette sous-tâche">▶</button>`}<button class="x" data-act="subd" data-tid="${t.id}" data-s="${s.id}" aria-label="Supprimer">×</button></div>`).join('')}
+ if(tg)return (t.subs||[]).map((x,i)=>`<div class="sub tplsub">${subNameIn(`data-subnamet="${tg}" data-i="${i}"`,x)}${subDurSel(`data-subestt="${tg}" data-i="${i}"`,+(t.subsEst||[])[i]||0)}<button class="x" data-act="tplsubd" data-tg="${tg}" data-i="${i}" aria-label="Supprimer">×</button></div>`).join('');
+ return (t.subtasks||[]).map(s=>`<div class="sub${s.d?' d':''}${focusOn===t.id&&focusSub===s.id?' cur':''}" data-drag="sub|${t.id}|${s.id}"><span class="tgrip sgrip" data-tgrip aria-hidden="true" title="Glisse pour déplacer"><svg viewBox="0 0 12 20" width="10" height="18"><g fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></g></svg></span><button class="chk" data-act="subt" data-tid="${t.id}" data-s="${s.id}" aria-label="Cocher">${s.d?'✓':''}</button>${subNameIn(`data-subname="${t.id}|${s.id}"`,s.t)}${subDurSel(`data-subest="${t.id}|${s.id}"`,subEst(s))}${t.subSec&&t.subSec[s.id]>=60?`<small class="subreal" title="Temps passé sur cette sous-tâche">${fmtMin(t.subSec[s.id]/60)}</small>`:''}${s.d?'':`<button class="play" data-act="focussub" data-tid="${t.id}" data-s="${s.id}" aria-label="Focus sur cette sous-tâche">▶</button>`}<button class="x" data-act="subd" data-tid="${t.id}" data-s="${s.id}" aria-label="Supprimer">×</button></div>`).join('')}
 
 /* ---------- la fiche : un seul code pour une tâche et pour le modèle d'une routine, d'une tâche récurrente ou d'une habitude ----------
    Mêmes champs, mêmes libellés et même ordre (TFIELDS) partout ; chacun n'ajoute que ce qui lui est propre (x) :
@@ -129,7 +137,7 @@ function ficheHtml(v,tg,x){
  ${on('notes')?`<label class="full">Notes<textarea data-f="notes" rows="3">${esc(v.notes||'')}</textarea></label>`:''}
  ${x.foot||''}</div>`}
 // le lien vers le modèle d'une tâche répétée (routine, tâche récurrente, habitude)
-function modelLinkHtml(t){const m=tplOf(t);if(!m)return '';const k=isHabit(m)?'l’habitude':recIsPack(m)?'la routine':'la tâche récurrente';
+function modelLinkHtml(t){const m=tplOf(t);if(!m)return '';const k=isHabit(m)?'l’habitude':'la tâche récurrente';
  return `<button type="button" class="sm ghost fmodel" data-act="openmodel" data-id="${t.id}" title="Ses réglages passent à toutes les prochaines">${ico('edit')} Modifier ${k}</button>`}
 function openTask(id){
  const t=T(id);if(!t)return;if(modalAI&&modalAI.tid!==id)modalAI=null;modalTask=id;ritual=null;
@@ -138,8 +146,8 @@ function openTask(id){
  showModal(ficheHtml(t,'task:'+t.id,{
   genie:genieBtn('task',t.id,'Préparer'),
   when:`<label class="mpill" title="${tfl('day')}">${ico(TFIELDS.day[1])}<input type="date" data-f="day" value="${t.day||''}">${t.day?`<button type="button" class="sm" data-act="tobacklog" data-id="${t.id}">Plus tard</button>`:'<span class="mute note">Dans Plus tard</span>'}</label>
-  <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block&&t.pinned?'<button class="sm ghost" data-act="unpin">Libérer l’heure</button>':''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>`,
-  recur,actual:`<label>${tfl('actual')} (min)<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>`,
+  <label class="mpill" title="${tfl('time')}">${ico(TFIELDS.time[1])}<input type="time" step="900" data-f="time" value="${t.block?hm(new Date(t.block.start)):''}">${t.block?`<button class="pinbtn${t.pinned?' on':''}" data-act="pintog" data-id="${t.id}" aria-pressed="${!!t.pinned}" aria-label="${t.pinned?'Heure fixée : toucher pour la libérer':'Fixer l’heure'}" title="${t.pinned?'Heure fixée : toucher pour la libérer':'Fixer l’heure'}">${ico('pin')}</button>`:''}${t.block&&!flowOn()?'<button class="sm ghost" data-act="unblock">Retirer</button>':''}</label>`,
+  recur,actual:`<label>${tfl('actual')} (min)${(()=>{const g=taskGap(t);return g?' '+gapPill(g.gap):''})()}<input type="number" min="0" data-f="actual" value="${Math.round(actualSec(t)/60)}"></label>`,
   open:!!(t.proj||r||hb||t.where||actualSec(t)),subsExtra:aiOn()?modalAIHtml(t):'',
   foot:`<div class="mfoot"><button class="danger" data-act="del" data-id="${t.id}">Supprimer</button>${t.src?'<span class="src">Liée à Microsoft To Do</span>':msOn()?`<button class="ghost sm" data-act="pushtodo" data-id="${t.id}">Créer dans To Do</button>`:''}<span class="sp"></span><button class="ghost" data-act="play" data-id="${t.id}">Focus</button><button class="pri" data-act="close">OK</button></div>`}));
 }
@@ -164,13 +172,9 @@ const RKEY='diem.rit';
 const saveRit=()=>{if(ritual)lsSet(RKEY,JSON.stringify(Object.assign({},ritual,{at:Date.now()})));else lsDel(RKEY)};
 const savedRit=()=>{try{const r=JSON.parse(lsGet(RKEY)||'null');if(r&&r.ai)for(const k in r.ai)if(r.ai[k]&&(r.ai[k].error||r.ai[k].loading))delete r.ai[k];return r&&Date.now()-r.at<12*3600e3?r:null}catch(e){return null}};
 const RIT_AI={
- plan1:{when:d=>dayTasks(d).some(t=>!t.done&&(t.roll||0)>=1),q:d=>`Rituel du matin, étape « hier ». Pour chaque tâche revenue des jours précédents, propose : la garder le ${d} (updates day=${d}), la renvoyer dans Plus tard (day=backlog) (y compris si elle est obsolète : tu ne supprimes jamais rien). Justifie en quelques mots.`},
- plan2:{when:()=>true,q:d=>`Rituel du matin, étape « choisir ». Dans Plus tard et les autres jours, choisis les tâches à ajouter au ${d} (pick) en tenant compte de la charge, des rendez-vous occupés, des priorités et des projets en cours. Propose au plus 2 nouvelles tâches utiles.`},
- plan4:{when:d=>dayTasks(d).some(t=>!t.done),q:d=>`Rituel du matin, étape « estimer ». Donne une durée (updates est) aux tâches du ${d} sans durée ou mal estimées d’après l’historique. Si la journée déborde, propose des reports (updates day).`},
- plan5:{when:d=>dayTasks(d).some(t=>!t.done&&!t.block),q:d=>`Rituel du matin, étape « planifier ». Propose un ordre (order) et des créneaux (blocks, HH:MM) pour les tâches non planifiées du ${d}, dans les heures de travail, sans chevaucher les rendez-vous occupés${d===today()?', à partir de maintenant':''}. Les rendez-vous « compatibles » peuvent accueillir des tâches légères.`},
- plan6:{when:()=>true,q:d=>`Rituel du matin, dernière étape. Propose une intention courte et motivante pour la journée (intent), en lien avec ce qui compte le plus.`},
- shutdown0:{when:()=>true,q:d=>`Rituel du soir. Fais un bilan bref et bienveillant de la journée du ${d} (ce qui a avancé, temps réel vs estimé) en 2-3 phrases, sans proposition.`},
- shutdown1:{when:d=>dayTasks(d).some(t=>!t.done),q:d=>`Rituel du soir. Pour chaque tâche non terminée du ${d} : demain (${addDays(d,1)}), ou backlog (jamais de suppression). Garde demain réaliste.`},
+ plan0:{when:()=>true,q:d=>`Rituel du matin, étape « choisir ». Dans Plus tard et les autres jours, choisis les tâches à ajouter au ${d} (pick) en tenant compte de la charge, des rendez-vous occupés, des priorités et des projets en cours. Propose au plus 2 nouvelles tâches utiles.`},
+ plan1:{when:d=>dayTasks(d).some(t=>!t.done&&!t.block),q:d=>`Rituel du matin, dernier écran. Propose un ordre (order) et des créneaux (blocks, HH:MM) pour les tâches non planifiées du ${d}, dans les heures de travail, sans chevaucher les rendez-vous occupés${d===today()?', à partir de maintenant':''}. Les rendez-vous « compatibles » peuvent accueillir des tâches légères.`},
+ shutdown0:{when:()=>true,q:d=>`Rituel du soir. Fais un bilan bref et bienveillant de la journée du ${d} (ce qui a avancé, temps réel vs estimé) en 2-3 phrases. Puis, pour chaque tâche non terminée : demain (${addDays(d,1)}), ou backlog (jamais de suppression). Garde demain réaliste.`},
  weekreview0:{when:()=>true,q:d=>`Revue de la semaine du ${monday(d)}. Fais une synthèse courte (ce qui a marché, où est passé le temps) et un conseil concret pour la semaine suivante, sans proposition.`}
 };
 async function aiRitual(){
@@ -189,85 +193,66 @@ function aiBox(){
  const items=propItems(a.prop),ap=a.applied||{};
  return `<div class="aibox">${genieTag()}${a.text?`<p>${esc(a.text)}</p>`:''}${items.map(it=>`<div class="pitem${ap[it.k]?' ok':''}"><div>${esc(it.label)}${it.reason?`<small class="mute">${esc(it.reason)}</small>`:''}</div>${ap[it.k]?'<small>Fait</small>':`<button class="sm pri" data-act="ritapply" data-k="${it.k}">Appliquer</button>`}</div>`).join('')}${items.filter(it=>!ap[it.k]).length>1?'<button class="sm" data-act="ritapplyall">Tout appliquer</button>':''}<div class="row"><span class="sp"></span><button class="sm ghost" data-act="ritai">Nouvelle proposition</button></div></div>`;
 }
-const RIT={express:['Express'],plan:['Heures','Revenues','Choisir','Phare','Estimer','Planifier','Valider'],shutdown:['Bilan','Ce qui reste','Note','Citation'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
+const RIT={plan:['Choisir','Prêt'],shutdown:['Bilan','Demain'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
 function startRitual(type,day){modalTask=null;const sv=savedRit();ritual=sv&&sv.type===type&&sv.day===(day||cur)?Object.assign(sv,{step:0}):{type,step:0,day:day||cur,picked:{},ai:{}};if(type==='plan'&&todo.listId&&msOn())loadTodoTasks(todo.listId);renderRitual()}
-function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
+function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps${st.length<2?' one':''}">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
 const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
-// zones où glisser une tâche pour la repousser (rituel du matin)
-function pushZones(d){
- const z=DAYMOVES(d).slice(1);
- return `<div class="pzones" aria-label="Glisse une tâche ici pour la repousser">${z.map(([to,l])=>`<div class="pzone" data-drop="push" data-pz="${to}"><b>${l}</b>${to!=='backlog'?`<small>${fmtDay(to,{weekday:'short',day:'numeric',month:'short'})}</small>`:'<small>backlog</small>'}</div>`).join('')}</div>`;
-}
 function renderRitual(){try{renderRitual0()}catch(e){console.error(e);showModal(`<div class="rit"><h2>Le rituel n’a pas pu s’afficher</h2><p class="lead">Une erreur l’a bloqué : <code>${esc(e.message||String(e))}</code></p><p class="mute">Envoie ce message à Claude pour qu’il corrige.</p><div class="row" style="justify-content:flex-end"><button data-act="close">Fermer</button></div></div>`)}}
 function renderRitual0(){
- if(!ritual)return;const d=ritual.day,i=ritual.step,dl=fmtDay(d,{weekday:'long',day:'numeric',month:'long'});let h='';
- if(ritual.type==='express'){
-  // rituel express : tout sur un écran, pour les jours chargés
-  const info=S.days[d]||{},H=dayHours(d),ts=dayTasks(d).filter(t=>!t.done),pm=ts.reduce((a,t)=>a+(t.est||0),0),from=d===today()?Math.max(H.s,new Date().getHours()+new Date().getMinutes()/60):H.s,av=Math.max(0,Math.round((H.e-from)*60));
-  h=shell(`${quoteHtml(pickQuote('matin',d))}<h2>Ta journée en une minute</h2>
-   <div class="hoursrow"><label>Début<input type="time" step="900" data-rh="s" value="${hhmm(H.s)}"></label><span>→</span><label>Fin<input type="time" step="900" data-rh="e" value="${hhmm(H.e)}"></label></div>
-   <p class="lead xcap${pm>av?' over':''}">${fmtMin(pm)} prévues pour ${fmtMin(av)} disponibles${pm>av?' : allège en envoyant quelque chose à demain.':'. Ça tient.'}</p>
-   ${ts.length?`<div class="rlist xlist">${ts.map(t=>`<div class="rrow"><div><b>${esc(t.title)}</b><small>${t.est?fmtMin(t.est):'sans durée'}${(t.roll||0)>=1?' · ↻ '+t.roll:''}</small></div><div class="btns"><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Plus tard</button></div></div>`).join('')}</div>`:'<p class="mute">Aucune tâche pour l’instant.</p>'}
-   <label class="rsec" style="display:block;margin-top:14px">Une phrase pour ta journée<input data-intent value="${esc(info.intent||'')}" placeholder="Ex. : finir le devis, puis piscine"></label>`,'C’est parti');
- }else if(ritual.type==='plan'){
-  const info=S.days[d]||{},H=dayHours(d),rollRow=(t,opts)=>`<div class="rrow${(t.roll||0)>=4?' hot':''}"><button class="chk" data-act="ritdone" data-id="${t.id}" aria-label="Cocher : faite" title="Faite"></button><div><b>${esc(t.title)}</b><small>${(t.roll||0)>=4?`<span class="rollm">↻ ${t.roll}</span> reportée ${t.roll} fois`:`↻ revenue${t.roll>1?' '+t.roll+' fois':''}`}${t.est?' · '+fmtMin(t.est):''}</small></div><div class="btns">${opts}</div></div>`;
+ if(!ritual)return;ritual.step=Math.min(ritual.step,RIT[ritual.type].length-1);const d=ritual.day,i=ritual.step,dl=fmtDay(d,{weekday:'long',day:'numeric',month:'long'});let h='';
+ if(ritual.type==='plan'){
+  const info=S.days[d]||{},H=dayHours(d),en=info.energy||'';
   if(i===0){
-   h=shell(`${quoteHtml(pickQuote('matin',d))}<div class="row" style="justify-content:space-between;align-items:center"><h2>Ta journée</h2>${aiOn()?genieBtn('day',null,'Le Génie prépare ma journée'):''}</div><p class="lead">${cap1(dl)}. Quand commences-tu et quand t’arrêtes-tu ? Ce qui ne tient pas glissera tout seul à demain.</p>
-   <div class="hoursrow"><label>Début<input type="time" step="900" data-rh="s" value="${hhmm(H.s)}"></label><span>→</span><label>Fin<input type="time" step="900" data-rh="e" value="${hhmm(H.e)}"></label></div>
-   <div class="rsec">Boulot aujourd’hui</div>${jobPicker(d)}
-   <div class="rsec">Ton énergie</div><div class="seg energy">${[['low','Basse','Journée allégée : fin effective 1 h plus tôt'],['','Normale',''],['high','Haute','Tu peux viser un peu plus']].map(([v,l,tt])=>`<button class="sm${(info.energy||'')===v?' on':''}" data-act="energy" data-v="${v}" title="${tt}">${l}</button>`).join('')}</div>
-   <p class="mute" style="font-size:13px;margin-top:6px">${info.energy==='low'?'Énergie basse : on garde une heure de marge en fin de journée.':info.energy==='high'?'Énergie haute : la journée garde ses heures.':'Choisis selon ta forme du moment.'}</p>`);
-  }else if(i===1){const back=dayTasks(d).filter(t=>!t.done&&(t.roll||0)>=1).sort((a,b)=>(b.roll||0)-(a.roll||0));
-   h=shell(`<h2>Ce qui revient</h2><p class="lead">${back.length?`${back.length>1?back.length+' tâches n’ont pas été faites les jours précédents et sont revenues':'1 tâche n’a pas été faite les jours précédents et est revenue'}. Garde, reporte ou laisse partir.`:'Rien ne revient d’hier. Page blanche.'}</p>
-   ${back.length?`<div class="rlist">${back.map(t=>rollRow(t,`${(t.roll||0)>=4?`<button class="sm" data-act="phare" data-id="${t.id}">${(S.days[d]||{}).phare===t.id?'★ Tâche phare':'En faire la tâche phare'}</button>`:`<button class="sm" data-act="keep" data-id="${t.id}">Garder</button>`}<button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Plus tard</button><button class="sm ghost" data-act="rm" data-id="${t.id}">Supprimer</button>`)).join('')}</div>`:''}`);
-  }else if(i===2){const ts=dayTasks(d),bl=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order),td=msOn()&&todo.listId?(todo.tasks[todo.listId]||[]):[];
-   const pc={};if(hasTree())for(const t of ts){const p=pillarOf(t.channel);if(p)pc[p.id]=(pc[p.id]||0)+1}
-   const miss=hasTree()?pillars().filter(p=>!pc[p.id]):[],idea=miss.map(p=>bl.find(t=>pillarOf(t.channel)&&pillarOf(t.channel).id===p.id)).filter(Boolean)[0];
-   h=shell(`<h2>Qu’est-ce qui compte ${d===today()?'aujourd’hui':'ce jour-là'} ?</h2><p class="lead">Choisis ce que tu veux vraiment faire.</p>${objChips(monday(d))}
-   ${typeof cxRitualHtml==='function'?cxRitualHtml():''}
-   ${hasTree()?`<div class="pilrow">${pillars().map(p=>`<span class="pilc${pc[p.id]?'':' off'}" style="--c:${esc(p.color)}">${esc(p.name)} ${pc[p.id]||0}</span>`).join('')}</div>${idea?`<p class="pilidea">${esc(pillarOf(idea.channel).name)} est absent aujourd’hui. Idée : <b>${esc(idea.title)}</b> <button class="sm" data-act="mv" data-id="${idea.id}" data-to="${d}">Ajouter</button></p>`:''}`:''}
-   ${(()=>{const L=loadInfo(d);return L.over>0?`<div class="overalert" role="alert"><b>${fmtMin(L.over)} de trop</b> pour ta journée.</div>`:''})()}
+   // un seul écran : heures repliées, jauge de charge en direct, tâches du jour (revenues en tête) et Plus tard
+   const ts=dayTasks(d).filter(t=>!t.done).sort((a,b)=>(b.roll||0)-(a.roll||0)||a.order-b.order);
+   const bl=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order),td=msOn()&&todo.listId?(todo.tasks[todo.listId]||[]):[];
+   const pick=(t,on)=>`<button type="button" class="chk rpick${on?' on':''}" data-act="mv" data-id="${t.id}" data-to="${on?'backlog':d}" aria-pressed="${on}" aria-label="${on?'Retirer de la journée':'Ajouter à la journée'}" title="${on?'Retirer de la journée':'Ajouter à la journée'}"></button>`;
+   const energyTxt=en==='low'?'énergie basse':en==='high'?'énergie haute':'énergie normale';
+   const hours=ritual.hopen
+    ?`<div class="rhours open"><div class="hoursrow"><label>Début<input type="time" step="900" data-rh="s" value="${hhmm(H.s)}"></label><span>→</span><label>Fin<input type="time" step="900" data-rh="e" value="${hhmm(H.e)}"></label></div>
+      <div class="rsec">Boulot aujourd’hui</div>${jobPicker(d)}
+      <div class="rsec">Ton énergie</div><div class="seg energy">${[['low','Basse','Journée allégée : fin effective 1 h plus tôt'],['','Normale',''],['high','Haute','Tu peux viser un peu plus']].map(([v,l,tt])=>`<button class="sm${en===v?' on':''}" data-act="energy" data-v="${v}" title="${tt}">${l}</button>`).join('')}</div>
+      <button type="button" class="sm ghost" data-act="rithours">Replier</button></div>`
+    :`<button type="button" class="rhours" data-act="rithours" title="Changer les heures, le boulot ou l’énergie">${ico('clock')}<span>${hhmm(H.s)} → ${hhmm(H.e)} · ${energyTxt}</span><u>modifier</u></button>`;
+   h=shell(`<div class="row rhead"><h2>${d===today()?'Ta journée':cap1(dl)}</h2>${aiOn()?genieBtn('day',null,'Le Génie prépare ma journée'):''}</div><p class="lead">${cap1(dl)}. Touche le rond pour garder ou retirer une tâche. La durée se règle sur la ligne.</p>
+   ${hours}${loadBar(d)}${objChips(monday(d))}${typeof cxRitualHtml==='function'?cxRitualHtml():''}
    ${addForm(d,'Ajouter une tâche… (ex. « Relire le devis 20m »)','rit-add')}
-   <div class="rsec">Prévu (${ts.length})</div><div class="rlist">${ts.length?ts.map(t=>`<div class="rrow sel"><div><b>${esc(t.title)}</b>${t.src?' <span class="src">To Do</span>':''}</div><div class="btns"><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Retirer</button></div></div>`).join(''):'<p class="mute">Rien pour l’instant.</p>'}</div>
-   ${bl.length?`<div class="rsec">Depuis Plus tard</div><div class="rlist">${bl.slice(0,40).map(t=>`<div class="rrow"><div><b>${esc(t.title)}</b><small>${ch(t.channel)?esc(nodeLabel(t.channel)):''}${t.est?' · '+fmtMin(t.est):''}</small></div><div class="btns"><button class="sm" data-act="mv" data-id="${t.id}" data-to="${d}">Ajouter</button></div></div>`).join('')}</div>`:''}
-   ${td.length?`<div class="rsec">Depuis Microsoft To Do</div><div class="rlist">${td.filter(x=>!S.tasks.some(t=>t.src&&t.src.taskId===x.id&&t.day===d)).map(x=>`<div class="rrow"><div><b>${esc(x.title)}</b></div><div class="btns"><button class="sm" data-act="todoadd" data-l="${esc(todo.listId)}" data-t="${esc(x.id)}" data-day="${d}">Ajouter</button></div></div>`).join('')}</div>`:''}`);
-  }else if(i===3){const ts=dayTasks(d).filter(t=>!t.done);
-   h=shell(`<h2>La tâche phare</h2><p class="lead">Une seule tâche qui, faite, réussit ta journée. Elle passe en priorité haute et en tête de liste.</p>
-   <div class="rlist">${ts.map(t=>`<div class="rrow${info.phare===t.id?' sel':''}"><div><b>${esc(t.title)}</b><small>${ch(t.channel)?esc(nodeLabel(t.channel)):''}${t.est?' · '+fmtMin(t.est):''}</small></div><div class="btns"><button class="sm${info.phare===t.id?' pri':''}" data-act="phare" data-id="${t.id}">${info.phare===t.id?'★ Phare':'☆ Choisir'}</button></div></div>`).join('')||'<p class="mute">Ajoute d’abord des tâches.</p>'}</div>`);
-  }else if(i===4){const ts=dayTasks(d).filter(t=>!t.done),L=loadInfo(d);
-   h=shell(`<h2>Combien de temps ?</h2><p class="lead">Estime chaque tâche. ${gTok()?'Tes rendez-vous sont comptés.':'Connecte Google Agenda pour compter aussi tes rendez-vous.'}</p>${loadBar(d)}
-   ${L.over>0?`<div class="overalert" role="alert"><b>${fmtMin(L.over)} de trop</b> pour ta journée (${hhmm(H.s)} → ${hhmm(H.e)}). Retire ou reporte quelque chose, ou laisse faire : au fil de la journée, les drapeaux bas puis les tâches normales glisseront à demain.</div>`:''}
-   <p class="mute pzhint">Pour repousser une tâche, glisse-la sur une des zones.</p>${pushZones(d)}
-   <div class="rlist">${ts.map(t=>`<div class="rrow drg" data-drag="task|${t.id}"><span class="grip" data-tgrip aria-hidden="true">⋮⋮</span><div style="flex:1 1 180px"><b>${esc(t.title)}</b></div>${durBtns(t)}</div>`).join('')||'<p class="mute">Aucune tâche à estimer.</p>'}</div>`);
-  }else if(i===5){const ts=dayTasks(d).filter(t=>!t.done),free=ts.filter(t=>!t.block).length;
-   h=shell(`<h2>Quand vas-tu le faire ?</h2><p class="lead">Les créneaux suivent l’ordre de la liste. Fixe une heure seulement si elle compte.</p>
-   <button class="${free?'pri':''}" data-act="ritauto" ${free?'':'disabled'}>Placer automatiquement ${free?free+' tâche'+(free>1?'s':''):''} dans mes créneaux libres</button>
-   <div class="rlist" style="margin-top:12px">${ts.map(t=>`<div class="rrow${t.block?' sel':''}"><div><b>${esc(t.title)}</b><small>${t.block?hm(new Date(t.block.start))+'–'+hm(new Date(t.block.end)):'Pas de créneau'}</small></div><div class="btns"><input type="time" step="900" data-ritime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" style="width:auto;min-height:32px;font-size:14px;padding:3px 8px" aria-label="Heure">${t.block?`<button class="sm ghost" data-act="ritunblock" data-id="${t.id}">Retirer</button>`:''}</div></div>`).join('')}</div>`);
-  }else{const ts=dayTasks(d),L=loadInfo(d),first=ts.filter(t=>t.block&&!t.done).sort((a,b)=>a.block.start<b.block.start?-1:1)[0],ph=info.phare&&T(info.phare);
-   h=shell(`<h2>C’est parti</h2><p class="lead">${hhmm(H.s)} → ${hhmm(H.e)} · ${ts.length} tâche${ts.length>1?'s':''} · ${fmtMin(L.task)} de travail${L.meet?' · '+fmtMin(L.meet)+' de rendez-vous':''}${first?` · première à ${hm(new Date(first.block.start))}`:''}</p>
+   <div class="rsec">Prévu (${ts.length})${ts.some(t=>(t.roll||0)>=1)?' · revenues en tête':''}</div><div class="rlist">${ts.map(t=>`<div class="rrow sel${(t.roll||0)>=4?' hot':''}">${pick(t,true)}<div class="rgrow"><b>${esc(t.title)}</b>${(t.roll||0)>=1||ch(t.channel)||t.src?`<small>${(t.roll||0)>=1?`<span class="rollm">↻ ${t.roll}</span>${(t.roll||0)>=4?' reportée '+t.roll+' fois':''}`:''}${ch(t.channel)?(t.roll?' · ':'')+esc(nodeLabel(t.channel)):''}${t.src?' · To Do':''}</small>`:''}</div>${(t.roll||0)>=1?`<button class="sm ghost" data-act="ritdone" data-id="${t.id}" title="Déjà faite">Faite</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button>`:''}<div class="durs">${durSelect(t)}</div></div>`).join('')||'<p class="mute">Rien pour l’instant. Journée légère, ou choisis dans Plus tard.</p>'}</div>
+   ${bl.length?`<div class="rsec">Plus tard</div><div class="rlist">${bl.slice(0,40).map(t=>`<div class="rrow">${pick(t,false)}<div class="rgrow"><b>${esc(t.title)}</b>${ch(t.channel)?`<small>${esc(nodeLabel(t.channel))}</small>`:''}</div>${t.est?`<span class="pill">${fmtMin(t.est)}</span>`:''}</div>`).join('')}</div>`:''}
+   ${td.length?`<div class="rsec">Depuis Microsoft To Do</div><div class="rlist">${td.filter(x=>!S.tasks.some(t=>t.src&&t.src.taskId===x.id&&t.day===d)).map(x=>`<div class="rrow"><div class="rgrow"><b>${esc(x.title)}</b></div><div class="btns"><button class="sm" data-act="todoadd" data-l="${esc(todo.listId)}" data-t="${esc(x.id)}" data-day="${d}">Ajouter</button></div></div>`).join('')}</div>`:''}`,'Suivant');
+  }else{
+   // écran « prêt » : la journée est déjà posée dans les créneaux libres ; on ajuste, on choisit la phare, on commence
+   const ts=dayTasks(d).filter(t=>!t.done),L=loadInfo(d),srt=[...ts].sort((a,b)=>(a.block?a.block.start:'9')<(b.block?b.block.start:'9')?-1:1),first=srt.find(t=>t.block);
+   h=shell(`<h2>Voilà ta journée</h2><p class="lead">${hhmm(H.s)} → ${hhmm(H.e)} · ${ts.length} tâche${ts.length>1?'s':''} · ${fmtMin(L.task)} de travail${L.meet?' · '+fmtMin(L.meet)+' de rendez-vous':''}${first?` · première à ${hm(new Date(first.block.start))}`:''}. Touche l’étoile pour la tâche phare.</p>
    ${L.over>0?`<div class="overalert" role="alert"><b>${fmtMin(L.over)} de trop</b> : ce qui ne tient pas glissera au fil de la journée.</div>`:''}
-   ${ph?`<p class="phareline">★ ${esc(ph.title)}</p>`:''}
-   <label>Ton intention pour la journée (facultatif)<input data-intent value="${esc(info.intent||'')}" placeholder="Ex. : finir le dossier sans me disperser"></label>`,'Commencer la journée');
+   <div class="rlist">${srt.map(t=>`<div class="rrow${t.block?' sel':''}"><button type="button" class="rstar${info.phare===t.id?' on':''}" data-act="phare" data-id="${t.id}" aria-pressed="${info.phare===t.id}" title="${info.phare===t.id?'Tâche phare':'En faire la tâche phare'}" aria-label="Tâche phare">${info.phare===t.id?'★':'☆'}</button><div class="rgrow"><b>${esc(t.title)}</b><small>${t.block?hm(new Date(t.block.start))+'–'+hm(new Date(t.block.end)):'Pas de créneau'}</small></div><input class="rtime" type="time" step="900" data-ritime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" aria-label="Heure de début"></div>`).join('')||'<p class="mute">Aucune tâche : journée libre.</p>'}</div>
+   ${srt.some(t=>!t.block)?`<button class="sm rowgap" data-act="ritauto">Placer le reste dans mes créneaux libres</button>`:''}
+   <label class="rowgap">Une phrase pour ta journée (facultatif)<input data-intent value="${esc(info.intent||'')}" placeholder="Ex. : finir le dossier sans me disperser"></label>`,'C’est parti');
   }
  }else if(ritual.type==='shutdown'){
-  const ts=dayTasks(d),done=ts.filter(t=>t.done),left=ts.filter(t=>!t.done),sec=ts.reduce((a,t)=>a+actualSec(t),0);
-  if(i===0){const pp={};if(hasTree())for(const t of done){const p=pillarOf(t.channel);if(p)pp[p.id]=(pp[p.id]||0)+Math.max(actualSec(t),(t.est||0)*60)}
-   h=shell(`<h2>Ce que tu as accompli</h2><p class="lead">${cap1(dl)}</p>
-   <div class="stat"><div><b>${done.length}</b><small>tâche${done.length>1?'s':''} terminée${done.length>1?'s':''}</small></div><div><b>${fmtMin(sec/60)}</b><small>temps suivi</small></div></div>
-   ${Object.keys(pp).length?`<div class="pilrow">${pillars().filter(p=>pp[p.id]).map(p=>`<span class="pilc" style="--c:${esc(p.color)}">${esc(p.name)} ${fmtMin(pp[p.id]/60)}</span>`).join('')}</div>`:''}
-   <div class="rlist">${done.map(t=>`<div class="rrow sel"><div><b>${esc(t.title)}</b><small>${fmtMin(actualSec(t)/60)} passées${t.est?' / '+fmtMin(t.est)+' prévues':''}</small></div></div>`).join('')||'<p class="mute">Aucune tâche cochée. Ça arrive. Demain est un autre jour.</p>'}</div>`);}
-  else if(i===1){const srt=[...left].sort((a,b)=>(b.roll||0)-(a.roll||0)),hot=srt.filter(t=>(t.roll||0)>=4).length;
-   h=shell(`<h2>Ce qui reste</h2><p class="lead">${left.length?`Par défaut, tout passe à demain. ${hot?`${hot>1?hot+' tâches reviennent souvent : décide maintenant ce qu’elles deviennent.':'1 tâche revient souvent : décide maintenant ce qu’elle devient.'}`:'Change ce que tu veux.'}`:'Tout est fait. Belle journée.'}</p>
-   ${left.length?`<div class="rlist">${srt.map(t=>`<div class="rrow${(t.roll||0)>=4?' hot':''}"><button class="chk" data-act="ritdone" data-id="${t.id}" aria-label="Cocher : faite" title="Faite"></button><div><b>${esc(t.title)}</b>${(t.roll||0)>=1?`<small><span class="rollm">↻ ${t.roll}</span>${(t.roll||0)>=4?' reportée '+t.roll+' fois':''}</small>`:''}</div><div class="btns"><button class="sm" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Plus tard</button><button class="sm ghost" data-act="rm" data-id="${t.id}">Supprimer</button></div></div>`).join('')}</div><button class="sm" data-act="mvday" data-to="${addDays(d,1)}">Tout à demain</button>`:''}`);}
-  else if(i===2)h=shell(`<h2>Quelques mots</h2><p class="lead">Ce qui s’est bien passé, ce que tu changerais. Ils nourrissent la revue de la semaine.</p>
-   <textarea data-note rows="6" placeholder="Ce qui s’est bien passé…&#10;Ce que je ferais autrement…">${esc((S.days[d]||{}).note||'')}</textarea>`);
-  else h=shell(`${quoteHtml(pickQuote('soir',d))}<p class="lead" style="text-align:center">La journée est close. Ce qui reste t’attend demain, rangé.</p>`,'Journée terminée');
+  // 1) bilan : ce qui reste passe à demain, un mot ; 2) Demain : on prépare la journée suivante comme dans le rituel du matin (Sunsama : « Planifier demain »)
+  if(i===1){const td=addDays(d,1),tl=cap1(fmtDay(td,{weekday:'long',day:'numeric',month:'long'})),tts=dayTasks(td).filter(t=>!t.done).sort((a,b)=>(b.roll||0)-(a.roll||0)||a.order-b.order),bl=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order);
+   const pk=(t,on)=>`<button type="button" class="chk rpick${on?' on':''}" data-act="mv" data-id="${t.id}" data-to="${on?'backlog':td}" aria-pressed="${on}" aria-label="${on?'Retirer de demain':'Ajouter à demain'}" title="${on?'Retirer de demain':'Ajouter à demain'}"></button>`;
+   h=shell(`<div class="row rhead"><h2>Demain</h2></div><p class="lead">${tl}. Touche le rond pour garder ou retirer une tâche : ainsi tu démarres demain sans avoir à tout décider le matin.</p>${loadBar(td)}
+    ${addForm(td,'Ajouter une tâche pour demain…','rit-add')}
+    <div class="rsec">Prévu demain (${tts.length})</div><div class="rlist">${tts.map(t=>`<div class="rrow sel${(t.roll||0)>=4?' hot':''}">${pk(t,true)}<div class="rgrow"><b>${esc(t.title)}</b>${(t.roll||0)>=1?`<small><span class="rollm">↻ ${t.roll}</span></small>`:''}</div>${t.est?`<span class="pill">${fmtMin(t.est)}</span>`:''}</div>`).join('')||'<p class="mute">Rien de prévu pour l’instant.</p>'}</div>
+    ${bl.length?`<div class="rsec">Plus tard</div><div class="rlist">${bl.slice(0,40).map(t=>`<div class="rrow">${pk(t,false)}<div class="rgrow"><b>${esc(t.title)}</b>${ch(t.channel)?`<small>${esc(nodeLabel(t.channel))}</small>`:''}</div>${t.est?`<span class="pill">${fmtMin(t.est)}</span>`:''}</div>`).join('')}</div>`:''}`,'Fermer la journée');
+  }else{
+  const ts=dayTasks(d),done=ts.filter(t=>t.done),left=ts.filter(t=>!t.done),sec=ts.reduce((a,t)=>a+actualSec(t),0),srt=[...left].sort((a,b)=>(b.roll||0)-(a.roll||0)),hot=srt.filter(t=>(t.roll||0)>=4).length;
+  h=shell(`<h2>${done.length?'Belle journée':'Ta journée'}</h2><p class="lead">${cap1(dl)}</p>
+   ${(()=>{const P=dayPvr(d),k=P.rows.length?gapCls(P.gap):'';return `<div class="stat pvrstat"><div><b>${done.length}</b><small>tâche${done.length>1?'s':''} terminée${done.length>1?'s':''}</small></div><div><b>${fmtMin(P.plan)}</b><small>prévues</small></div><div class="${k}"><b>${fmtMin(sec/60)}</b><small>réelles${P.rows.length?' · '+gapTxt(P.gap):''}</small></div></div>${P.rows.length?`<p class="pvrlead">${pvrLine(d)}.${(()=>{const [t,g]=P.rows[0];return Math.abs(g.gap)>=GAP_OK?` Le plus gros écart : « ${esc(t.title)} » (${gapTxt(g.gap)}).`:''})()}</p>`:''}`})()}
+   ${done.length?`<div class="rsec">Faites</div><div class="rlist">${done.map(t=>{const g=taskGap(t);return `<div class="rrow sel"><div class="rgrow"><b>${esc(t.title)}</b><small>${actualSec(t)>=60?fmtMin(actualSec(t)/60)+' réelles':'temps non mesuré'}${t.est?' / '+fmtMin(t.est)+' prévues':''}</small></div>${g?gapPill(g.gap):''}</div>`}).join('')}</div>`:'<p class="mute">Aucune tâche cochée. Ça arrive. Demain est un autre jour.</p>'}
+   ${left.length?`<div class="rsec">Ce qui reste · passe à demain</div><p class="mute rhint">${hot?(hot>1?hot+' tâches reviennent souvent : décide maintenant ce qu’elles deviennent.':'1 tâche revient souvent : décide maintenant ce qu’elle devient.'):'Rien à faire : tout passe à demain. Change seulement ce que tu veux.'}</p>
+   <div class="rlist">${srt.map(t=>`<div class="rrow${(t.roll||0)>=4?' hot':''}"><button class="chk" data-act="ritdone" data-id="${t.id}" aria-label="Cocher : faite" title="Faite"></button><div class="rgrow"><b>${esc(t.title)}</b>${(t.roll||0)>=1?`<small><span class="rollm">↻ ${t.roll}</span>${(t.roll||0)>=4?' reportée '+t.roll+' fois':''}</small>`:''}</div><div class="btns"><button class="sm" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog">Plus tard</button><button class="sm ghost" data-act="rm" data-id="${t.id}">Supprimer</button></div></div>`).join('')}</div>`:''}
+   <label class="rowgap">Un mot sur la journée (facultatif)<textarea data-note rows="2" placeholder="Ce qui s’est bien passé, ce que tu ferais autrement…">${esc((S.days[d]||{}).note||'')}</textarea></label>
+   ${quoteHtml(pickQuote('soir',d))}`,'Préparer demain');
+  }
  }else if(ritual.type==='weekplan'){
   const w=monday(d),pw=addDays(w,-7),pos=weekObjs(pw),os=weekObjs(w);
   if(i===0)h=shell(`<h2>Tes journées de boulot</h2><p class="lead">Pour chaque jour : libre, boulot sans pause ou boulot en veille. Les tâches se placent en conséquence.</p><div class="jobweek">${[...Array(7)].map((_,k)=>{const x=addDays(w,k);return `<div class="jobday"><b>${cap1(fmtDay(x,{weekday:'long',day:'numeric'}))}</b>${jobPicker(x,true)}</div>`}).join('')}</div>`);
   else if(i===1)h=shell(`<h2>Tes projets</h2><p class="lead">Ceux qui se terminent cette semaine sont mis en avant. Rattache-leur des tâches avec <code>+projet</code>.</p>${projListHtml(w)}<div class="row" style="margin-top:10px"><button class="sm" data-act="go" data-v="settings">Gérer les projets</button></div>`);
-  else h=shell(`<h2>Ta semaine</h2><p class="lead">La charge prévue jour par jour. Rééquilibre depuis la vue Semaine si un jour déborde.</p>
-   <div class="bars">${[...Array(7)].map((_,k)=>{const x=addDays(w,k),L=loadInfo(x);return `<div class="brow"><span>${cap1(fmtDay(x,{weekday:'short',day:'numeric'}))}</span><div class="bt" style="--c:${L.over>0?'var(--warn)':'var(--acc)'}"><i style="width:${Math.min(100,(L.task+L.meet)/L.cap*100)}%"></i></div><span>${fmtMin(L.task+L.meet)}</span></div>`}).join('')}</div>`,'Valider ma semaine');
+  else h=shell(`<h2>Ta semaine</h2><p class="lead">La charge prévue jour par jour. Rééquilibre depuis la vue Plusieurs jours (touche N) si un jour déborde.</p>
+   <div class="bars">${[...Array(7)].map((_,k)=>{const x=addDays(w,k),L=loadInfo(x);return `<div class="brow"><span>${cap1(fmtDay(x,{weekday:'short',day:'numeric'}))}</span><div class="bt" style="--c:var(--acc)"><i style="width:${Math.min(100,(L.task+L.meet)/L.cap*100)}%"></i></div><span>${fmtMin(L.task+L.meet)}</span></div>`}).join('')}</div>`,'Valider ma semaine');
  }else if(ritual.type==='weekreview'){
   const w=monday(d);
   if(i===0)h=shell(`<h2>Revue de la semaine</h2><p class="lead">Semaine du ${fmtDay(w,{day:'numeric',month:'long'})}</p>${statsHtml(w)}
@@ -282,8 +267,8 @@ function renderRitual0(){
 }
 // garde ce qui a été saisi sur l'étape en cours (heures, note, revue) ; false si c'est invalide
 function ritKeep(){const d=ritual.day,sh=$('#sheet');
- if(ritual.type==='plan'&&ritual.step===0){const g=k=>{const x=sh.querySelector(`[data-rh="${k}"]`),[a,b]=(x&&x.value||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60};const hs=g('s'),he=g('e');if(hs===null||he===null||he<=hs){toast('L’heure de fin doit être après le début');return false}S.days[d]=Object.assign(S.days[d]||{},{hs,he})}
- if(ritual.type==='shutdown'&&ritual.step===2){const v=sh.querySelector('[data-note]');S.days[d]=Object.assign(S.days[d]||{},{note:v?v.value.trim():''})}
+ if(ritual.type==='plan'&&ritual.step===0&&sh.querySelector('[data-rh="s"]')){const g=k=>{const x=sh.querySelector(`[data-rh="${k}"]`),[a,b]=(x&&x.value||'').split(':').map(Number);return isNaN(a)?null:a+(b||0)/60};const hs=g('s'),he=g('e');if(hs===null||he===null||he<=hs){toast('L’heure de fin doit être après le début');return false}S.days[d]=Object.assign(S.days[d]||{},{hs,he})}
+ if(ritual.type==='shutdown'&&ritual.step===0){const v=sh.querySelector('[data-note]');S.days[d]=Object.assign(S.days[d]||{},{note:v?v.value.trim():''})}
  if(ritual.type==='weekreview'&&ritual.step===2){const w=monday(d),v=sh.querySelector('[data-review]');S.weeks[w]=Object.assign(S.weeks[w]||{},{review:v?v.value.trim():''})}
  return true}
 // aller directement à une étape en cliquant sur son onglet
@@ -292,14 +277,14 @@ function ritNext(){
  const n=RIT[ritual.type].length,d=ritual.day;
  const sh=$('#sheet');
  if(!ritKeep())return;
- if(ritual.type==='express'){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''});if(typeof runFlow==='function')runFlow()}
- if(ritual.type==='plan'&&ritual.step===6){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''})}
- if(ritual.type==='shutdown'&&ritual.step===3){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer();ritual.rolled=closeDayRoll(d)}
+ if(ritual.type==='plan'&&ritual.step===1){const v=sh.querySelector('[data-intent]');emit('ritual:plan',{day:d});S.days[d]=Object.assign(S.days[d]||{},{planned:true,intent:v?v.value.trim():''})}
+ if(ritual.type==='shutdown'&&ritual.step===0){emit('ritual:shutdown',{day:d});S.days[d]=Object.assign(S.days[d]||{},{shutdown:true});if(S.running)stopTimer();ritual.rolled=closeDayRoll(d)}
  if(ritual.type==='weekplan'&&ritual.step===2){const w=monday(d);S.weeks[w]=Object.assign(S.weeks[w]||{},{planned:true})}
  save();
- if(ritual.step>=n-1){const ty=ritual.type,nr=ritual.rolled||0,rd=ritual.day;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'||ty==='express'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée'+(nr?' : '+nr+' tâche'+(nr>1?'s':'')+' passée'+(nr>1?'s':'')+' à demain':'')+'. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown'){chime(520);render()}
+ if(ritual.type==='plan'&&ritual.step===0)autoBox(d);
+ if(ritual.step>=n-1){const ty=ritual.type,nr=ritual.rolled||0,rd=ritual.day;ritual=null;lsDel(RKEY);closeModal();toast(ty==='plan'?'Journée planifiée. Bon travail !':ty==='shutdown'?'Journée clôturée'+(nr?' : '+nr+' tâche'+(nr>1?'s':'')+' passée'+(nr>1?'s':'')+' à demain':'')+'. Repose-toi bien.':ty==='weekplan'?'Semaine planifiée.':'Revue enregistrée.');if(ty==='shutdown'){chime(520);render()}
   // journée planifiée : on enchaîne sur le focus de la première tâche, au lieu de revenir à l'accueil
-  if((ty==='plan'||ty==='express')&&rd===today()&&!focusOn){const nx=focusNextTask(null);if(nx){focusNext={done:null,next:nx.id,intro:1};renderFocus();setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}}
+  if(ty==='plan'&&rd===today()&&!focusOn){const nx=focusNextTask(null);if(nx){focusNext={done:null,next:nx.id,intro:1};renderFocus();setTimeout(()=>{const b=document.querySelector('#focus .fnextgo');if(b)b.focus()},0)}}
   return}
  ritual.step++;renderRitual();
 }
@@ -361,6 +346,7 @@ function lampSvg(t,run){
  <circle class="fflame" cx="206" cy="104" r="7"/>
  </svg>`}
 function renderFocus(){
+ subTrack();
  if(pipWin)setTimeout(pipRender,0);
  const el=$('#focus');
  if(!focusOn&&focusNext&&(T(focusNext.done)||focusNext.intro)){el.classList.remove('hidden');el.classList.add('lamp');el.innerHTML=focusNextHtml();return}
@@ -377,7 +363,7 @@ function renderFocus(){
   <div class="fmeta">${t.est?'sur '+fmtMin(t.est):'pas de durée prévue · un tour = 1 h'}${(t.subtasks||[]).length?` · ${nd}/${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''}`:''}</div>
   <div class="fctl"><button class="${run?'ghost':'pri'} big ftog" data-act="timer" data-id="${t.id}" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause (Espace)':'Reprendre (Espace)'}">${ico(run?'pause':'play')}</button><button class="freset" data-act="timerreset" data-id="${t.id}" aria-label="Remettre à zéro (met en pause)" title="Remettre à zéro (met en pause)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><span class="fadj"><button data-act="timeradj" data-id="${t.id}" data-v="-5" aria-label="Retirer 5 minutes" title="Retirer 5 minutes">−5 min</button><button data-act="timeradj" data-id="${t.id}" data-v="5" aria-label="Ajouter 5 minutes" title="Ajouter 5 minutes">+5 min</button></span></div></div>
  </div>
- <div class="fdonebox">${focusSub?`<button class="fchk" data-act="focussubdone" aria-label="Cocher la sous-tâche" title="Cocher la sous-tâche (C)">${FCHK}</button><span class="fchkl">Sous-tâche faite</span><button class="ghost sm fall" data-act="focusdone" data-id="${t.id}">Tout terminer</button>`:`<button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée (C)">${FCHK}</button><span class="fchkl">Terminée</span>`}</div>
+ <div class="fdonebox"><button class="fchk" data-act="focusdone" data-id="${t.id}" aria-label="Cocher : tâche terminée" title="Cocher : tâche terminée (C)">${FCHK}</button><span class="fchkl">Terminée</span></div>
  </div>
  <div class="subs"><div class="fsubh"><h4>Sous-tâches</h4>${genieBtn('focus',t.id,'Je bloque')}</div><div>${subsHtml(t)}</div><form data-form="sub" data-tid="${t.id}"><input name="t" data-keep="fsub" placeholder="Ajouter une sous-tâche" autocomplete="off"></form></div>
  <textarea class="fnotes" data-fnotes="${t.id}" placeholder="Notes…">${esc(t.notes)}</textarea></div>`;
@@ -420,7 +406,7 @@ setInterval(()=>{
  const r=S.running,t=r&&T(r.taskId);
  if(t){const el=document.querySelector('[data-live="run"]');if(el)el.textContent=clock(actualSec(t));const mi=document.querySelector('[data-live="mini"]');if(mi)mi.textContent=clock(actualSec(t));
   const f=document.querySelector('[data-live="focus"]');if(f&&focusOn===t.id){f.textContent=clock(actualSec(t));f.classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60));const rg=document.querySelector('[data-live="ring"]');if(rg){rg.setAttribute('stroke-dasharray',(ringFrac(t)*RING_C).toFixed(1)+' '+RING_C.toFixed(1));rg.closest('svg').classList.toggle('over',!!(t.est&&actualSec(t)>=t.est*60))}}
-  const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c)c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');}
+  const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c){c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');const g=taskGap(t);c.classList.toggle('over',!!(g&&g.gap>=GAP_OK))}}
  clockTick();pipTick();
  document.querySelectorAll('[data-live="now"]').forEach(nl=>{const n=new Date();nl.style.top=((n.getHours()-calGeom().st)*60+n.getMinutes())/60*PX+'px'});
  if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;if(lastDay<was&&unrollOver())save();genRecurring();render()}

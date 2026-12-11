@@ -176,16 +176,60 @@ def _(c):
     assert r == [True, True], r
     assert not errs, errs; ctx.close()
 
-@test('Catégorie de base disparue toute seule : recréée, tâches Ménage remises ; supprimée exprès : pas recréée')
+@test('Catégorie de base supprimée : ne revient JAMAIS (même supprimée avant la mémorisation des suppressions)')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    r = pg.evaluate("""()=>{const S=window.diem.state;S.channels=S.channels.filter(x=>x.id!=='c-menage');
-      S.tasks.push(mk({id:'z1',title:'Lessive draps'}),mk({id:'z2',title:'Piscine',channel:'c-natation'}));S.tasks.find(t=>t.id==='z1').channel=null;
-      treeFixes();const z=id=>S.tasks.find(t=>t.id===id);
-      const a=[!!S.channels.find(x=>x.id==='c-menage'),z('z1').channel,z('z2').channel];
-      S.channels=S.channels.filter(x=>x.id!=='c-menage');nodeDel&&0;S.fixes['del-c-menage']=1;treeFixes();
-      return [a,!!S.channels.find(x=>x.id==='c-menage')]}""")
-    assert r == [[True, 'c-menage', 'c-natation'], False], r
+    r = pg.evaluate("""()=>{const S=window.diem.state;S.fixes=S.fixes||{};delete S.fixes.noresc;
+      ['c-natation','c-mobilite','c-menage'].forEach(i=>{delete S.fixes['del-'+i]});
+      S.channels=S.channels.filter(x=>!['c-natation','c-mobilite','c-menage'].includes(x.id));
+      treeFixes();treeFixes();
+      return ['c-natation','c-mobilite','c-menage','c-callisthenie'].map(i=>!!S.channels.find(x=>x.id===i))}""")
+    assert r == [False, False, False, True], r
+    assert not errs, errs; ctx.close()
+
+@test('10/12 : glisser une sous-tâche par son nom (champ) à la souris ; clic maintenu ne force plus un menu')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    pg.evaluate("()=>{S.tasks.push(mk({id:'pp',title:'Parent',day:today(),est:20,order:0,subtasks:[{id:'a',t:'Un',d:false},{id:'b',t:'Deux',d:false},{id:'c',t:'Trois',d:false}]}));save();render();openTask('pp')}"); tick(pg, 200)
+    a = pg.locator('[data-drag="sub|pp|c"] input.subname').bounding_box(); b = pg.locator('[data-drag="sub|pp|a"]').bounding_box()
+    pg.mouse.move(a['x'] + 20, a['y'] + a['height'] / 2); pg.mouse.down(); pg.wait_for_timeout(700)
+    assert pg.locator('.menu, .subsheet').count() == 0, 'menu ouvert par un clic maintenu'
+    pg.mouse.move(b['x'] + 40, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 200)
+    assert st(pg, "T('pp').subtasks.map(x=>x.id)") == ['c', 'a', 'b'], st(pg, "T('pp').subtasks.map(x=>x.id)")
+    assert not errs, errs; ctx.close()
+
+@test('10/12 : indisponibilité récurrente — se glisse et se redimensionne comme une tuile de travail, ce jour seulement')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'11:00',e:'12:00'}];save();render()}"); tick(pg, 200)
+    d = st(pg, 'today()'); tile = '#side .calday[data-cd="' + d + '"] .ev.ua'
+    b = pg.locator(tile).bounding_box(); px = st(pg, 'PX')
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); pg.mouse.down()
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2 + px * 2, steps=6); pg.mouse.up(); tick(pg, 300)
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '13:00', 'e': '14:00'}, st(pg, "S.uaDay")
+    assert st(pg, "Object.keys(S.evMode||{}).length") == 0, 'le glisser ne doit pas basculer dispo/occupé'
+    assert st(pg, "S.unavail[0].s") == '11:00'
+    assert st(pg, "uaEvents(addDays(today(),1)).map(e=>new Date(e.start.dateTime).getHours())") == [11]
+    b = pg.locator(tile + ' .adrz.bot').bounding_box()
+    pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + 4); pg.mouse.down(); pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + 4 + px, steps=5); pg.mouse.up(); tick(pg, 300)
+    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '13:00', 'e': '15:00'}, st(pg, "S.uaDay")
+    assert pg.locator('.uasheet').count() == 0
+    assert not errs, errs; ctx.close()
+
+@test('10/12 : temps réel par sous-tâche (agenda et fiche) ; rituel du soir : étape Demain')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), w=1440)
+    pg.evaluate("()=>{S.tasks.push(mk({id:'pp',title:'Parent',day:today(),est:60,order:0,subtasks:[{id:'a',t:'Un',d:false},{id:'b',t:'Deux',d:false}]}));save();render();openFocus('pp','a')}"); tick(pg, 200)
+    tick(pg, 5 * 60 * 1000)
+    pg.evaluate("()=>{focusSub='b';renderFocus()}"); tick(pg, 4 * 60 * 1000)
+    pg.evaluate("()=>{stopTimer()}"); tick(pg, 100)
+    r = st(pg, "[T('pp').subSec&&Math.round(T('pp').subSec.a/60),T('pp').subSec&&Math.round(T('pp').subSec.b/60),(T('pp').sess||[]).map(x=>x[2])]")
+    assert r[0] == 5 and r[1] == 4 and r[2] == ['a', 'b'], r
+    pg.evaluate("()=>{focusOn=null;focusSub=null;document.getElementById('focus').classList.add('hidden');go('today');layout='cal';render()}"); tick(pg, 200)
+    txt = pg.evaluate("[...document.querySelectorAll('.rblk b')].map(x=>x.textContent).join('|')")
+    assert 'Parent › Un' in txt and 'Parent › Deux' in txt, txt
+    pg.evaluate("()=>{S.tasks.push(mk({id:'lt',title:'Plus tard',day:null,est:10,order:9}));startRitual('shutdown',today());ritNext()}"); tick(pg, 200)
+    assert 'Demain' in pg.inner_text('#modal') and pg.locator('#modal [data-act="mv"][data-id="lt"]').count() == 1
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
@@ -264,7 +308,7 @@ def _(c):
     assert st(pg, 'S.tasks.filter(t=>t.pinned).length') == 1
     h = st(pg, "new Date(S.tasks.find(t=>t.pinned).block.start).getHours()")
     assert h == 16, h  # l'agenda commence à minuit
-    pg.locator('.blk').filter(has_text='📌').drag_to(pg.locator('#main .list'), target_position={'x': 300, 'y': 3}); tick(pg)
+    pg.locator('.blk:has(.pinmk)').drag_to(pg.locator('#main .list'), target_position={'x': 300, 'y': 3}); tick(pg)
     assert st(pg, 'S.tasks.filter(t=>t.pinned).length') == 0
     assert not errs, errs; ctx.close()
 
@@ -286,7 +330,7 @@ def _(c):
     pg.click('#main .card >> nth=1 >> [data-act="play"]'); tick(pg)
     assert pg.inner_text('.ftitle') == 'Étape A'
     assert pg.locator('#focus .fsteps i').count() == 2 and pg.locator('#focus .fsteps i.cur').count() == 1
-    pg.click('[data-act="focussubdone"]'); tick(pg)
+    pg.click('#focus .sub:not(.d) [data-act="subt"] >> nth=0'); tick(pg)   # 10/12 : la grosse case = la tâche entière ; une sous-tâche se coche dans sa ligne
     assert pg.inner_text('.ftitle') == 'Étape B'
     assert pg.locator('#focus .fsteps i.d').count() == 1
     pg.keyboard.press('Escape'); tick(pg)
@@ -302,7 +346,8 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.click('[data-act="plan"] >> nth=0')
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert pg.inner_text('.rsteps .on') == 'Prêt'
     # v3.0 : plus d'appel automatique du Génie, on le demande à l'étape
     assert pg.locator('.aibox .pitem').count() == 0
     pg.click('[data-act="ritai"]'); pg.wait_for_timeout(500)
@@ -311,11 +356,10 @@ def _(c):
     # v3.0.3 : plus de réouverture automatique au rechargement ; « Reprendre » rouvre le rituel (au premier onglet, comme demandé), réponses gardées
     assert pg.locator('#modal:not(.hidden) .rsteps').count() == 0
     pg.click('#main .head [data-act="plan"]'); pg.wait_for_timeout(300)
-    assert pg.inner_text('.rsteps .on') == 'Heures'
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
-    assert pg.inner_text('.rsteps .on') == 'Estimer'
+    assert pg.inner_text('.rsteps .on') == 'Choisir'
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
+    assert pg.inner_text('.rsteps .on') == 'Prêt'
     pg.click('[data-act="ritapplyall"]'); pg.wait_for_timeout(200)
-    for _ in range(2): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
     pg.fill('[data-intent]', 'Avancer'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
     assert st(pg, 'S.days[today()].planned') is True and st(pg, 'S.days[today()].intent') == 'Avancer'
     assert not errs, errs; ctx.close()
@@ -323,17 +367,16 @@ def _(c):
 @test('Rituel du soir : report à demain et note')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    pg.click('[data-act="daymenu"]'); pg.click('.menu [data-act="shutdown"]'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    pg.click('[data-act="mvday"]'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    pg.fill('[data-note]', 'Bonne journée'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    assert st(pg, "S.tasks.filter(t=>t.day===addDays(today(),1)).length") == 3
-    assert st(pg, 'S.days[today()].note') == 'Bonne journée'
+    pg.click('[data-act="daymenu"]'); pg.click('.menu [data-act="shutdown"]'); pg.wait_for_timeout(200)
+    pg.fill('[data-note]', 'Bonne journée')
     # 7/12 : en terminant la clôture, tout ce qui reste passe à demain (comme le report automatique), sans revenir au prochain lancement
     pg.evaluate("()=>{const t0=today();S.tasks.push(window.diem.fn.newTask?window.diem.fn.newTask({title:'Reste',day:t0}):Object.assign({},S.tasks[0],{id:'rest1',title:'Reste',day:t0,done:false,block:null}))}")
     left = st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).map(t=>t.id)")
     assert left, 'rien à reporter dans le test'
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert st(pg, 'S.days[today()].note') == 'Bonne journée'
     assert st(pg, "S.tasks.filter(t=>t.day===today()&&!t.done).length") == 0
+    assert st(pg, "S.tasks.filter(t=>t.day===addDays(today(),1)).length") == len(left)
     assert all(st(pg, f"S.tasks.find(t=>t.id==='{i}').day") == d(1) for i in left)
     assert st(pg, "unrollOver()") == 0, 'le retour automatique ne doit pas les ramener'
     assert not errs, errs; ctx.close()
@@ -351,9 +394,9 @@ def _(c):
     pg.keyboard.press('Control+k'); pg.wait_for_selector('[data-adtitle]')
     pg.fill('[data-adtitle]', 'garagiste'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
     assert 'Existe déjà : Rappeler garagiste' in pg.inner_text('#modal')
-    pg.fill('[data-adtitle]', 'Sema'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
+    pg.fill('[data-adtitle]', 'Habit'); pg.dispatch_event('[data-adtitle]', 'input'); pg.wait_for_timeout(500)
     pg.click('#modal [data-act="adgo"]'); pg.wait_for_timeout(200)
-    assert pg.evaluate("()=>view") == 'week'
+    assert pg.evaluate("()=>view") == 'habits'
     # ✦ : le texte part au Génie, avec un libellé court dans la conversation
     pg.keyboard.press('a'); pg.wait_for_selector('[data-adtitle]')
     pg.fill('[data-adtitle]', 'plan pour préparer le salon'); pg.dispatch_event('[data-adtitle]', 'input')
@@ -740,9 +783,9 @@ def _(c):
 @test('Journée sans pression : heures au rituel du matin, rien ne glisse avant minuit, reports')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
-    assert 'retard' not in pg.inner_text('#main')
+    assert 'retard' not in pg.evaluate("()=>{const m=document.querySelector('#main').cloneNode(true);m.querySelectorAll('.mantra').forEach(x=>x.remove());return m.innerText}")   # la citation du jour peut contenir « retard »
     pg.click('[data-act="plan"] >> nth=0'); tick(pg, 200)
-    assert pg.locator('#sheet .quote blockquote').count() == 1, 'citation du matin absente'
+    pg.click('[data-act="rithours"]'); tick(pg, 100)
     pg.fill('[data-rh="e"]', '17:30'); pg.click('[data-act="ritnext"]'); tick(pg, 400)
     assert st(pg, "S.days[today()].he") == 17.5
     assert st(pg, "dayTasks(today()).length") == 3, 'rien ne doit glisser pendant le rituel'
@@ -756,12 +799,10 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()].he=23;S.tasks.push(Object.assign({},S.tasks[0],{id:'old',title:'Vieille tâche',day:f.addDays(f.today(),-1),prio:'',roll:3,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
     t = st(pg, "S.tasks.find(t=>t.id==='old')"); assert t['day'] == d() and t['roll'] == 4
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
-    if 'Ce qui revient' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
-    assert 'Vieille tâche' in pg.inner_text('#sheet') and pg.locator('#sheet .rrow.hot [data-act="phare"]').count() == 1
+    assert 'Vieille tâche' in pg.inner_text('#sheet') and pg.locator('#sheet .rrow.hot').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150)
     assert pg.locator('#sheet .rrow.hot').count() == 1
-    pg.click('[data-act="ritnext"]'); tick(pg, 100); pg.click('[data-act="ritnext"]'); tick(pg, 100)
     assert pg.locator('#sheet .quote').count() == 1, 'citation du soir absente'
     pg.keyboard.press('Escape'); tick(pg, 100)
     pg.click('#main .rollm'); tick(pg, 150)
@@ -769,19 +810,16 @@ def _(c):
     t = st(pg, "S.tasks.find(t=>t.id==='old')"); assert t['day'] == d(1) and t['roll'] == 0
     assert not errs, errs; ctx.close()
 
-@test('Rituel : repousser en glissant vers Demain, 3 jours, semaine prochaine, Backlog')
+@test('Rituel du matin : retirer une tâche (Plus tard) ou la remettre d’un rond')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.click('[data-act="plan"] >> nth=0')
-    for _ in range(4): pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(200)
-    assert pg.locator('#sheet .pzone').count() == 4
     first = st(pg, "dayTasks(today())[0].id")
-    pg.locator(f'#sheet [data-drag="task|{first}"]').drag_to(pg.locator('#sheet .pzone >> nth=1')); pg.wait_for_timeout(200)
-    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") == d(3)
-    second = st(pg, "dayTasks(today())[0].id")
-    pg.locator(f'#sheet [data-drag="task|{second}"]').drag_to(pg.locator('#sheet .pzone >> nth=3')); pg.wait_for_timeout(200)
-    assert st(pg, f"S.tasks.find(t=>t.id==='{second}').day") is None
-    assert pg.locator('#sheet .pzone').count() == 4, 'le rituel doit rester ouvert'
+    pg.locator(f'#sheet .rpick[data-id="{first}"]').click(); pg.wait_for_timeout(200)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") is None
+    pg.locator(f'#sheet .rpick[data-id="{first}"]').click(); pg.wait_for_timeout(200)
+    assert st(pg, f"S.tasks.find(t=>t.id==='{first}').day") == d()
+    assert not pg.locator('#modal').get_attribute('class').count('hidden'), 'le rituel doit rester ouvert'
     assert not errs, errs; ctx.close()
 
 OLD = """localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{aiKey:'k',aiAuto:false},channels:[{id:'o1',name:'Perso',color:'#2f9e6a',cal:'pro@group'},{id:'o2',name:'Ménage',color:'#888'},{id:'o3',name:'Déménagement',color:'#c90'}],
@@ -840,14 +878,13 @@ def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("()=>{const S=window.diem.state,f=window.diem.fn;S.days[f.today()]=Object.assign(S.days[f.today()]||{},{he:23});S.tasks.push(Object.assign({},S.tasks[0],{id:'y1',title:'Hier pas faite',day:f.addDays(f.today(),-1),prio:'',roll:0,block:null,done:false}));S.tasks.push(Object.assign({},S.tasks[0],{id:'y2',title:'Reste ce soir',day:f.today(),prio:'',roll:0,block:null,done:false}));window.diem.save()}"); tick(pg, 400)
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
-    if 'Hier pas faite' not in pg.inner_text('#sheet'): pg.click('[data-act="ritnext"]'); tick(pg, 200)
     row = pg.locator('#sheet .rrow', has_text='Hier pas faite')
-    assert row.locator('.chk').count() == 1 and row.locator('.btns [data-act="ritdone"]').count() == 0
-    row.locator('.chk').click(); tick(pg, 300)
+    assert row.locator('[data-act="ritdone"]').count() == 1
+    row.locator('[data-act="ritdone"]').click(); tick(pg, 300)
     assert st(pg, "S.tasks.find(t=>t.id==='y1').done") is True
     assert not pg.locator('#modal').get_attribute('class').count('hidden'), 'le rituel doit rester ouvert'
     pg.keyboard.press('Escape'); tick(pg, 100)
-    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150); pg.click('[data-act="ritnext"]'); tick(pg, 150)
+    pg.evaluate("()=>startRitual('shutdown',window.diem.fn.today())"); tick(pg, 150)
     pg.locator('#sheet .rrow', has_text='Reste ce soir').locator('.chk').click(); tick(pg, 300)
     assert st(pg, "S.tasks.find(t=>t.id==='y2').done") is True
     assert not errs, errs; ctx.close()
@@ -888,7 +925,7 @@ def _(c):
 @test('Un rituel rouvert repart toujours du premier onglet')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
-    for ty in ('shutdown', 'plan'):
+    for ty in ('weekplan', 'plan'):
         pg.evaluate(f"()=>startRitual('{ty}',window.diem.fn.today())"); tick(pg, 150)
         pg.click('[data-act="ritnext"]'); tick(pg, 150)
         pg.click('[data-act="close"] >> nth=-1'); tick(pg, 150)
@@ -951,6 +988,7 @@ def _(c):
     assert st(pg, "whereOf(T('mD'))") == 'home' if st(pg, "!!node('c-menage')") else True
     # interface : choix dans le rituel du matin et lieu dans la tâche
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.click('#sheet [data-act="setjob"][data-v="watch"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job") == 'watch' and pg.locator('#sheet [data-jh="s"]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
@@ -980,6 +1018,7 @@ def _(c):
     pg.evaluate("()=>{const S=window.diem.state;S.days[window.diem.fn.today()].job=''}")
     p = plan(); assert p['gA'] == '10:00' and p['gB'] == '10:30', p
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.click('#sheet [data-act="setjob"][data-v="auto"]'); tick(pg, 100)
     assert st(pg, "S.days[today()].job===undefined") is True and pg.locator('#sheet .jobseg').count() == 1
     assert not errs, errs; ctx.close()
@@ -1024,11 +1063,12 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'])
     pg.evaluate("()=>startRitual('plan',window.diem.fn.today())"); tick(pg, 200)
+    pg.click('#sheet [data-act="rithours"]'); tick(pg, 100)
     pg.fill('[data-rh="e"]', '20:00')
-    pg.click('#sheet .rtab[data-i="4"]'); tick(pg, 150)
-    assert st(pg, "ritual.step") == 4 and st(pg, "S.days[today()].he") == 20
+    pg.click('#sheet .rtab[data-i="1"]'); tick(pg, 150)
+    assert st(pg, "ritual.step") == 1 and st(pg, "S.days[today()].he") == 20
     pg.click('#sheet .rtab[data-i="0"]'); tick(pg, 150)
-    pg.fill('[data-rh="e"]', '06:00'); pg.click('#sheet .rtab[data-i="2"]'); tick(pg, 150)
+    pg.fill('[data-rh="e"]', '06:00'); pg.click('#sheet .rtab[data-i="1"]'); tick(pg, 150)
     assert st(pg, "ritual.step") == 0, 'des heures invalides ne doivent pas laisser partir'
     assert not errs, errs; ctx.close()
 
@@ -1148,7 +1188,7 @@ def _(c):
     pg.click('#sidetog'); tick(pg, 150)
     assert not pg.locator('#side').is_visible()
     pg.click('#navtog'); tick(pg, 150)
-    nb = pg.locator('#nav').bounding_box(); assert nb and nb['width'] <= 70, ('menu replié en rail', nb); assert pg.evaluate("getComputedStyle(document.querySelector('#nav [data-view=week] .ll')).opacity") == '0'; mw = pg.locator('#main').bounding_box()['width']; assert mw > pg.viewport_size['width'] - 110, mw
+    nb = pg.locator('#nav').bounding_box(); assert nb and nb['width'] <= 70, ('menu replié en rail', nb); assert pg.evaluate("getComputedStyle(document.querySelector('#nav [data-view=today] .ll')).opacity") == '0'; mw = pg.locator('#main').bounding_box()['width']; assert mw > pg.viewport_size['width'] - 110, mw
     pg.click('#navtog'); pg.click('#sidetog'); tick(pg, 150)
     assert pg.locator('#side').is_visible() and pg.locator('#nav').is_visible()
     assert not errs, errs; ctx.close()
@@ -1382,29 +1422,14 @@ def _(c):
     pg.evaluate("()=>{S.unavail=[{id:'ua1',label:'Piano',days:['0','1','2','3','4','5','6'],s:'11:00',e:'12:00'}];S.tasks.filter(t=>t.day===today()).forEach(t=>t.day=null);for(let i=1;i<=5;i++)S.tasks.push(mk({id:'q'+i,title:'Q'+i,day:today(),est:60,order:i}));save();go('today');sideTab='cal';render()}"); tick(pg, 500)
     clash = lambda lo, hi: st(pg, f"S.tasks.filter(t=>t.block&&t.day===today()&&!t.done).filter(t=>{{const a=new Date(t.block.start).getHours()+new Date(t.block.start).getMinutes()/60,b=new Date(t.block.end).getHours()+new Date(t.block.end).getMinutes()/60;return a<{hi}&&b>{lo}}}).map(t=>t.id)")
     assert clash(11, 12) == [], clash(11, 12)
-    # cliquer la tuile ouvre la fenêtre du jour (pas de bascule muette de toute la série)
-    pg.click('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua'); tick(pg, 200)
-    assert pg.locator('.uasheet').count() == 1
-    # désactiver ce jour : les tâches peuvent s'y placer, et on peut la réactiver (avant : impossible)
-    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    # 10/12 : comme une tâche de travail, un clic bascule directement (aucune fenêtre)
+    pg.click('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua'); tick(pg, 500)
+    assert pg.locator('.uasheet').count() == 0
     assert st(pg, "Object.keys(S.evMode||{}).join()") == 'ua-ua1-' + st(pg, 'today()')
     assert clash(11, 12) != [], 'désactivée : une tâche aurait dû venir dedans'
-    pg.click('.uasheet [data-act="uatoggle"]'); tick(pg, 500)
+    pg.click('#side .calday[data-cd="'+st(pg,'today()')+'"] .ev.ua'); tick(pg, 500)
     assert clash(11, 12) == [], clash(11, 12)
-    # déplacer pour ce jour seulement (14 h-15 h) : 11 h se libère, 14 h se bloque, la série garde 11 h-12 h
-    pg.fill('.uasheet [data-uadt="e"]', '15:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 200)
-    pg.fill('.uasheet [data-uadt="s"]', '14:00'); pg.dispatch_event('.uasheet [data-uadt="s"]', 'change'); tick(pg, 600)
-    assert clash(14, 15) == [], clash(14, 15)
-    assert clash(11, 12) != [], 'les heures habituelles se sont libérées'
-    u = st(pg, "S.unavail[0]"); assert u['s'] == '11:00' and u['e'] == '12:00', u
-    assert st(pg, "S.uaDay['ua1|'+today()]") == {'s': '14:00', 'e': '15:00'}
-    # le lendemain garde 11 h-12 h
     assert st(pg, "uaEvents(addDays(today(),1)).map(e=>new Date(e.start.dateTime).getHours())") == [11]
-    # durée plus longue (14 h-16 h), puis retour aux heures habituelles
-    pg.fill('.uasheet [data-uadt="e"]', '16:00'); pg.dispatch_event('.uasheet [data-uadt="e"]', 'change'); tick(pg, 600)
-    assert clash(15, 16) == [], clash(15, 16)
-    pg.click('.uasheet [data-act="uareset"]'); tick(pg, 600)
-    assert st(pg, "S.uaDay['ua1|'+today()]") is None and clash(11, 12) == []
     # un créneau posé à la main ou un focus terminé ne se pose jamais dedans (règle commune de setRange)
     pg.evaluate("()=>{const t=T('q1'),dt=parseYmd(today());t.pinned=true;dt.setHours(11,15,0,0);setRange(t,dt,new Date(+dt+3600e3),true);save()}"); tick(pg, 200)
     assert hhmm('q1') == '12:00', hhmm('q1')
@@ -1456,6 +1481,9 @@ def _(c):
     pg.click('#modal .xclose'); tick(pg, 150); assert pg.locator('#modal:not(.hidden)').count() == 0
     bb = pg.locator('#main .card[data-id="q1"] .ctitle').bounding_box()
     pg.mouse.move(bb['x'] + 8, bb['y'] + 5); pg.mouse.down(); pg.wait_for_timeout(650); pg.mouse.up(); tick(pg, 150)
+    assert pg.locator('#modal:not(.hidden) .tsheet').count() == 0, 'clic maintenu : plus de menu (il sert à glisser)'
+    pg.keyboard.press('Escape'); tick(pg, 150)
+    pg.click('#main .card[data-id="q1"] .ctitle', button='right'); tick(pg, 150)
     assert pg.locator('#modal:not(.hidden) .tsheet').count() == 1 and st(pg, "msel.size") == 0
     pg.click('#modal [data-act="sheetsel"]'); tick(pg, 150)
     assert st(pg, "[...msel]") == ['q1'] and pg.locator('#modal:not(.hidden)').count() == 0
@@ -1573,6 +1601,10 @@ def _(c):
     pg.unroute('https://gmail.googleapis.com/**')
     pg.route('https://gmail.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'id': 'INBOX', 'messagesUnread': 42})))
     pg.evaluate("()=>{S.settings.mailThresh=30;mailWatch()}"); pg.wait_for_timeout(300); tick(pg, 100)
+    # 10/12 : aucune tâche ajoutée sans accord : une suggestion seulement, la tâche naît au clic
+    assert st(pg, "S.tasks.filter(t=>t.auto==='mail').length") == 0, 'tâche ajoutée sans accord'
+    assert st(pg, "structSugs().some(x=>x.kind==='mail')")
+    pg.evaluate("()=>structSugApply(structSugs().find(x=>x.kind==='mail').k)")
     assert st(pg, "S.tasks.filter(t=>t.auto==='mail'&&t.day===today()).length") == 1
     pg.evaluate("()=>mailWatch()"); pg.wait_for_timeout(300)
     assert st(pg, "S.tasks.filter(t=>t.auto==='mail').length") == 1, 'tâche en double'
@@ -1781,7 +1813,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], w=390, h=844, clock=at(9, 2))
     if pg:
         n = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].filter(b=>b.offsetParent).length")
-        assert n == 5, n
+        assert n == 4, n  # Aujourd’hui, +, Plus tard, Plus (plus de Semaine)
         pg.click('#nav [data-view="side"]'); tick(pg, 200)
         assert pg.locator('#sheet [data-act="morego"]').count() >= 4
         pg.click('#sheet [data-act="morego"][data-v="tree"]'); tick(pg, 300)
@@ -1792,10 +1824,10 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
-    assert order[:5] == ['today', 'week', 'add', 'backlog', 'habits'] and not any(v.startswith('rit-') for v in order), order
-    pg.click('#nav [data-view="week"]'); tick(pg, 150)
-    assert pg.locator('#main .dline [data-act="prevw"]').count() == 1
-    pg.click('#main [data-act="nextw"]'); tick(pg, 150)
+    assert order[:4] == ['today', 'add', 'backlog', 'habits'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
+    pg.click('#main .head [data-act="multi"]'); tick(pg, 150)
+    assert pg.locator('#main .dline [data-act="prev"]').count() == 1 and pg.locator('#main .week.multi .wcol').count() > 7
+    pg.click('#main [data-act="next"]'); tick(pg, 150)
     assert pg.locator('#main .dtoday').count() == 1
     assert not errs, errs; ctx.close()
 
@@ -1841,7 +1873,7 @@ def _(c):
     assert st(pg, f"T('{tid}').est") == 45
     pg.keyboard.press('Escape'); tick(pg, 100)
     assert 'inconnue' in st(pg, "quickPreview('Courses #zzz')")
-    pg.evaluate("()=>{view='week';render()}"); tick(pg, 150)
+    pg.evaluate("()=>setMulti(true)"); tick(pg, 150)
     assert pg.evaluate("()=>getComputedStyle(document.querySelector('.wcol .card .cmeta')||document.body).display") in ('none', 'block')
     assert not errs, errs; ctx.close()
 
@@ -1880,7 +1912,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view).slice(0,8)")
-    assert order == ['today', 'week', 'add', 'backlog', 'habits', 'projects', 'tree', 'stats'], order
+    assert order == ['today', 'add', 'backlog', 'habits', 'projects', 'tree', 'stats', 'side'], order
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)
@@ -1978,7 +2010,7 @@ def _(c):
     pg.locator('[data-act="aiapply"]').first.click(); pg.wait_for_timeout(150)
     assert st(pg, "S.habits.some(h=>h.name==='Piano 5 min')") and not st(pg, "S.tasks.some(t=>t.title==='Acheter un pupitre')")
     # rituel du matin, étape « Choisir » : section « Le Génie propose »
-    pg.evaluate("()=>{startRitual('plan',today());ritual.step=2;renderRitual()}"); pg.wait_for_timeout(200)
+    pg.evaluate("()=>{startRitual('plan',today());ritual.step=0;renderRitual()}"); pg.wait_for_timeout(200)
     assert 'Le Génie propose' in pg.inner_text('#sheet') and 'Acheter un pupitre' in pg.inner_text('#sheet')
     pg.click('#sheet [data-act="cxapply"]'); pg.wait_for_timeout(150)
     assert st(pg, "S.tasks.some(t=>t.title==='Acheter un pupitre'&&t.day===today())") and 'Le Génie propose' not in pg.inner_text('#sheet')
@@ -2004,7 +2036,7 @@ def _(c):
     assert order[0] == titles[2] and order[1] == titles[0], (titles, order)
     assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvcol')")
     # Semaine : la colonne s'écarte aussi
-    pg.evaluate("()=>go('week')"); tick(pg, 200)
+    pg.evaluate("()=>setMulti(true)"); tick(pg, 200)
     col = pg.locator('#main .wcol').filter(has=pg.locator('.card[data-id]')).first
     cs = col.locator('.card[data-id]')
     if cs.count() >= 2:
@@ -2146,7 +2178,7 @@ def _(c):
     assert b['system'][0].get('cache_control') and b['tools'][0].get('cache_control') and len(b['messages']) <= 4
     assert 'new_items' in json.dumps(b['tools'][0]) and 'new_tasks' not in json.dumps(b['tools'][0])
     assert st(pg, "S.chat.filter(m=>m.role==='user').at(-1).text") == '✦ Organise ma journée'
-    pg.evaluate("()=>go('week')"); pg.wait_for_timeout(200); pg.click('#main .head [data-act="genie"][data-w="week"]'); pg.wait_for_timeout(400)
+    pg.evaluate("()=>setMulti(true)"); pg.wait_for_timeout(200); pg.click('#main .head [data-act="genie"][data-w="week"]'); pg.wait_for_timeout(400)
     assert 'Répartis ma semaine' in bodies[-1]['messages'][-1]['content'] and 'Semaine du' in bodies[-1]['messages'][-1]['content']
     tid = st(pg, "dayTasks(today())[0].id"); pg.evaluate(f"()=>{{go('today');openTask('{tid}')}}"); pg.wait_for_timeout(200)
     pg.click('#modal [data-act="genie"][data-w="task"]'); pg.wait_for_timeout(400)
@@ -2178,7 +2210,8 @@ def _(c):
     pg.evaluate("()=>{kbSel='k1';kbShow()}"); pg.keyboard.press('c'); tick(pg, 200)
     assert st(pg, "T('k1').done")
     pg.keyboard.press('Escape'); pg.click('#main h1')
-    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "view") == 'week'
+    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "multiOn()") is True, st(pg, "[view,multi,layout,innerWidth,document.activeElement.tagName]")
+    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "multiOn()") is False
     pg.keyboard.press('t'); tick(pg, 150); assert st(pg, "view") == 'today'
     pg.keyboard.press('a'); tick(pg, 150); assert pg.locator('#modal [data-adtitle]').count() == 1
     pg.keyboard.press('Escape'); tick(pg, 100)
@@ -2241,13 +2274,16 @@ def _(c):
       ['Peindre le salon','Choisir rideaux salon','Mesurer le salon'].forEach((t,i)=>S.tasks.push(mk({id:'ps'+i,title:t,day:null})));save();go('habits')}""")
     tick(pg, 200)
     txt = pg.inner_text('#main')
-    assert 'Routine : Lessive' in txt and 'Habitude : Méditation' in txt, txt
+    assert 'Tâche récurrente : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
     assert 'Routine : Courses' not in txt  # les idées toutes faites ne viennent que sans historique
     pg.click('#main [data-act="ssugadd"][data-k="r:lessive"]'); tick(pg, 150)
     r = st(pg, "S.recurring.find(r=>r.title==='Lessive')"); assert r and r['rule'] == 'weekly' and r['dow'] == datetime.date.fromisoformat(d()).isoweekday() % 7, r
     pg.click('#main [data-act="ssugadd"][data-k="h:meditation"]'); tick(pg, 150)
     assert st(pg, "S.habits.some(h=>h.name==='Méditation')")
     pg.evaluate("()=>go('projects')"); tick(pg, 150)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1, 'une seule suggestion par zone'
+    if 'Projet : Salon' not in pg.inner_text('#main .sugrow'):
+        pg.click('#main .sugrow [data-act="ssugno"]'); tick(pg, 150)  # on écarte celle-ci : la suivante la remplace
     assert 'Projet : Salon' in pg.inner_text('#main .sugrow'), pg.inner_text('#main')
     pg.click('#main [data-act="ssugadd"][data-k="p:salon"]'); tick(pg, 150)
     pid = st(pg, "S.projects.find(p=>p.name==='Salon').id"); assert st(pg, f"S.tasks.filter(t=>t.proj==='{pid}').length") == 3
@@ -2460,21 +2496,6 @@ def _(c):
     assert st(pg, "!pipWin")
     assert not errs, errs; ctx.close()
 
-@test('v3.2.1 : rituel express en un écran (⇧P) : heures, tâches, phrase, journée planifiée')
-def _(c):
-    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
-    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.keyboard.press('Shift+P'); tick(pg, 200)
-    assert pg.locator('#sheet .xlist .rrow').count() == st(pg, "dayTasks(today()).filter(t=>!t.done).length")
-    id = st(pg, "dayTasks(today()).filter(t=>!t.done)[0].id")
-    pg.click(f'#sheet [data-act="mv"][data-id="{id}"][data-to="backlog"]'); tick(pg, 150)
-    assert st(pg, f"!T('{id}').day")
-    pg.fill('#sheet [data-intent]', 'Finir le devis')
-    pg.click('#sheet [data-act="ritnext"]'); tick(pg, 200)
-    assert st(pg, "S.days[today()].planned") and st(pg, "S.days[today()].intent") == 'Finir le devis'
-    assert pg.is_hidden('#modal')
-    assert not errs, errs; ctx.close()
-
 @test('Synchro : un téléphone en retard ne ramène ni une tâche replanifiée ailleurs, ni une tâche supprimée, ni une routine déplacée')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
@@ -2567,10 +2588,10 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
-      d.innerHTML=layout==='cal'&&(view==='today'||view==='week')?viewBigCal():view==='week'?viewWeek():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
       iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
-    for v in ['today', 'week', 'backlog', 'habits', 'projects', 'settings', 'today']:
-        pg.evaluate(f"()=>go('{v}')"); tick(pg, 150)
+    for v in ['today', 'multi', 'backlog', 'habits', 'projects', 'settings', 'today']:
+        pg.evaluate(f"()=>{{setMulti(false);go('{v}')}}" if v != 'multi' else "()=>setMulti(true)"); tick(pg, 150)
         ids = st(pg, "dayTasks(today()).map(t=>t.id)")
         if ids: pg.evaluate(f"()=>{{const t=T('{ids[0]}');t.done=!t.done;save();render()}}"); tick(pg, 100)
         assert pg.evaluate(same), v
@@ -2851,11 +2872,12 @@ def _(c):
         touch([(sx, sy)] + [(sx + 100 * k / 8, sy + (ty - sy) * k / 8) for k in range(1, 9)])
         assert cur() == d(0), ('poignée', w, cur())
         assert pg.locator('.touchghost').count() == 0
-        # vue Semaine : une semaine par balayage, comme les flèches ; si les jours défilent déjà de côté (téléphone), ce défilement garde la main
-        pg.evaluate("()=>{go('week')}"); tick(pg, 200)
+        # Plusieurs jours (tablette) : les jours défilent de côté, ce défilement garde la main ; au téléphone, un seul jour, un jour par balayage
+        pg.evaluate("()=>{setMulti(true)}"); tick(pg, 200)
         strip = pg.evaluate("(()=>{const x=document.querySelector('#main .week');return !!x&&x.scrollWidth>x.clientWidth+2})()")
-        touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
-        assert cur() == (d(0) if strip else d(7)), ('semaine', w, strip, cur())
+        wb = pg.locator('#main .week').first.bounding_box() if strip else None; wy = wb['y'] + min(wb['height'] / 2, 200) if wb and strip else 400
+        touch([(x0, wy)] + [(x0 + (x1 - x0) * k / 6, wy) for k in range(1, 7)])
+        assert cur() == (d(0) if strip else d(1)), ('plusieurs jours', w, strip, cur())
         # fenêtre ouverte : le balayage ne change pas le jour derrière
         pg.evaluate("()=>{cur=today();go('today');openAdd(cur)}"); tick(pg, 200)
         touch([(x0, 400)] + [(x0 + (x1 - x0) * k / 6, 400) for k in range(1, 7)])
@@ -2990,9 +3012,9 @@ def _(c):
     assert k == [d(0)], k
     # page Habitudes : routines (paquets) puis tâches récurrentes isolées
     pg.evaluate("()=>{S.recurring.push({id:'PK',title:'Routine du soir',rule:'daily',from:today(),skip:[],subs:['Dents','Lecture'],kind:'pack'});genRecurring();save();go('habits')}"); tick(pg, 200)
-    assert pg.locator('#main .reclist:not([data-reckind]) .recrow[data-sid="PK"]').count() == 1
+    assert pg.locator('#main .reclist .recrow[data-sid="PK"]').count() == 1   # 10/12 : une seule liste
     fid = st(pg, "S.recurring.find(r=>r.title==='Actualiser France Travail').id")
-    row = pg.locator(f'#main .reclist[data-reckind="task"] .recrow[data-sid="{fid}"]')
+    row = pg.locator(f'#main .reclist .recrow[data-sid="{fid}"]')
     assert row.count() == 1 and 'le 28 du mois' in row.inner_text(), row.inner_text()
     # sa fiche : Répéter avec le jour du mois ; passer à « tous les N jours » montre le nombre
     pg.click(f'#main .recrow[data-sid="{fid}"] b'); tick(pg, 150)
@@ -3063,7 +3085,8 @@ def _(c):
     assert not errs, errs
     assert pg.locator('#phonebar .pbver').inner_text().startswith('v3')
     assert pg.locator('#phonebar [data-act=hardrefresh] svg').count() == 1
-    pg.click('#phonebar [data-t=cal]')
+    assert pg.locator('#phonebar [data-t=cal]').count() == 0, 'plus de bouton Agenda en haut'
+    pg.evaluate("()=>{document.body.classList.add('side-open')}")
     assert 'side-open' in pg.evaluate('document.body.className')
     pg.click('.closeside')
     assert 'side-open' not in pg.evaluate('document.body.className')
@@ -3135,7 +3158,7 @@ def _(c):
     assert not st(pg, "S.tasks.find(t=>t.recurId==='RS'&&t.day===today()).done")
     # boutons de l'écran : même style
     pg.keyboard.press('Escape'); pg.evaluate("()=>go('habits')"); tick(pg, 150)
-    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly|sm ionly'
+    assert pg.evaluate("()=>[...document.querySelectorAll('#main [data-act=\"recnew\"]')].map(b=>b.className).join('|')") == 'sm ionly'
     assert not errs, errs; ctx.close()
 
 
@@ -3245,7 +3268,7 @@ def _(c):
         # une tâche avec une seule sous-tâche : la cocher termine la tâche (avant, il fallait cocher une 2e fois)
         pg.evaluate(f"()=>{{const t=S.tasks.find(t=>t.id==='{ids[0]}');t.subtasks=[{{id:'s1',t:'Étape A',d:false}}];window.diem.save()}}".replace('S.tasks', 'window.diem.state.tasks'))
         pg.evaluate(f"()=>openFocus('{ids[0]}')"); tick(pg)
-        pg.click('#focus [data-act="focussubdone"]'); tick(pg)
+        pg.click('#focus .fdonebox [data-act="focusdone"]'); tick(pg)
         assert st(pg, f"S.tasks.find(t=>t.id==='{ids[0]}').done"), 'pas terminée en un clic'
         # on reste dans le focus : proposition de la suivante, pas de retour à l'accueil
         assert 'hidden' not in pg.get_attribute('#focus', 'class') and st(pg, "focusNext.next") == ids[1]
@@ -3321,21 +3344,21 @@ def _(c):
     r = pg.evaluate("""()=>{const t1=addDays(today(),1),a=S.tasks.find(t=>t.habitId==='HD'&&t.day===addDays(today(),2));moveTask(a.id,t1,true);return new Promise(ok=>setTimeout(()=>ok(S.tasks.filter(t=>t.habitId==='HD'&&t.day===t1).length),20))}""")
     tick(pg, 50)
     assert st(pg, "S.tasks.filter(t=>t.habitId==='HD'&&t.day===addDays(today(),1)).length") == 1
-@test('v3.7 : au doigt, appui long puis glisser une tâche vers un autre jour de la Semaine (tablette et téléphone)')
+@test('v3.7 : au doigt, appui long puis glisser une tâche vers un autre jour de Plusieurs jours (tablette)')
 def _(c):
-    for w in (820, 390):
+    for w in (820,):
         ctx = c['b'].new_context(viewport={'width': w, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=1)
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.route('https://fonts.googleapis.com/**', lambda r: r.abort()); pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
         pg.clock.install(time=at(9, 0)); pg.goto(BASE); pg.clock.run_for(1500)
         if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-        pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.day!==today());S.tasks.push(mk({id:'wk1',title:'Lessive',day:today(),est:20,order:1}));save();go('week');render()}"); tick(pg, 200)
+        pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.day!==today());S.tasks.push(mk({id:'wk1',title:'Lessive',day:today(),est:20,order:1}));save();setMulti(true);render()}"); tick(pg, 200)
         cdp = ctx.new_cdp_session(pg)
         T_ = lambda typ, x=0, y=0: cdp.send('Input.dispatchTouchEvent', {'type': typ, 'touchPoints': [] if typ == 'touchEnd' else [{'x': x, 'y': y}]})
         bb = pg.locator('#main .card[data-id="wk1"]').bounding_box(); sx, sy = bb['x'] + 30, bb['y'] + bb['height'] / 2
         T_('touchStart', sx, sy); pg.wait_for_timeout(520)
         assert pg.locator('#main .card[data-id="wk1"].lifted').count() == 1, (w, 'pas soulevée')
-        tgt = d(2)
+        tgt = d(1)
         if w == 820:
             lb = pg.locator(f'#main .list[data-drop="day:{tgt}"]').bounding_box(); tx, ty = lb['x'] + lb['width'] / 2, lb['y'] + 20
             for k in range(1, 11): T_('touchMove', sx + (tx - sx) * k / 10, sy + (ty - sy) * k / 10); pg.wait_for_timeout(25)
@@ -3355,7 +3378,7 @@ def _(c):
         # comme un vrai téléphone : après le glisser, il peut encore envoyer un clic et un clic droit sur la tâche lâchée
         pg.evaluate("()=>{const c=document.querySelector('#main .card[data-id=\"wk1\"] .ctitle');c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));c.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}"); tick(pg, 150)
         assert pg.locator('#modal:not(.hidden)').count() == 0, (w, 'appui long : le menu s’ouvre en plus du glisser')
-        assert pg.evaluate("()=>view") == 'week', (w, 'le glisser a changé de semaine')
+        assert pg.evaluate("()=>multiOn()"), (w, 'le glisser a quitté Plusieurs jours')
         assert pg.locator('.lifted,.touchghost').count() == 0
         assert not errs, errs; ctx.close()
 
@@ -3363,7 +3386,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.evaluate("()=>{S.recurring.push({id:'R9',kind:'task',title:'Arroser',rule:'daily',from:today(),skip:[],est:10,subs:[]});genRecurring();go('week');render()}"); tick(pg, 200)
+    pg.evaluate("()=>{S.recurring.push({id:'R9',kind:'task',title:'Arroser',rule:'daily',from:today(),skip:[],est:10,subs:[]});genRecurring();setMulti(true);render()}"); tick(pg, 200)
     rid = st(pg, "S.tasks.find(t=>t.recurId==='R9'&&t.day===today()).id")
     pg.click(f'#main .card[data-id="{rid}"] .ctitle'); tick(pg, 200)
     pg.fill('#modal [data-f="day"]', d(2)); pg.dispatch_event('#modal [data-f="day"]', 'change'); tick(pg, 200)
@@ -3391,14 +3414,14 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
-    pg.evaluate("()=>{S.tasks.push(mk({id:'e1',title:'Vide',day:today(),est:10,order:99}));save();go('week');render()}"); tick(pg, 200)
-    src = pg.locator('#main .card[data-id="e1"]').bounding_box(); col = pg.locator(f'#main .wcol:has(.list[data-drop="day:{d(3)}"])').bounding_box()
+    pg.evaluate("()=>{S.tasks.push(mk({id:'e1',title:'Vide',day:today(),est:10,order:99}));save();setMulti(true);render()}"); tick(pg, 200)
+    src = pg.locator('#main .card[data-id="e1"]').bounding_box(); col = pg.locator(f'#main .wcol:has(.list[data-drop="day:{d(1)}"])').bounding_box()
     tx, ty = col['x'] + col['width'] / 2, col['y'] + col['height'] - 15
     pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
     pg.mouse.move(tx, ty, steps=10); pg.wait_for_timeout(150); pg.mouse.move(tx + 1, ty); pg.mouse.up(); tick(pg, 300)
-    assert st(pg, "T('e1').day") == d(3), st(pg, "T('e1').day")
+    assert st(pg, "T('e1').day") == d(1), st(pg, "T('e1').day")
     # Aujourd'hui : sous la dernière tâche = en dernier
-    pg.evaluate("()=>{T('e1').day=today();T('e1').order=-5;renorm(today());save();go('today');render()}"); tick(pg, 200)
+    pg.evaluate("()=>{T('e1').day=today();T('e1').order=-5;renorm(today());save();setMulti(false);go('today');render()}"); tick(pg, 200)
     lst = pg.locator('#main .list[data-drop^="day:"]').last.bounding_box(); src = pg.locator('#main .card[data-id="e1"]').bounding_box()
     tx, ty = lst['x'] + lst['width'] / 2, lst['y'] + lst['height'] + 40
     pg.mouse.move(src['x'] + 20, src['y'] + 8); pg.mouse.down(); pg.mouse.move(src['x'] + 25, src['y'] + 20, steps=3)
@@ -3512,6 +3535,66 @@ def _(c):
     assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
     assert not errs, errs; ctx.close()
 
+# ---------------------------------------------------------------- v3.9 : prévu / temps réel
+PVR_SETUP = """()=>{const S=window.diem.state,T=window.diem.fn.today(),b=S.tasks[0],mk=(id,title,est,min,done)=>Object.assign({},b,{id,title,est,actual:min*60,done,day:T,block:null,subtasks:[],proj:null,recurId:null,habitId:null,evId:null,doneAt:done?Date.now():null});
+  S.tasks=[mk('pa','Préparer le set VJ',30,45,true),mk('pb','Gammes au piano',60,50,true),mk('pc','Dossier France Travail',20,30,false),mk('pd','Longueurs',30,0,false)];save();render()}"""
+@test('v3.9 : prévu / temps réel par tâche, par jour, au bilan du soir et dans les statistiques (PC et téléphone)')
+def _(c):
+    for w in (1440, 390):
+        ctx, pg, errs = new_page(c['b'], w=w)
+        pg.evaluate(PVR_SETUP); tick(pg, 200)
+        g = pg.evaluate("['pa','pb','pc','pd'].map(i=>{const x=taskGap(T(i));return x&&x.gap})")
+        assert g == [15, -10, 10, None], g
+        P = pg.evaluate("(()=>{const P=dayPvr(today());return [P.plan,Math.round(P.real),P.gap]})()")
+        assert P == [140, 125, 15], P
+        # tuile : écart en pastille sur les faites, durée en rouge sur celle qui dépasse
+        if pg.locator('#main details.donegrp').count(): pg.evaluate("document.querySelector('#main details.donegrp').open=true")
+        assert pg.inner_text('#main .card[data-id="pa"] .gapb').strip() == '+15 min'
+        assert 'under' in pg.get_attribute('#main .card[data-id="pb"] .gapb', 'class')
+        assert pg.locator('#main .card[data-id="pc"] .est.over').count() == 1
+        assert pg.locator('#main .card[data-id="pd"] .gapb').count() == 0
+        # journée : puce « Réel » avec l'écart, qui ouvre le tableau prévu / réel
+        chip = pg.locator('#main .sumchip[data-k="pvr"]')
+        assert '+15 min' in chip.inner_text() and 'warn' not in chip.get_attribute('class'), chip.inner_text()   # dépasser n'est pas grave : pas de rouge
+        assert pg.evaluate("getComputedStyle(document.querySelector('#main .card[data-id=\"pa\"] .gapb')).color") == pg.evaluate("getComputedStyle(document.querySelector('#main .card[data-id=\"pb\"] .gapb')).color")
+        chip.click(); tick(pg, 150)
+        assert pg.locator('#main .pvr .pvrr').count() == 3
+        assert 'plus que prévu' in pg.inner_text('#main .pvrlead')
+        assert '2 h 05 réelles pour 2 h 20 prévues' in pg.inner_text('#main .foot'), pg.inner_text('#main .foot')
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        # agenda (comme Sunsama) : le temps réel en blocs à part, à côté du prévu ; séance de chrono, temps saisi à la main (fini à l'heure cochée), chrono en cours
+        pg.evaluate("""()=>{const n=Date.now(),t=id=>S.tasks.find(x=>x.id===id);t('pa').sess=[[n-3*3600e3,n-3*3600e3+45*60e3]];t('pb').doneAt=n-60*60e3;t('pc').sess=[[n-2*3600e3,n-2*3600e3+30*60e3]];
+          sideTab='cal';if(innerWidth<=760)document.body.classList.add('side-open');else{lsSet('diem.pside','show');applyPanes()}save();render();renderSide()}"""); tick(pg, 300)
+        cal = f'#sidebody .tlin[data-day="{d(0)}"]'
+        assert pg.locator(cal + ' .rblk').count() == 3, pg.locator(cal + ' .rblk').count()
+        assert 'Réel' in pg.inner_text(cal + ' .rblk[data-id="pa"]')
+        hpa = pg.evaluate(f"document.querySelector('{cal} .rblk[data-id=\"pa\"]').offsetHeight")
+        assert abs(hpa - 45 / 60 * pg.evaluate('PX')) < 3, hpa
+        pg.evaluate("()=>{startTimer('pd');S.running.start-=3*60e3}"); pg.evaluate("()=>{render();renderSide()}"); tick(pg, 200)
+        assert pg.locator(cal + ' .rblk.live[data-id="pd"]').count() == 1
+        pg.evaluate("()=>stopTimer()"); assert pg.evaluate("S.tasks.find(x=>x.id==='pd').sess.length") == 1   # la séance est gardée
+        pg.evaluate("()=>{S.tasks.find(x=>x.id==='pd').actual=0;S.tasks.find(x=>x.id==='pd').sess=[];document.body.classList.remove('side-open');save();render()}"); tick(pg, 200)
+        assert pg.evaluate("S.tasks.find(x=>x.id==='pd').sess.length") == 0
+        # bilan du soir
+        pg.evaluate("()=>startRitual('shutdown',today())"); tick(pg, 200)
+        sh = pg.inner_text('#modal .pvrstat')
+        assert '2 h 20' in sh and '2 h 05' in sh and '+15 min' in sh, sh
+        assert 'Préparer le set VJ' in pg.inner_text('#modal .pvrlead')
+        assert pg.locator('#modal .rrow .gapb').count() == 2
+        pg.keyboard.press('Escape'); tick(pg, 150)
+        # statistiques : prévu et réel jour par jour + plus gros écarts (seulement les tâches finies)
+        pg.evaluate("()=>go('stats')"); tick(pg, 300)
+        sec = pg.inner_text('#main [data-st="pvr"]')
+        assert 'Plus gros écarts' in sec and 'Préparer le set VJ' in sec and 'France Travail' not in sec, sec
+        assert pg.locator('#main [data-st="pvr"] .pvrd').count() == 14
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), 'débordement horizontal'
+        # Plusieurs jours : réel / prévu en tête de colonne
+        if w >= 768:
+            pg.evaluate("()=>{cur=today();setMulti(true)}"); tick(pg, 300)
+            assert '2 h 05 / 2 h 20' in pg.inner_text('#main .wcol.today h3'), pg.inner_text('#main .wcol.today h3')
+        txt = pg.inner_text('body')
+        assert 'NaN' not in txt and 'undefined' not in txt
+        assert not errs, errs; ctx.close()
 @test('Rappels : un seul appareil sonne (le dernier utilisé, ou le réglage)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
@@ -3551,20 +3634,81 @@ def _(c):
     assert n() == 4, 'le téléphone a repris la main pendant que Diem était en arrière-plan'
     assert not errs, errs; ctx.close()
 
+@test('Maintenant : la suggestion du Génie suit l’heure (routine du moment, tient avant le rendez-vous, une autre), par bouton et par la touche M')
+def _(c):
+    prep = "()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();const a=(title,est,o)=>{const t=newTask(Object.assign({title,est,day:d,order:nextOrder(d)},o||{}));S.tasks.push(t);return t};window.__a=a}"
+    # matin : la routine du matin passe avant le reste ; le soir, celle du soir
+    for (h, want) in ((9, 'Routine du matin'), (21, 'Routine du soir')):
+        ctx, pg, errs = new_page(c['b'], clock=at(h, 0))
+        pg.evaluate(prep)
+        pg.evaluate("()=>{__a('Écrire le rapport',60);__a('Routine du soir',20);__a('Routine du matin',20);render()}"); tick(pg, 200)
+        got = pg.evaluate("()=>gnPick(new Set()).t.title")
+        assert got == want, (h, got)
+        # par la touche M, un seul chemin avec le bouton de la journée
+        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200)
+        assert want in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+        assert pg.locator('#sheet .pitem').count() == 3, pg.inner_text('#sheet')
+        assert pg.locator('#sheet .pitem b').first.inner_text() == want
+        assert not errs, errs; ctx.close()
+    # un rendez-vous dans 30 min : seule la tâche courte tient, et la durée restante compte
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    pg.evaluate(prep)
+    pg.evaluate("()=>{const d=today(),b=new Date();b.setHours(9,30,0,0);const e=new Date(b);e.setHours(10,30,0,0);const r=__a('Rdv dentiste',60,{evId:'x1',pinned:true});r.block={start:b.toISOString(),end:e.toISOString()};__a('Gros dossier',90);__a('Appel court',15);render()}"); tick(pg, 200)
+    assert pg.evaluate("()=>gnPick(new Set()).t.title") == 'Appel court'
+    pg.click('#main [data-act="gnow"]'); tick(pg, 200)
+    assert 'Appel court' in pg.inner_text('#sheet') and 'min devant toi' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    pg.locator('[data-act="gnowgo"]').first.click(); tick(pg, 400)
+    assert st(pg, "S.running&&S.running.taskId")  # le focus est lancé
+    assert not errs, errs; ctx.close()
+    # pendant un rendez-vous : on le dit, on ne propose rien
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 0))
+    pg.evaluate(prep)
+    pg.evaluate("()=>{const b=new Date();b.setHours(9,30,0,0);const e=new Date(b);e.setHours(10,30,0,0);const r=__a('Rdv',60,{evId:'x2',pinned:true});r.block={start:b.toISOString(),end:e.toISOString()};__a('Autre',20);render()}"); tick(pg, 200)
+    pg.evaluate("()=>gnSheet()"); tick(pg, 100)
+    assert 'rendez-vous jusqu' in pg.inner_text('#sheet'), pg.inner_text('#sheet')
+    assert not errs, errs; ctx.close()
+
+@test('Suggestions du Génie partout : une par zone, icône pour en proposer une autre, tâche d’un projet, Plus tard, Semaine')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>!t.day&&false||t.day);S.projects=[{id:'pz',name:'Déménagement',end:null,done:false}];
+      S.tasks.push(mk({id:'f1',title:'Cartons déménagement cuisine',day:null,est:20,created:1}),mk({id:'f2',title:'Appeler le plombier',day:null,est:15,created:2}),mk({id:'f3',title:'Routine du matin à revoir',day:null,est:10,created:3}));
+      S.settings.structNo=[];save();go('projects')}"""); tick(pg, 200)
+    assert 'Cartons déménagement cuisine' in pg.inner_text('#main .proj .sugrow'), pg.inner_text('#main')
+    assert pg.locator('#main .proj .sugrow .sugchip').count() == 1
+    pg.click('#main .proj [data-act="ssugadd"]'); tick(pg, 150)
+    assert st(pg, "T('f1').proj") == 'pz'
+    # Plus tard : une seule ; l'heure (matin) fait passer en tête ce qui parle du matin ; l'icône écarte et remplace
+    pg.evaluate("()=>go('backlog')"); tick(pg, 200)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1
+    first = pg.inner_text('#main .sugrow .sugchip')
+    assert 'Routine du matin' in first, first
+    pg.click('#main .sugrow [data-act="ssugno"]'); tick(pg, 150)
+    assert pg.inner_text('#main .sugrow .sugchip') != first and pg.locator('#main .sugrow .sugchip').count() == 1
+    pg.click('#main .sugrow [data-act="ssugadd"]'); tick(pg, 150)
+    assert st(pg, "S.tasks.filter(t=>t.day===today()&&['f2','f3'].includes(t.id)).length") == 1
+    # Plusieurs jours : une suggestion, vers le jour le moins chargé
+    pg.evaluate("()=>{setMulti(true)}"); tick(pg, 200)
+    assert pg.locator('#main .sugrow .sugchip').count() == 1 and 'À planifier' in pg.inner_text('#main .sugrow')
+    assert not errs, errs; ctx.close()
+
 @test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=1440, h=900)
     pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(monday(today()),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
-    pg.evaluate("go('week')"); pg.wait_for_timeout(300)
+    pg.evaluate("setMulti(true)"); pg.wait_for_timeout(300)
     d3 = pg.evaluate("addDays(monday(today()),3)"); d5 = pg.evaluate("addDays(monday(today()),5)")  # jours de la semaine affichée, quel que soit le jour du test
     # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
     pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
-    assert pg.evaluate('cur') == d3 and pg.evaluate('view') == 'week'
+    assert pg.evaluate('cur') == d3 and pg.evaluate('multiOn()')
     assert pg.locator(f'.wcol[data-day="{d3}"].sel').count() == 1
     # ouvrir une tâche datée dans la Semaine → l'agenda passe à son jour
     pg.locator(f'.wcol[data-day="{d5}"] .card').first.click(); pg.wait_for_timeout(300)
     assert pg.evaluate('cur') == d5
     assert pg.evaluate("document.querySelector('#sidebody .calday[data-cd=\"'+cur+'\"]')!==null")
+    # …et précisément à l'endroit de la tâche : son créneau est visible dans le volet
+    vis = pg.evaluate("(()=>{const b=document.querySelector('#sidebody .blk[data-id=\"sel5\"]'),sb=document.querySelector('#sidebody');if(!b)return 'noblk';const r=b.getBoundingClientRect(),q=sb.getBoundingClientRect();return r.top>=q.top-2&&r.bottom<=q.bottom+2})()")
+    assert vis is True, vis
     pg.keyboard.press('Escape')
     # Plus tard : tâche planifiée ouverte → l'agenda s'actualise
     pg.evaluate("cur=today()"); pg.evaluate("go('backlog')"); pg.wait_for_timeout(300)
@@ -3575,7 +3719,7 @@ def _(c):
     assert not errs, errs; ctx.close()
     # téléphone : volet ouvert, un toucher sur un bouton de la page le ferme sans le déclencher
     ctx, pg, errs = new_page(c['b'], w=390, h=760)
-    pg.click('#phonebar [data-t=cal]'); assert 'side-open' in pg.evaluate('document.body.className')
+    pg.evaluate("()=>{document.body.classList.add('side-open')}"); assert 'side-open' in pg.evaluate('document.body.className')
     n0 = pg.locator('#modal:not(.hidden)').count()
     pg.mouse.click(5, 300); pg.wait_for_timeout(250)   # la bande de page visible à gauche du volet
     assert 'side-open' not in pg.evaluate('document.body.className')
@@ -3609,6 +3753,24 @@ def run_chunk(idx):
         for i in idx: TESTS[i]({'b': b})
         b.close()
     return list(zip(idx, RESULTS))
+
+@test('Renommer une sous-tâche : dans la fiche (champ) et par le menu, routine comprise')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), scheme='dark')
+    pg.evaluate("()=>{S.tasks.push(mk({id:'rn',title:'Avec sous-tâches',day:today(),order:-1,subtasks:[{id:'y1',t:'Première',d:false}]}));S.recurring.push({id:'RR',title:'Rout',rule:'daily',from:today(),skip:[],kind:'pack',subs:['Ancien']});save();render();openTask('rn')}"); tick(pg, 200)
+    pg.fill('[data-subname="rn|y1"]', 'Renommée'); pg.keyboard.press('Enter'); tick(pg, 200)
+    assert st(pg, "T('rn').subtasks[0].t") == 'Renommée'
+    pg.focus('[data-subname="rn|y1"]')
+    bg = pg.evaluate("()=>{const i=document.querySelector('[data-subname]'),p=document.querySelector('.sub'),r=x=>x.match(/\\d+/g).slice(0,3).map(Number);return [r(getComputedStyle(i).backgroundColor),r(getComputedStyle(i).color)]}")
+    assert sum(bg[0]) < 300 and sum(bg[1]) > 450, ('champ lisible en sombre', bg)
+    pg.click('[data-subname="rn|y1"]', button='right'); tick(pg, 200)
+    assert pg.locator('.subsheet').count() == 1, 'clic droit sur le champ = menu'
+    pg.click('.subsheet [data-act="subren"]'); tick(pg, 300)
+    assert pg.evaluate("()=>document.activeElement.dataset.subname") == 'rn|y1'
+    pg.evaluate("()=>{closeModal();recSheet('RR')}"); tick(pg, 200)
+    pg.fill('[data-subnamet]', 'Nouveau'); pg.keyboard.press('Enter'); tick(pg, 200)
+    assert st(pg, "S.recurring.find(r=>r.id==='RR').subs[0]") == 'Nouveau'
+    assert not errs, errs; ctx.close()
 
 def main():
     srv = serve()
