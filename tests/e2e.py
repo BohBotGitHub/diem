@@ -783,7 +783,7 @@ def _(c):
 @test('Journée sans pression : heures au rituel du matin, rien ne glisse avant minuit, reports')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
-    assert 'retard' not in pg.inner_text('#main')
+    assert 'retard' not in pg.evaluate("()=>{const m=document.querySelector('#main').cloneNode(true);m.querySelectorAll('.mantra').forEach(x=>x.remove());return m.innerText}")   # la citation du jour peut contenir « retard »
     pg.click('[data-act="plan"] >> nth=0'); tick(pg, 200)
     pg.click('[data-act="rithours"]'); tick(pg, 100)
     pg.fill('[data-rh="e"]', '17:30'); pg.click('[data-act="ritnext"]'); tick(pg, 400)
