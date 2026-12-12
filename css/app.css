@@ -2284,3 +2284,9 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .restq{width:100%;box-sizing:border-box;margin:8px 0}
 .restitems{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
 .restrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border-radius:10px;padding:8px 12px}
+/* volet de droite : quatre onglets avec icône ; seul l'onglet ouvert garde son nom (tient à côté des deux icônes) ; au téléphone, tous les noms */
+.stabs{gap:4px;flex-wrap:nowrap}
+.stabs button[data-side]{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;font-size:13px;white-space:nowrap}
+.stabs button[data-side] svg{width:16px;height:16px;flex:none}
+.stabs button[data-side]:not(.on) .stl{display:none}
+.stabs button[data-side] svg.glogo{width:20px;height:20px}

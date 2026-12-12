@@ -54,7 +54,7 @@ function renderSide(){
  const sb=$('#sidebody'),st=sb.scrollTop;
  const bigOn=layout==='cal'&&view==='today';if(sideTab==='mail'&&typeof mailNeedLoad==='function'&&mailNeedLoad())setTimeout(mailLoad,0);
  patch(sb,sideTab==='todo'?viewTodo():sideTab==='mail'?viewMail():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
- const tb=document.querySelector('.stabs [data-side="cal"]');if(tb)tb.textContent=bigOn?'Tâches':'Agenda';
+ const tb=document.querySelector('.stabs [data-side="cal"]');if(tb){const tl=tb.querySelector('.stl');if(tl)tl.textContent=bigOn?'Tâches':'Agenda';tb.title=bigOn?'Tâches':'Agenda'}
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
  if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&(scrolledCal!==cur||sideFocusId)){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today());
   // une tâche touchée : l'agenda va précisément à son créneau
