@@ -647,6 +647,7 @@ function addSheetHtml(){
  <textarea class="adt" data-adtitle rows="${Math.min(8,Math.max(1,lines.length||1))}" placeholder="Dis-moi ce que tu veux faire…" autocomplete="off" aria-label="Ajouter : une tâche ou plusieurs (une par ligne), ou une demande au Génie">${esc(ad.title)}</textarea>
  <div class="qprev">${multi?`<span>${lines.length} tâches, une par ligne</span>`:quickPreview(ad.title)}</div>
  ${multi?'':adMatches(ad.title)}
+ ${(ad.title||'').trim()?'':addSugHtml(ad.day)}
  <div class="adrow">
   <button class="adbtn" data-act="addposcycle" title="Où placer la tâche : clique pour changer">${ico(P[2])}<span>${({top:'En haut',bottom:'En bas',auto:'Génie'})[pos]}</span></button>
   <label class="adbtn">${ico('clock')}<select data-adest aria-label="Durée"><option value="0">Durée</option>${durOpts(est).map(m=>`<option value="${m}" ${m===est?'selected':''}>${fmtMin(m)}</option>`).join('')}</select></label>
@@ -801,13 +802,23 @@ function structSugs(){
  const part=gnPart(new Date().getHours()),fit=x=>{const nm=norm(x.title),tp=/matin|reveil/.test(nm)?'matin':/soir|nuit|coucher/.test(nm)?'soir':/midi|dejeuner/.test(nm)?'après-midi':null;return (tp?(tp===part?2:-2):0)+(part==='soir'&&x.est&&x.est<=30?1:0)};
  out.forEach((x,i)=>x.o=i);out.sort((a,b)=>fit(b)-fit(a)||a.o-b.o);
  return out}
-const SKIND={mail:'Mail',habit:'Habitude',routine:'Routine',recur:'Routine',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
+const SKIND={task:'Tâche',mail:'Mail',habit:'Habitude',routine:'Routine',recur:'Routine',project:'Projet',ptask:'Tâche',later:'À sortir',week:'À planifier'};
 // composant commun « suggestion du Génie » : UNE seule par zone (kind, et pid pour un projet), calculée sur l'appareil (aucun token) ;
 // l'icône écarte celle-ci pour de bon et la suivante prend sa place
 function structSugHtml(kind,pid){const no=new Set(S.settings.structNo||[]),x=structSugs().find(y=>y.kind===kind&&(!pid||y.pid===pid)&&!no.has(y.k));if(!x)return '';
  const sm=x.kind==='routine'||x.kind==='recur'?'chaque '+JOURS[x.dow]:x.kind==='project'?x.ids.length+' tâches':x.kind==='habit'?'tous les jours':(x.est?fmtMin(x.est)+' · ':'')+x.why;
  return `<span class="sugchip skind-${x.kind}">${LAMP_SVG}<button data-act="ssugadd" data-k="${esc(x.k)}" title="${esc(x.why)}">+ ${SKIND[x.kind]} : ${esc(x.title)}<small>${esc(sm)}</small></button><button class="sugno" data-act="ssugno" data-k="${esc(x.k)}" aria-label="Pas celle-ci : en proposer une autre" title="Pas celle-ci : en proposer une autre">${ico('refresh')}</button></span>`}
 const sugRow=(kind,pid)=>{const h=structSugHtml(kind,pid);return h?`<div class="sugrow"><span class="mute dslbl">Suggestion</span>${h}</div>`:''};
+const SUG_KINDS=['mail','habit','routine','recur','project','ptask'];
+const sugCount=()=>{const w=innerWidth;return w<520?2:w<900?3:w<1300?4:5};
+function addSugs(d){
+ const no=new Set(S.settings.structNo||[]),all=structSugs().filter(x=>!no.has(x.k)),out=[],dd=daySugs(d)[0];
+ if(dd)out.push({kind:'task',act:'sugadd',k:dd.k,d,title:dd.title,sm:(dd.est?fmtMin(dd.est)+' · ':'')+dd.why,why:dd.why});
+ SUG_KINDS.forEach(kd=>{const x=all.find(y=>y.kind===kd);if(x)out.push({kind:kd,act:'ssugadd',k:x.k,title:x.title,why:x.why,
+  sm:kd==='routine'||kd==='recur'?'chaque '+JOURS[x.dow]:kd==='project'?x.ids.length+' tâches':kd==='habit'?'tous les jours':kd==='mail'?x.why:(x.est?fmtMin(x.est)+' · ':'')+x.why})});
+ return out.slice(0,sugCount())}
+function addSugHtml(d){const xs=addSugs(d);if(!xs.length)return '';
+ return `<div class="sugrow addsugs" aria-label="Suggestions du Génie"><span class="mute dslbl">${LAMP_SVG}Le Génie propose</span>${xs.map(x=>`<span class="sugchip skind-${x.kind}"><button data-act="${x.act}" data-k="${esc(x.k)}"${x.d?` data-d="${x.d}"`:''} title="${esc(x.why)}">+ ${SKIND[x.kind]||x.kind} : ${esc(x.title)}<small>${esc(x.sm)}</small></button><button class="sugno" data-act="${x.kind==='task'?'sugno':'ssugno'}" data-k="${esc(x.k)}"${x.d?` data-d="${x.d}"`:''} aria-label="Pas celle-ci : en proposer une autre" title="Pas celle-ci : en proposer une autre">${ico('refresh')}</button></span>`).join('')}</div>`}
 function structSugApply(k){const x=structSugs().find(y=>y.k===k);if(!x)return null;
  if(x.kind==='routine'||x.kind==='recur'){const d=addDays(today(),((x.dow-parseYmd(today()).getDay()+7)%7));S.recurring.push({id:uid(),kind:'task',title:x.title,channel:catGuess(x.title),est:x.est,notes:'',subs:[],from:d,skip:[],rule:'weekly',dow:x.dow,dom:parseYmd(d).getDate()});genRecurring();return 'Routine créée : '+x.title+' chaque '+JOURS[x.dow]}
  if(x.kind==='mail'){const d=today();if(!T('gmail-'+d))S.tasks.push(newTask({id:'gmail-'+d,title:'Lire mes mails ('+x.why.split(' ')[0]+' non lus)',est:15,day:d,order:nextOrder(d),auto:'mail',channel:node('c-admin')?'c-admin':null}));return 'Tâche « Lire mes mails » ajoutée'}

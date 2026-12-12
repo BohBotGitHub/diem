@@ -4,9 +4,7 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['12/12 · Téléphone : glisser une tâche sans défiler par erreur','Choisis « Téléphone » en haut à gauche. La poignée ⋮⋮ est bien plus large à toucher ; sinon, un appui long plus court (0,3 s) soulève la tâche, même si le doigt tremble un peu ; près du haut ou du bas de l’écran la page défile toute seule pendant que tu glisses, doigt immobile. Un doigt qui part tout de suite reste un simple défilement.','today'],
-  ['12/12 · « Plusieurs jours » : double clic = la journée','Dans la vue Plusieurs jours (grand écran), un double clic dans une colonne de jour (hors tâche) ouvre la vue de cette journée. « Montrer » ouvre Plusieurs jours.','multi'],
-  ['12/12 · Mac : deux doigts de côté, plusieurs fois de suite','Corrigé pour que chaque geste change d’un jour, même enchaînés (l’inertie du pavé ne compte plus comme un nouveau geste). Essaie de glisser plusieurs fois de suite dans la page Aujourd’hui. Je n’ai pas de vrai pavé Mac : dis-moi si ça marche enfin.','today']
+  ['12/12 · Le Génie sous « Ajouter »','Clique sur « Ajouter » (ou touche A) : sous le champ, le Génie propose une idée par type (tâche, habitude, routine, projet, tâche de projet, mails), jusqu’à 2 sur téléphone et 5 sur grand écran. « + » la prend sans fermer la fenêtre, l’icône ↻ écarte celle-ci et la suivante la remplace. Elles disparaissent dès que tu écris. Celles des pages Habitudes, Routines et Projets restent.','add']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}

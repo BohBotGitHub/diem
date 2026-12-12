@@ -182,9 +182,9 @@ document.addEventListener('click',async e=>{
   case'genie':{const w=b.dataset.w,id=b.dataset.id;if(w==='focus'&&focusOn){focusMin=focusOn;focusOn=null;renderFocus();render()}else if(w==='task'||ritual){closeModal()}genieAsk(w,'',id);break}
   case'dumptotasks':{const ls=(S.dump||'').split('\n').map(x=>x.trim()).filter(Boolean);let n=0;ls.forEach(l=>{if(addTask(l.replace(/^[-•*]\s*/,''),null))n++});S.dump='';save();render();toast(n+' tâches créées dans Plus tard · ⌘/Ctrl Z pour annuler');break}
   case'sugadd':{const d=b.dataset.d,x=daySugs(d).find(y=>y.k===b.dataset.k);if(!x)break;if(x.id&&T(x.id))moveTask(x.id,d,true);else{const t=autoCat(newTask({title:x.title,est:x.est,channel:x.channel,day:d,order:nextOrder(d)}));S.tasks.push(t);if(x.k.startsWith('h-')){const h=H(x.k.slice(2));if(h)t.habitId=h.id}placeNew(t)}save();render();toast('Ajoutée : '+x.title+' · ⌘/Ctrl Z pour annuler');break}
-  case'ssugadd':{const m=structSugApply(b.dataset.k);if(m){save();render();toast(m+' · ⌘/Ctrl Z pour annuler')}break}
-  case'ssugno':{S.settings.structNo=[...(S.settings.structNo||[]),b.dataset.k];save();render();break}
-  case'sugno':{const d=b.dataset.d;S.days[d]=Object.assign(S.days[d]||{},{sugNo:[...((S.days[d]||{}).sugNo||[]),b.dataset.k]});save();render();break}
+  case'ssugadd':{const m=structSugApply(b.dataset.k);if(m){save();render();if(ad)renderAdd();toast(m+' · ⌘/Ctrl Z pour annuler')}break}
+  case'ssugno':{S.settings.structNo=[...(S.settings.structNo||[]),b.dataset.k];save();render();if(ad)renderAdd();break}
+  case'sugno':{const d=b.dataset.d;S.days[d]=Object.assign(S.days[d]||{},{sugNo:[...((S.days[d]||{}).sugNo||[]),b.dataset.k]});save();render();if(ad)renderAdd();break}
   case'adgo':closeModal();if(b.dataset.v==='today')cur=today();go(b.dataset.v);break;
   case'adgenie':{adKeep();const tx=(ad&&ad.title||'').trim();if(!tx){toast('Écris d’abord ce que tu veux (ex. « plan pour préparer le salon »)');break}closeModal();genieAsk('add',tx);break}
   case'addictate':adDictate();break;
@@ -720,7 +720,7 @@ document.addEventListener('input',e=>{const i=e.target;if(!i.matches||!i.matches
 // fenêtre d'ajout : garder le titre tapé, Entrée pour ajouter, aperçu en direct
 function adKeep(){const i=document.querySelector('[data-adtitle]');if(ad&&i)ad.title=i.value}
 document.addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('[data-adtitle]')&&e.key==='Enter'&&!e.altKey){e.preventDefault();adKeep();addSubmit(e.shiftKey)}},true);
-let adT=null;document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-adtitle]'))return;adKeep();const p=e.target.parentElement.querySelector('.qprev');if(p)p.innerHTML=quickPreview(e.target.value);clearTimeout(adT);adT=setTimeout(()=>{if(ad&&document.activeElement&&document.activeElement.matches('[data-adtitle]'))renderAdd()},350)});
+let adT=null;document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-adtitle]'))return;adKeep();{const as=document.querySelector('#sheet .addsugs');if(as&&e.target.value.trim())as.remove()}const p=e.target.parentElement.querySelector('.qprev');if(p)p.innerHTML=quickPreview(e.target.value);clearTimeout(adT);adT=setTimeout(()=>{if(ad&&document.activeElement&&document.activeElement.matches('[data-adtitle]'))renderAdd()},350)});
 // ---------- volets : un bouton en haut à gauche (menu) et un en haut à droite (agenda) ----------
 // un clic sur un bouton de volet ne lui laisse pas le focus : sinon la touche suivante (« > ») le rend visible à la place du logo
 function paneTog(which){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('paneltog')&&!a.matches(':focus-visible'))a.blur();if(innerWidth<=760){if(which==='side')document.body.classList.toggle('side-open');return}

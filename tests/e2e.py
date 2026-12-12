@@ -302,6 +302,25 @@ def _(c):
     assert st(pg, "multiOn()") is False and st(pg, "cur") == d, (st(pg, "[multiOn(),cur]"), d)
     assert not errs, errs; ctx.close()
 
+@test('12/12 : le Génie sous « Ajouter » : une suggestion par type, se prend ou s’écarte sans fermer la fenêtre')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.keyboard.press('a'); tick(pg, 200)
+    kinds = pg.evaluate("[...document.querySelectorAll('#sheet .addsugs .sugchip')].map(e=>e.className.match(/skind-(\\w+)/)[1])")
+    assert len(kinds) >= 3 and len(set(kinds)) == len(kinds), kinds   # une seule par type
+    n0 = st(pg, "S.habits.length"); 
+    pg.locator('#sheet .addsugs .skind-habit button').first.click(); tick(pg, 200)
+    assert st(pg, "S.habits.length") == n0 + 1 and pg.is_visible('#sheet .addsugs'), 'habitude créée, fenêtre encore ouverte'
+    k0 = pg.evaluate("[...document.querySelectorAll('#sheet .addsugs .skind-project')].length")
+    if k0:
+        t0 = pg.locator('#sheet .addsugs .skind-project button').first.inner_text()
+        pg.locator('#sheet .addsugs .skind-project .sugno').click(); tick(pg, 200)
+        assert pg.locator('#sheet .addsugs .skind-project button').count() == 0 or pg.locator('#sheet .addsugs .skind-project button').first.inner_text() != t0
+    pg.fill('[data-adtitle]', 'Une tâche'); tick(pg, 100)
+    assert pg.locator('#sheet .addsugs').count() == 0, 'plus de suggestions quand on écrit'
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
