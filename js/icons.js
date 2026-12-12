@@ -116,5 +116,5 @@ const SGRIP='<span class="sgrip2" data-sgrip title="Glisse pour changer l’ordr
 // téléphone : barre fixe en haut à droite (version, actualiser, Agenda, Génie), toujours au même endroit
 (()=>{const pb=document.getElementById('phonebar');if(!pb)return;
  const v=document.querySelector('.navver b');if(v)pb.querySelector('.pbver').textContent=v.textContent.split(' ')[0];
- const ic={hardrefresh:'refresh',ai:'genie',gnow:'clock'};
+ const ic={hardrefresh:'refresh',ai:'genie',gnow:'genie'};
  pb.querySelectorAll('button').forEach(b=>b.innerHTML=ico(ic[b.dataset.t||b.dataset.act]))})();
