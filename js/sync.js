@@ -14,27 +14,34 @@ async function driveSync(light){
   const q=encodeURIComponent("name='journee.json'"); // nom gardé tel quel : tous les appareils partagent ce fichier
   const list=await (await dfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
   const f=list.files&&list.files[0];
-  const local=()=>{const c=Object.assign({},S);delete c.archive;c.settings=Object.assign({},S.settings);return JSON.stringify(c)}; // l'historique a son propre fichier
+  // chaque envoi de cet appareil est numéroté (seen) : au retour, le fichier dit quel envoi il avait vu, donc sur quelle base fusionner
+  const upn=()=>+lsGet('diem.upn')||0;let pendB=null; // base = exactement ce qui part (une modification faite pendant l'envoi n'y est pas)
+  const local=()=>{const c=Object.assign({},S);delete c.archive;c.settings=Object.assign({},S.settings);c.seen=Object.assign({},S.seen||{},{[devId]:upn()+1});pendB=mergeBase();return JSON.stringify(c)}; // l'historique a son propre fichier
+  const sent=()=>{const n=upn()+1;lsSet('diem.upn',String(n));S.seen=Object.assign({},S.seen||{},{[devId]:n});const b=lsGet('diem.mbase');if(b)lsSet('diem.mbase0',b);lsSet('diem.mbase',JSON.stringify(Object.assign(pendB||mergeBase(),{n})));pendB=null;persist()};
+  const agreed=()=>lsSet('diem.mbase',JSON.stringify(Object.assign(mergeBase(),{n:upn()})));
   const dirty=(S.updatedAt||0)>(S.syncedAt||0);
   if(f&&light&&!dirty&&f.modifiedTime===remoteMod){syncState='Synchronisé à '+hm(new Date());return}
   if(f){remoteMod=f.modifiedTime;
    const remote=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
    const base=S.syncedAt?S:Object.assign({},S,{tasks:S.tasks.filter(t=>!/^Exemple : /.test(t.title))});
-   let mb=null;try{mb=JSON.parse(lsGet('diem.mbase')||'null')}catch(e){}
+   // base = l'état de mon envoi que ce fichier a vu ; si un autre appareil a envoyé sans avoir vu mon dernier envoi, on repart de l'envoi d'avant (rien n'est annulé)
+   let mb=null;try{const rs=(remote.seen||{})[devId]||0,b1=JSON.parse(lsGet('diem.mbase')||'null');mb=b1;
+    if(b1&&b1.n!==undefined&&b1.n!==rs&&rs<=upn()){let b0=null;try{b0=JSON.parse(lsGet('diem.mbase0')||'null')}catch(e){}mb=b0&&b0.n===rs?b0:Object.assign({},b1,{items:null})}}catch(e){}
    const merged=mergeState(base,remote,mb);
    if(dataJson(merged)!==dataJson(S)){const run0=S.running&&S.running.taskId;S=Object.assign(defaults(),merged);S.settings=Object.assign(defaults().settings,merged.settings||{});snap=null;stamp();
     // focus lancé ou arrêté sur un autre appareil
     {const run1=S.running&&S.running.taskId;if(run1!==run0){if(run1&&T(run1))toast('Focus en cours sur un autre appareil : '+T(run1).title);else if(run0&&typeof focusOn!=='undefined'&&focusOn===run0&&typeof renderFocus==='function')renderFocus()}}
-    if(hasTree())treeColors();genRecurring();render()}
+    if(hasTree())treeColors();genRecurring();stamp(true);render()}
    else S.archive=merged.archive; // un ancien appareil peut encore envoyer l'historique dans le fichier principal
-   S.syncedAt=Date.now();persist();lsSet('diem.mbase',JSON.stringify(mergeBase()));
-   if(dataJson(S)!==dataJson(Object.assign(defaults(),remote))){const up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:local()})).json().catch(()=>({}));if(up.modifiedTime)remoteMod=up.modifiedTime}
+   S.syncedAt=Date.now();persist();
+   if(dataJson(S)!==dataJson(Object.assign(defaults(),remote))){const up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:local()})).json().catch(()=>({}));sent();if(up.modifiedTime)remoteMod=up.modifiedTime}
+   else agreed();
    syncState='Synchronisé à '+hm(new Date());
    if(!light)await archSync();
   }else{
    const b='diem'+Date.now(),meta=JSON.stringify({name:'journee.json',parents:['appDataFolder']});
    await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${local()}\r\n--${b}--`});
-   S.syncedAt=Date.now();persist();lsSet('diem.mbase',JSON.stringify(mergeBase()));syncState='Synchronisé';
+   S.syncedAt=Date.now();sent();syncState='Synchronisé';
   }
  }catch(e){syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
  finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
