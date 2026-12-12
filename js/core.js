@@ -380,7 +380,7 @@ function recLearn(t){const r=t&&t.recurId&&S.recurring.find(x=>x.id===t.recurId)
 function genRecurring(){
  const t0=today();let changed=false;
  for(let i=0;i<7;i++){const day=addDays(t0,i);
-  for(const r of S.recurring){
+  for(const r of (typeof recSorted==='function'?recSorted():S.recurring)){
    if(recFloat(r)){if(recDue(r,t0)!==day||(r.skip||[]).includes(day))continue}
    else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;

@@ -41,7 +41,7 @@ function sortIds(k,id){const it=document.querySelector(`[data-sort="${k}"] > [da
 function sortApply(k,ids){
  if(k==='proj')ids.forEach((id,i)=>{const p=(S.projects||[]).find(x=>x.id===id);if(p)p.order=i});
  else if(k==='hab')ids.forEach((id,i)=>{const h=(S.habits||[]).find(x=>x.id===id);if(h)h.order=i+1});
- else if(k==='rec'){const m=new Map(S.recurring.map(r=>[r.id,r]));S.recurring=[...ids.map(id=>m.get(id)).filter(Boolean),...S.recurring.filter(r=>!ids.includes(r.id))]}
+ else if(k==='rec')ids.forEach((id,i)=>{const r=(S.recurring||[]).find(x=>x.id===id);if(r)r.order=i+1}) // 12/12 : un champ « order » (comme habitudes et projets) : la position dans le tableau ne survivait pas à la synchro entre appareils
  else if(k==='tpl'){const m=new Map((S.templates||[]).map(t=>[t.id,t]));S.templates=[...ids.map(id=>m.get(id)).filter(Boolean),...(S.templates||[]).filter(t=>!ids.includes(t.id))]}
 }
 // monter / descendre depuis un menu : mêmes boutons que pour une tâche

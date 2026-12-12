@@ -377,6 +377,23 @@ def _(c):
     assert r != 'SUPPRIMÉE' and r[0] is True and 'Laver vitres' in r[1], r
     assert not errs, errs; ctx.close()
 
+@test('12/12 : routines : l’ordre choisi (champ order) est gardé après synchro, dans la liste et pour les tâches créées')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.recurring=['A','B','C'].map((x,i)=>({id:'r'+x,title:x,rule:'daily',from:today(),skip:[],kind:'task',est:10}));S.tasks=S.tasks.filter(t=>!t.recurId);save();go('habits')}"""); tick(pg, 300)
+    assert st(pg, "sortMove('rec','rC','top')") is True; tick(pg, 200)
+    assert st(pg, "recSorted().map(r=>r.id)") == ['rC', 'rA', 'rB'], st(pg, "recSorted().map(r=>r.id)")
+    assert pg.evaluate("[...document.querySelectorAll('[data-sort=rec] [data-sid]')].map(x=>x.dataset.sid)") == ['rC', 'rA', 'rB']
+    # une synchro (fusion) ne remet pas l'ordre du tableau
+    r = pg.evaluate("""()=>{const L=JSON.parse(JSON.stringify(S)),R=JSON.parse(JSON.stringify(S));R.recurring=R.recurring.slice().reverse();const m=mergeState(L,R);
+      return (m.recurring||[]).slice().sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(x=>x.id)}""")
+    assert r[0] == 'rC', r
+    # les tâches du jour sont créées dans l'ordre des routines
+    ids = pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>!t.recurId);genRecurring();return S.tasks.filter(t=>t.recurId&&t.day===today()).sort((a,b)=>a.order-b.order).map(t=>t.recurId)}")
+    assert ids == ['rC', 'rA', 'rB'], ids
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
