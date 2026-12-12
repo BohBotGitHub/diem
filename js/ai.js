@@ -185,9 +185,9 @@ const GENIE_Q={
  add:x=>`Transforme ceci en plan concret avec new_items (tâches datées et durées réalistes, projet si plusieurs étapes, routines ou habitudes si ça revient) :\n${x}`,
  day:()=>`Organise ma journée : un ordre (order), des créneaux si utile (blocks), complète durées et catégories manquantes (updates), et si c’est trop chargé, propose des reports (updates day).`,
  task:()=>`Prépare cette tâche : sous-tâches concrètes, durée réaliste, catégorie si absente, et le tout premier petit pas dans le message.`,
- week:()=>`Répartis ma semaine : équilibre la charge entre les jours (updates day), signale les jours surchargés, sans toucher aux heures fixes.`,
- backlog:()=>`Trie mes tâches « plus tard » : repère les doublons (renomme ou envoie au backlog celle en trop, ne supprime rien), propose un jour pour celles qui pressent (updates day), et regroupe en projet (new_items) ce qui forme un tout.`,
- project:()=>`Fais le plan d’attaque de ce projet : les étapes manquantes en tâches (new_items, project = son nom) et un jour pour chacune jusqu’à l’échéance, sans surcharger mes journées.`,
+ week:()=>`Répartis ma semaine : équilibre la charge entre les jours (updates day), signale les jours surchargés, sans toucher aux heures fixes. Ne propose rien si aucun jour n’est surchargé.`,
+ backlog:()=>`Trie mes tâches « plus tard » : repère les doublons (renomme ou envoie au backlog celle en trop, ne supprime rien), propose un jour pour celles qui pressent (updates day), et regroupe en projet (new_items) ce qui forme un tout. Termine par un résumé en une ligne de ce que tu proposes.`,
+ project:()=>`Fais le plan d’attaque de ce projet : les étapes manquantes en tâches (new_items, project = son nom) et un jour pour chacune jusqu’à l’échéance, sans surcharger mes journées. Si le projet n’a pas d’échéance, ne l’invente pas : demande-moi laquelle en une phrase.`,
  habits:()=>`Ajuste mes habitudes d’après leur force : laquelle alléger (plus petite ou moins souvent), laquelle renforcer, en 3-4 phrases ; coche celles que je dis avoir faites (habit_checks).`,
  focus:()=>`Je bloque sur cette tâche. Donne-moi le prochain tout petit pas, concret, en une ou deux phrases, et propose-le en sous-tâche (updates subtasks).`,
 };

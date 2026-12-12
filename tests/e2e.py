@@ -453,6 +453,26 @@ def _(c):
     assert abs(left) < 12, left
     assert not errs, errs; ctx.close()
 
+@test('12/12 : boutons du Génie : tous ont la lampe ; Répartir seulement si un jour déborde ; Préparer seulement sans sous-tâches ; plus de Génie à l’écran Choisir')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:true}}))")
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>setMulti(true)"); pg.wait_for_timeout(300)
+    assert pg.locator('#main .head [data-act="genie"][data-w="week"]').count() == 0, 'Répartir sans jour surchargé'
+    pg.evaluate("()=>setMulti(false)"); pg.wait_for_timeout(200)
+    nogen = pg.evaluate("()=>[...document.querySelectorAll('button.genie,[data-act=\"genie\"],[data-act=\"gnow\"],[data-act=\"ritai\"]')].filter(b=>!b.querySelector('svg')).map(b=>b.dataset.act+b.textContent)")
+    assert not nogen, nogen
+    # Préparer : absent quand la tâche a déjà des sous-tâches
+    pg.evaluate("()=>openTask(dayTasks(today())[0].id)"); pg.wait_for_timeout(200)
+    assert pg.locator('#modal [data-act="genie"][data-w="task"]').count() == 1
+    pg.keyboard.press('Escape')
+    pg.evaluate("()=>{const t=dayTasks(today())[0];t.subtasks=[{id:'s1',t:'A',d:false}];save();openTask(t.id)}"); pg.wait_for_timeout(200)
+    assert pg.locator('#modal [data-act="genie"][data-w="task"]').count() == 0
+    pg.keyboard.press('Escape')
+    pg.click('[data-act="plan"] >> nth=0'); pg.wait_for_timeout(300)
+    assert pg.inner_text('.rsteps .on') == 'Choisir' and pg.locator('#modal [data-act="genie"],#modal [data-act="ritai"]').count() == 0
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -568,7 +588,9 @@ def _(c):
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.click('[data-act="plan"] >> nth=0')
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
-    assert pg.inner_text('.rsteps .on') == 'Prêt'
+    assert pg.inner_text('.rsteps .on') == 'Ce qui peut attendre'
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
+    assert pg.inner_text('.rsteps .on') == 'Organiser'
     # v3.0 : plus d'appel automatique du Génie, on le demande à l'étape
     assert pg.locator('.aibox .pitem').count() == 0
     pg.click('[data-act="ritai"]'); pg.wait_for_timeout(500)
@@ -578,9 +600,11 @@ def _(c):
     assert pg.locator('#modal:not(.hidden) .rsteps').count() == 0
     pg.click('#main .head [data-act="plan"]'); pg.wait_for_timeout(300)
     assert pg.inner_text('.rsteps .on') == 'Choisir'
+    pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
+    assert pg.inner_text('.rsteps .on') == 'Organiser'
+    pg.click('[data-act="ritapplyall"]'); pg.wait_for_timeout(200)
     pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(250)
     assert pg.inner_text('.rsteps .on') == 'Prêt'
-    pg.click('[data-act="ritapplyall"]'); pg.wait_for_timeout(200)
     pg.fill('[data-intent]', 'Avancer'); pg.click('[data-act="ritnext"]'); pg.wait_for_timeout(300)
     assert st(pg, 'S.days[today()].planned') is True and st(pg, 'S.days[today()].intent') == 'Avancer'
     assert not errs, errs; ctx.close()
@@ -2399,6 +2423,7 @@ def _(c):
     assert b['system'][0].get('cache_control') and b['tools'][0].get('cache_control') and len(b['messages']) <= 4
     assert 'new_items' in json.dumps(b['tools'][0]) and 'new_tasks' not in json.dumps(b['tools'][0])
     assert st(pg, "S.chat.filter(m=>m.role==='user').at(-1).text") == '✦ Organise ma journée'
+    pg.evaluate("()=>{S.tasks.push(Object.assign({},S.tasks[0],{id:'big1',title:'Énorme',day:today(),est:900,done:false,block:null}));save();render()}")   # « Répartir » n'apparaît que si un jour déborde
     pg.evaluate("()=>setMulti(true)"); pg.wait_for_timeout(200); pg.click('#main .head [data-act="genie"][data-w="week"]'); pg.wait_for_timeout(400)
     assert 'Répartis ma semaine' in bodies[-1]['messages'][-1]['content'] and 'Semaine du' in bodies[-1]['messages'][-1]['content']
     tid = st(pg, "dayTasks(today())[0].id"); pg.evaluate(f"()=>{{go('today');openTask('{tid}')}}"); pg.wait_for_timeout(200)

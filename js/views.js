@@ -260,7 +260,7 @@ function mZoom(d){const n=Math.max(2,Math.min(7,mCols()+d));lsSet('diem.mzoom',S
 function viewMulti(){
  const days=mWindow(),t0=today(),mn=mCols();
  const title=cap1(fmtDay(cur,{month:'long',year:'numeric'}));
- return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${mzoomBtns()}${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
+ return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${days.some(d=>loadInfo(d).over>0)?genieBtn('week',null,'Répartir'):''}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${mzoomBtns()}${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
  <div class="week multi" style="--mn:${mn}">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d),P=dayPvr(d),lbl=d===t0?'Aujourd’hui':d===addDays(t0,1)?'Demain':cap1(fmtDay(d,{weekday:'short',day:'numeric'}))+(d.slice(8)==='01'?' '+fmtDay(d,{month:'short'}):'');return `<div class="wcol${d===t0?' today':''}${d===cur?' sel':''}" data-day="${d}">
   <h3>${lbl}<small class="${L.over>0?'':'mute'}${P.real>=1?' wpvr':''}" title="${P.real>=1?'Réel / prévu : '+esc(pvrLine(d)):'Prévu'}">${P.real>=1?fmtMin(P.real)+' / ':''}${fmtMin(L.task)}</small></h3>
   ${addForm(d,'+ Tâche')}
@@ -396,7 +396,7 @@ function statsHtml(w){
 }
 function viewObjectives(){
  const w=monday(cur),os=weekObjs(w),wk=S.weeks[w]||{};
- return `${pageHead({t:'Ta semaine',kick:1,sub:`Semaine du ${fmtDay(w,{day:'numeric',month:'long'})}`,mid:'<div class="dnav"><button data-act="prevw" aria-label="Semaine précédente">‹</button><button data-act="gotoday">Cette semaine</button><button data-act="nextw" aria-label="Semaine suivante">›</button></div>',acts:`${genieBtn('week',null,'Répartir')}<button class="${wk.planned?'':'pri'}" data-act="weekplan">Planifier la semaine</button><button data-act="weekreview">Revue de la semaine</button>`})}${sugRow('week')}
+ return `${pageHead({t:'Ta semaine',kick:1,sub:`Semaine du ${fmtDay(w,{day:'numeric',month:'long'})}`,mid:'<div class="dnav"><button data-act="prevw" aria-label="Semaine précédente">‹</button><button data-act="gotoday">Cette semaine</button><button data-act="nextw" aria-label="Semaine suivante">›</button></div>',acts:`${[0,1,2,3,4,5,6].some(i=>loadInfo(addDays(w,i)).over>0)?genieBtn('week',null,'Répartir'):''}<button class="${wk.planned?'':'pri'}" data-act="weekplan">Planifier la semaine</button><button data-act="weekreview">Revue de la semaine</button>`})}${sugRow('week')}
  <h2 class="sech first">Projets en cours</h2>${projListHtml(w)}
  <h2 class="sech">Cette semaine en chiffres</h2>${statsHtml(w)}
  ${wk.review?`<div class="note"><b>Revue de la semaine</b>\n${esc(wk.review)}</div>`:''}`;
@@ -484,7 +484,7 @@ function viewSettings(){
   <div class="slist2">${srow('Journée entière','Un événement « journée entière » de ces agendas compte comme boulot sur ces heures',`${nin('allDayStart',0,23,'Journée entière : début (h)')}<span class="mute">→</span>${nin('allDayEnd',1,24,'Journée entière : fin (h)')}<span class="mute">h</span>`)}</div></section>
  <section><h2>Arbre des catégories</h2>${dupBanner()}<p>4 piliers, leurs domaines et leurs catégories. Tape <code>#raccourci</code> en créant une tâche pour la ranger (sinon Diem devine), <code>+projet</code> pour l’associer à un projet. L’agenda Google choisi pour un pilier vaut pour tout ce qu’il contient, sauf si un domaine ou une catégorie en a un autre.</p>
   ${hasTree()?`<div class="row" style="gap:8px;flex-wrap:wrap">${pillars().map(p=>`<span class="chip" style="--c:${esc(p.color)}">${esc(p.name)} · ${kids(p.id).length} domaines</span>`).join('')}<span class="sp"></span><button class="pri" data-act="go" data-v="tree">Ouvrir l’arbre</button></div>`:treeEditorHtml()}
-  ${hasTree()&&refineCands().length?`<div class="row rowgap"><span class="mute">${refineCands().length} tâches à classer ou rangées seulement dans un domaine.</span><span class="sp"></span><button class="sm" data-act="refine" ${aiOn()?'':'disabled title="Ajoute ta clé Claude plus bas"'}>Affiner avec le Génie</button></div>`:''}
+  ${hasTree()&&refineCands().length?`<div class="row rowgap"><span class="mute">${refineCands().length} tâches à classer ou rangées seulement dans un domaine.</span><span class="sp"></span><button class="sm" data-act="refine" ${aiOn()?'':'disabled title="Ajoute ta clé Claude plus bas"'}>${LAMP_SVG}<span>Affiner avec le Génie</span></button></div>`:''}
   </section>
  <section id="vocab"><h2>Les mots de Diem</h2><p>Un seul mot par chose, le même partout dans l’appli.</p><dl class="vocab">${VOCAB.map(([m,d])=>`<div><dt>${m}</dt><dd>${d}</dd></div>`).join('')}</dl></section>
  <section><h2>Connexions</h2>
@@ -787,7 +787,7 @@ function gnSheet(){
  else body=x.list.map(({t,why,left})=>{const c=t.channel&&ch(t.channel);
   return `<div class="pitem"><div><b>${esc(t.title)}</b><small class="mute">${esc(why)} · ${fmtMin(left)}${c?' · '+esc(nodeLabel(c.id)):''}${isFinite(x.gap)?' · '+fmtMin(x.gap)+' devant toi':''}</small></div><button class="sm pri" data-act="gnowgo" data-id="${t.id}">Focus</button><button class="sm ghost" data-act="open" data-id="${t.id}">Fiche</button></div>`}).join('')+(x.more?`<div class="row"><button data-act="gnowmore" data-ids="${x.list.map(c=>c.t.id).join(',')}">D’autres idées</button></div>`:'');
  showModal(`<div class="rit"><h2>${genieTag('Maintenant')} <span class="mute" style="font-size:14px;font-weight:400">${lbl} · ${x.part}</span></h2>${body}</div>`)}
-const gnBtn=()=>`<button class="genie gnow" data-act="gnow" title="Que faire maintenant ? · M">${ico('clock')}<span>Maintenant</span></button>`;
+const gnBtn=()=>`<button class="genie gnow" data-act="gnow" title="Que faire maintenant ? · M">${LAMP_SVG}<span>Maintenant</span></button>`;
 
 /* ---------- suggestions de routines, habitudes et projets (v3.0.2) : d'après ton historique, sur l'appareil ---------- */
 const STOPW=new Set(['avec','pour','dans','faire','acheter','appeler','envoyer','prendre','preparer','ranger','chez','apres','avant','entre','toutes','tous','cette','votre','notre','leurs','quelque']);

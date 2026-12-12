@@ -47,6 +47,7 @@ document.addEventListener('click',async e=>{
   case'ritgo':ritGo(+b.dataset.i);break;
   case'rithours':if(ritKeep()){ritual.hopen=!ritual.hopen;save();renderRitual()}break;
   case'ritback':ritual.step--;renderRitual();break;
+  case'ritmvtop':case'ritmvup':case'ritmvdown':case'ritmvbottom':ritMove(b.dataset.id,a.slice(5));break;
   case'ritauto':{const n=autoBox(ritual.day);toast(n?n+' tâche'+(n>1?'s':'')+' placée'+(n>1?'s':''):'Pas de créneau libre assez long dans tes heures de travail');renderRitual();break}
   case'ritunblock':{const t=T(id);if(t)clearBlock(t);renderRitual();break}
   case'autobox':{const n=autoBox(cur);toast(n?n+' tâche'+(n>1?'s':'')+' placée'+(n>1?'s':''):'Rien à placer, ou pas de créneau libre');break}
@@ -278,7 +279,7 @@ document.addEventListener('click',async e=>{
   case'modalapplyall':{if(modalAI){propItems(modalAI.prop).forEach(it=>applyItem(modalAI,it.k));openTask(modalTask)}break}
   case'aiq':sideTab='ai';document.body.classList.add('side-open');aiAsk(b.dataset.q,true);break;
   case'aiapply':{const m=S.chat[+b.dataset.m];if(m)applyItem(m,b.dataset.k);break}
-  case'aiapplyall':{const m=S.chat[+b.dataset.m];if(m)propItems(m.prop).forEach(it=>applyItem(m,it.k));toast('Propositions appliquées');break}
+  case'aiapplyall':{const m=S.chat[+b.dataset.m];if(m)propItems(m.prop).forEach(it=>applyItem(m,it.k));toast('Propositions appliquées · ⌘/Ctrl Z pour annuler');break}
   case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)catManual(t,t.aiSug.channel);if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
   case'aino':{const t=T(id);if(t){t.aiSug=null;save();render()}break}
   case'aikey':aiKeyOpen=true;render();setTimeout(()=>{const i=document.querySelector('[data-set="aiKey"]');if(i)i.focus()},30);break;
@@ -681,7 +682,7 @@ function keepUnder(b){
 }
 
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
-const UNDO_ACTS=new Set(['reckind','setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapplyall','aiok','refineok']);
+const UNDO_ACTS=new Set(['reckind','setproj','subtotask','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapply','aiapplyall','aiok','refineok']);
 let undoStack=[];
 const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[],uaDay:S.uaDay||{}});
 function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
@@ -859,3 +860,9 @@ document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.datase
   if(sb.scrollTop<400&&sideStart>addDays(today(),-30)){const h0=sb.scrollHeight;sideStart=addDays(sideStart,-2);sideDays+=2;render();sb.scrollTop+=sb.scrollHeight-h0;return}
   if(d&&d!==cur&&view==='today'&&Date.now()-sideQuiet>250){cur=d;sideDaysFor=d;scrolledCal=d;render()}
  })},true)}
+
+// rituel du matin, étape « Organiser » : changer l'ordre d'une tâche du jour sans fermer la fenêtre
+function ritMove(id,dir){const t=T(id);if(!t||!t.day)return;const d=t.day,ts=dayTasks(d).filter(x=>!x.done),i=ts.indexOf(t);if(i<0)return;
+ if(dir==='top'||dir==='bottom'){if(ts.length<2)return;t.order=dir==='top'?ts[0].order-1:ts[ts.length-1].order+1}
+ else{const j=i+(dir==='up'?-1:1);if(j<0||j>=ts.length)return;const o=ts[j].order;ts[j].order=t.order;t.order=o}
+ renorm(d);if(!flowOn())reflow(d);save();render();if(ritual)renderRitual()}
