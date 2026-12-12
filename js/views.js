@@ -472,6 +472,7 @@ function viewSettings(){
  <section><h2>Connexions</h2>
   <div class="connrow"><b>Google</b><span class="mute">Agenda et synchro téléphone ↔ Mac</span><span class="sp"></span><span class="status${gTok()?' on':''}">${gTok()?'Connecté':gWas()?'Session expirée':'Non connecté'}</span>${gTok()?'':`<button class="sm pri" data-act="gin">${gWas()?'Reconnecter':'Connecter'}</button>`}</div>
   <p class="mute" style="margin:2px 0 10px;font-size:13px" data-live="sync">${esc(syncLabel())}</p>
+  <p style="margin:0 0 10px"><button class="sm" data-act="restopen">Récupérer une ancienne version…</button></p>
   <div class="connrow"><b>Microsoft To Do</b><span class="mute">Tâches To Do dans ta journée</span><span class="sp"></span><span class="status${msOn()?' on':''}">${msOn()?'Connecté':'Non connecté'}</span>${msOn()||!S.settings.msClientId?'':'<button class="sm" data-act="min">Connecter</button>'}</div>
  </section>
  <section><h2>Notifications</h2><p>Début de chaque créneau, rappel avant un rendez-vous occupé ou une tâche à heure fixe, rappel de planifier le matin et de clôturer le soir. Elles s’affichent tant que Diem est ouverte (onglet ou appli installée, même en arrière-plan sur ordinateur). Sur téléphone, le système peut mettre l’appli en pause quand elle n’est pas à l’écran.</p>

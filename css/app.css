@@ -2272,3 +2272,7 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .week.multi{grid-auto-rows:minmax(0,1fr);padding-bottom:0;overflow-y:hidden}
 .week.multi .wcol{overflow-y:auto;min-height:0;scrollbar-width:thin}
 .week.multi{height:var(--multih,auto)}
+.restrevs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:150px;overflow:auto}
+.restq{width:100%;box-sizing:border-box;margin:8px 0}
+.restitems{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.restrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border-radius:10px;padding:8px 12px}

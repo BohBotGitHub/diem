@@ -155,6 +155,9 @@ document.addEventListener('click',async e=>{
   case'inbox':{const t=T(id);if(t){t.inbox=false;moveTask(t.id,b.dataset.to);toast(b.dataset.to==='backlog'?'Rangée dans Plus tard':'Planifiée')}break}
   case'keys':showKeys();break;
   case'remopen':remOpen();break;
+  case'restopen':restOpen();break;
+  case'restpick':restPick(b.dataset.rid);break;
+  case'restitem':restApply(b.dataset.c,b.dataset.id);break;
   case'remsend':remSend();break;
   case'layout':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();toggleLayout();break;
   case'zoom':calZoom(+b.dataset.z);break;
