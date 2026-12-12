@@ -342,6 +342,41 @@ def _(c):
     assert 'Rien de manquant' in pg.inner_text('#sheet')
     assert not errs, errs; ctx.close()
 
+@test('12/12 : doublons de routine : on garde la tâche modifiée en dernier, ses sous-tâches (« laver vitres ») ne se perdent jamais')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const d=today();S.recurring.push({id:'RM',title:'Ménage',rule:'daily',from:d,skip:[],kind:'task'});
+      S.tasks=S.tasks.filter(t=>t.day!==d);
+      S.tasks.push(mk({id:'gr-RM-'+d,title:'Ménage',day:d,recurId:'RM',subtasks:[{id:'a',t:'Sols',d:false},{id:'b',t:'Poussière',d:false}]}));
+      S.tasks.push(mk({id:'zz-user',title:'Ménage',day:d,recurId:'RM',uu:Date.now(),subtasks:[{id:'a2',t:'Sols',d:false},{id:'b2',t:'Poussière',d:false},{id:'c2',t:'Laver vitres',d:false}]}));
+      dedupGen();const k=S.tasks.filter(t=>t.recurId==='RM'&&t.day===d);return [k.length,k[0].id,k[0].subtasks.map(s=>s.t)]}""")
+    assert r[0] == 1 and r[1] == 'zz-user' and 'Laver vitres' in r[2], r
+    # même si l'autre est gardée (ex. cochée), la sous-tâche ajoutée passe dedans
+    r = pg.evaluate("""()=>{const d=today();S.tasks=S.tasks.filter(t=>t.recurId!=='RM');
+      S.tasks.push(mk({id:'gr-RM-'+d,title:'Ménage',day:d,recurId:'RM',subtasks:[{id:'a',t:'Sols',d:true},{id:'b',t:'Poussière',d:false}]}));
+      S.tasks.push(mk({id:'zz-user',title:'Ménage',day:d,recurId:'RM',uu:Date.now(),subtasks:[{id:'a2',t:'Sols',d:false},{id:'c2',t:'Laver vitres',d:false}]}));
+      dedupGen();const k=S.tasks.filter(t=>t.recurId==='RM'&&t.day===d);return [k.length,k[0].id,k[0].subtasks.map(s=>s.t)]}""")
+    assert r[0] == 1 and 'Laver vitres' in r[2], r
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : routine : changer son rythme ne supprime pas une occurrence que tu as déplacée / personnalisée (cas « Ménage » du samedi au dimanche)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const t0=today();S.tasks=S.tasks.filter(t=>!t.recurId);S.recurring=[];
+      const dow=parseYmd(addDays(t0,2)).getDay();
+      S.recurring.push({id:'RM',title:'Ménage',rule:'weekly',dow,from:t0,skip:[],kind:'task',subs:['Sols','Poussière'],est:60});
+      genRecurring();const sat=addDays(t0,2),sun=addDays(t0,3);
+      let t=S.tasks.find(x=>x.recurId==='RM'&&x.day===sat);if(!t)return 'pas généré';
+      t.subtasks.push({id:'v',t:'Laver vitres',d:false});moveTask(t.id,sun,true);
+      const id=t.id;
+      // le rythme de la routine change (ex. un autre jour) : l'occurrence déplacée et complétée doit survivre
+      recUpdate(S.recurring.find(x=>x.id==='RM'),'dow',(dow+3)%7);
+      const k=S.tasks.find(x=>x.id===id);return k?[k.day===sun,k.subtasks.map(s=>s.t)]:'SUPPRIMÉE'}""")
+    assert r != 'SUPPRIMÉE' and r[0] is True and 'Laver vitres' in r[1], r
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
