@@ -29,9 +29,9 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator
 (function(){const r=document.documentElement,K='diem.sidew',set=w=>{w=Math.max(240,Math.min(Math.round(innerWidth*0.6),w));r.style.setProperty('--sidew',w+'px');r.style.setProperty('--sidewr',w+'px');return w};
  const v=+lsGet(K);if(v)set(v);
  document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.sidegrip');if(!g)return;e.preventDefault();g.setPointerCapture(e.pointerId);document.body.classList.add('sizing');
-  const MINW=240,mv=ev=>{const w=innerWidth-ev.clientX;document.body.classList.toggle('sidecollapse',w<MINW);set(w)},w0=+lsGet(K)||0,up=ev=>{g.removeEventListener('pointermove',mv);g.removeEventListener('pointerup',up);document.body.classList.remove('sizing','sidecollapse');const w=innerWidth-ev.clientX;
+  const MINW=240,mv=ev=>{const w=innerWidth-ev.clientX;document.body.classList.toggle('sidecollapse',w<MINW);set(w)},up=ev=>{g.removeEventListener('pointermove',mv);g.removeEventListener('pointerup',up);document.body.classList.remove('sizing','sidecollapse');const w=innerWidth-ev.clientX;
    // glissé sous la taille minimale : le volet se replie (on garde la largeur d'avant pour sa réouverture)
-   if(w<MINW){if(w0)set(w0);else{r.style.removeProperty('--sidew');r.style.removeProperty('--sidewr')}lsSet('diem.pside','hide');applyPanes();if(typeof render==='function')render();return}
+   if(w<MINW){lsSet(K,String(set(MINW)));lsSet('diem.pside','hide');applyPanes();if(typeof render==='function')render();return}
    lsSet(K,String(set(w)))};
   g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up)});
  document.addEventListener('dblclick',e=>{if(e.target.closest&&e.target.closest('.sidegrip')){r.style.removeProperty('--sidew');lsDel(K)}});

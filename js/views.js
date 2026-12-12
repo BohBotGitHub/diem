@@ -232,17 +232,35 @@ const daysBetween=(a,b)=>Math.round((+parseYmd(b)-+parseYmd(a))/864e5);
 // Plusieurs jours s'adapte à la hauteur de l'écran : les colonnes défilent chacune, la page ne s'allonge plus
 function multiFit(){const w=document.querySelector('#main .week.multi');if(!w)return;document.documentElement.style.setProperty('--multih',Math.max(260,innerHeight-w.getBoundingClientRect().top-(parseFloat(getComputedStyle(document.querySelector('#main')).paddingBottom)||0)-6)+'px')}
 addEventListener('resize',()=>{try{multiFit()}catch(e){}});
+// l'agenda suit les jours défilés : le jour choisi devient la première colonne visible (une fois le défilement posé)
+let mSyncT=0;
+function mSync(w){
+ if(!w.isConnected||!multiOn()||!$('#modal').classList.contains('hidden'))return;
+ const c0=w.querySelector('.wcol');if(!c0)return;
+ const cw=c0.getBoundingClientRect().width+8;if(Math.abs(w.scrollLeft-(window.__plL||0))<cw/2)return;   // pas de vrai défilement : rien à suivre
+ // un choix de jour fait à l'instant (clic, tâche ouverte, qui fait défiler jusqu'à elle) n'est pas écrasé par le défilement
+ if(Date.now()-(window.__pickAt||0)<900){window.__plL=w.scrollLeft;return}
+ const i=Math.round((w.scrollLeft-(c0.offsetLeft-w.offsetLeft))/cw),c=w.querySelectorAll('.wcol')[Math.max(0,i)];
+ if(!c||!c.dataset.day||c.dataset.day===cur)return;
+ cur=c.dataset.day;window.__mcur=cur;render()}
 function mScroll(){
  const w=this;window.__wkL=w.scrollLeft;
  const c0=w.querySelector('.wcol');if(!c0||w.__mb)return;
+ clearTimeout(mSyncT);{const c1=cur;mSyncT=setTimeout(()=>{if(cur===c1)mSync(w)},180)}
  const cw=c0.getBoundingClientRect().width+8,left=w.scrollLeft,right=w.scrollWidth-left-w.clientWidth;
  if(left<cw*2){const i=Math.round(left/cw),c=w.querySelectorAll('.wcol')[i];if(c){window.__mAnc={day:c.dataset.day,off:c.offsetLeft-w.offsetLeft-left};mFrom=addDays(mFrom,-14);render()}}
  else if(right<cw*2){mTo=addDays(mTo,14);render()}
 }
+// zoom : nombre de jours visibles (2 à 7). Par défaut selon la largeur ; les boutons − / + le fixent, gardé sur cet appareil
+const mAuto=()=>Math.max(2,Math.min(5,Math.floor(($('#main').clientWidth||innerWidth)/300)));
+const mCols=()=>{const z=+lsGet('diem.mzoom');return z>=2&&z<=7?z:mAuto()};
+const mzoomBtns=()=>{const n=mCols(),ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6${p?'M11 8v6':''}"/></svg>`;
+ return `<button class="multibtn" data-act="mzoom" data-d="-1" ${n<=2?'disabled':''} aria-label="Voir moins de jours" title="Voir moins de jours (${n} affichés)">${ic(0)}</button><button class="multibtn" data-act="mzoom" data-d="1" ${n>=7?'disabled':''} aria-label="Voir plus de jours" title="Voir plus de jours (${n} affichés)">${ic(1)}</button>`};
+function mZoom(d){const n=Math.max(2,Math.min(7,mCols()+d));lsSet('diem.mzoom',String(n));window.__mcur=null;render()}
 function viewMulti(){
- const days=mWindow(),t0=today(),mn=Math.max(2,Math.min(5,Math.floor(($('#main').clientWidth||innerWidth)/300)));
+ const days=mWindow(),t0=today(),mn=mCols();
  const title=cap1(fmtDay(cur,{month:'long',year:'numeric'}));
- return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
+ return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${mzoomBtns()}${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
  <div class="week multi" style="--mn:${mn}">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d),P=dayPvr(d),lbl=d===t0?'Aujourd’hui':d===addDays(t0,1)?'Demain':cap1(fmtDay(d,{weekday:'short',day:'numeric'}))+(d.slice(8)==='01'?' '+fmtDay(d,{month:'short'}):'');return `<div class="wcol${d===t0?' today':''}${d===cur?' sel':''}" data-day="${d}">
   <h3>${lbl}<small class="${L.over>0?'':'mute'}${P.real>=1?' wpvr':''}" title="${P.real>=1?'Réel / prévu : '+esc(pvrLine(d)):'Prévu'}">${P.real>=1?fmtMin(P.real)+' / ':''}${fmtMin(L.task)}</small></h3>
   ${addForm(d,'+ Tâche')}
@@ -666,7 +684,7 @@ function addSheetHtml(){
  </div>
  <div class="mfoot"><small class="mute">Entrée : ajouter · Maj + Entrée : ajouter et continuer</small><span class="sp"></span>${SR?`<button class="ghost" data-act="addictate" aria-label="Dicter">${rec?'■':ico('mic')}<span class="lg"> ${rec?'Arrêter':'Dicter'}</span></button>`:''}<button class="genie" data-act="adgenie" title="Le Génie transforme ton texte en plan (tâches, projet, routines) · G">${LAMP_SVG}<span>Génie</span></button><button class="pri" data-act="adok">Ajouter</button></div></div>`}
 // pendant la frappe : ce qui existe déjà (pour éviter les doublons) et les écrans du même nom
-const AD_VIEWS=[['today','Aujourd’hui'],['backlog','Plus tard'],['habits','Habitudes'],['projects','Projets'],['tree','Arbre'],['stats','Statistiques'],['settings','Réglages']];
+const AD_VIEWS=[['today','Aujourd’hui'],['habits','Habitudes'],['projects','Projets'],['backlog','Plus tard'],['stats','Statistiques'],['tree','Arbre'],['settings','Réglages']];
 function adMatches(txt){const q=norm(parseQuick(txt||'').title||'').trim();if(q.length<3)return '';
  const W=q.split(/\s+/).filter(w=>w.length>2);const hits=S.tasks.filter(t=>!t.done&&W.length&&W.every(w=>norm(t.title).includes(w))).slice(0,4);
  const vs=AD_VIEWS.filter(([,l])=>norm(l).startsWith(q)).slice(0,2);
@@ -695,11 +713,14 @@ function moreMenu(){
   ${it('data-act="morego"','data-v="rit-shutdown"','moon','Clôturer la journée')}
   ${it('data-act="morego"','data-v="rit-week"','cal','Ma semaine (planifier ou revoir)')}
   ${it('data-act="morego"','data-v="habits"','hb-spark','Habitudes')}
-  ${it('data-act="morego"','data-v="stats"','target','Statistiques')}
   ${it('data-act="morego"','data-v="projects"','folder','Projets')}
+  ${it('data-act="morego"','data-v="backlog"','list','Plus tard')}
+  ${it('data-act="morego"','data-v="stats"','target','Statistiques')}
   ${it('data-act="morego"','data-v="tree"','tree','Arbre')}
   ${it('data-act="morego"','data-v="settings"','gear','Réglages')}
   ${it('data-act="palopen"','','search','Ajouter ou chercher')}
+  ${it('data-act="remopen"','','chat','Remarques')}
+  ${it('data-act="hardrefresh"','','refresh','Actualiser')}
  </div></div>`)}
 
 /* ---------- suggestions sous « Ajouter une tâche » (v3.0) : calculées sur l'appareil, sans le Génie ni aucun token ---------- */
