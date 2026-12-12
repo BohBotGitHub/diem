@@ -191,7 +191,7 @@ function recUpdate(r,k,v){
  else if(k==='dow')r.dow=+v;else if(k==='pos')r.pos=v;else if(k==='n')r.n=recN({rule:r.rule,n:+v});else if(k==='dom')r.dom=Math.max(1,Math.min(31,+v||1));
  else if(k==='rule'){const was=r.rule;r.rule=v;if(v==='weekly'&&r.dow==null)r.dow=parseYmd(today()).getDay();if(v==='monthly'&&!r.dom)r.dom=parseYmd(today()).getDate();if(RECN[v])r.n=recN(r);if(was!==v&&(v==='everyN'||v==='nweek'))r.from=today()}
  // les occurrences à venir suivent la routine : nouveau rythme (celles qui ne tombent plus un jour prévu disparaissent), nouveaux réglages
- if(rhythm){const t0=today();S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0&&!matches(r,t.day)))}
+ if(rhythm){const t0=today();S.tasks=S.tasks.filter(t=>!(t.recurId===r.id&&!t.done&&t.day&&t.day>t0&&!matches(r,t.day)&&recPristine(t)))}
  if(k==='title'||TPL_KEYS.includes(k))tplPush(r,[k],old);
  genRecurring();
 }

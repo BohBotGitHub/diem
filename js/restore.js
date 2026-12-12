@@ -3,6 +3,7 @@
 const REST_COLS=[['tasks','Tâche'],['recurring','Routine'],['habits','Habitude'],['projects','Projet'],['templates','Modèle'],['objectives','Objectif']];
 let rest={revs:null,cur:null,items:[],q:'',busy:'',err:''};
 const restTitle=(c,x)=>x.title||x.name||x.t||'(sans titre)';
+const restSig=x=>{const {u,uu,rf,rfAt,...r}=x;return JSON.stringify(r)};
 const restSubs=x=>(x.subtasks||x.subs||[]).length;
 async function restFileId(){const q=encodeURIComponent("name='journee.json'");const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`)).json();return l.files&&l.files[0]&&l.files[0].id}
 async function restOpen(){rest={revs:null,cur:null,items:[],q:'',busy:'Lecture des anciennes versions…',err:''};restRender();
@@ -16,7 +17,8 @@ async function restPick(rid){rest.busy='Lecture de cette version…';rest.cur=ri
   const items=[];
   for(const [c,lab] of REST_COLS)for(const x of old[c]||[]){const now=(S[c]||[]).find(y=>y.id===x.id);
    if(!now)items.push({c,lab,x,why:'absente maintenant'});
-   else if(restSubs(x)>restSubs(now))items.push({c,lab,x,why:`version plus complète (${restSubs(x)} sous-tâches, ${restSubs(now)} maintenant)`,repl:true})}
+   else if(restSubs(x)>restSubs(now))items.push({c,lab,x,why:`version plus complète (${restSubs(x)} sous-tâches, ${restSubs(now)} maintenant)`,repl:true})
+   else if(c!=='tasks'&&restSig(x)!==restSig(now))items.push({c,lab,x,why:'réglée autrement dans cette version (nom, sous-tâches, rythme, durée…)',repl:true})}
   rest.items=items;rest.busy=''}
  catch(e){rest.busy='';rest.err=e.message}
  restRender()}

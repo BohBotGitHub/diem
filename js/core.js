@@ -397,18 +397,27 @@ function genId(k,src,day){const id='g'+k+'-'+src+'-'+day;return T(id)?uid():id}
 // une seule tâche par routine, tâche récurrente ou habitude et par jour (doublons venus d'un autre appareil ou d'un report) :
 // on garde la plus avancée (faite, en cours, sous-tâches cochées, temps passé), sinon toujours la même (numéro le plus petit)
 const genKey=t=>!t.day?null:t.habitId?'h|'+t.habitId+'|'+t.day:t.recurId?'r|'+t.recurId+'|'+t.day:null;
-function genRank(t){return [t.done?1:0,S.running&&S.running.taskId===t.id?1:0,(t.subtasks||[]).filter(s=>s.d).length,t.actual||0]}
+// 12/12 : à égalité, on garde la tâche que Jonathan a modifiée en dernier (et celle qui a le plus de sous-tâches), jamais « la plus petite id » au hasard
+// 12/12 : une occurrence que Jonathan a touchée (déplacée, sous-tâche ajoutée, durée changée…) n'est JAMAIS supprimée quand le rythme de sa routine change :
+// seules disparaissent celles qui sont restées telles que Diem les a créées, sur leur jour d'origine
+function recPristine(t){if(t.uu)return false;const m=/^gr-.+-(\d{4}-\d{2}-\d{2})$/.exec(t.id||'');if(m&&m[1]!==t.day)return false;return !(t.subtasks||[]).some(x=>x.d)}
+function genRank(t){return [t.done?1:0,S.running&&S.running.taskId===t.id?1:0,(t.subtasks||[]).filter(s=>s.d).length,t.actual||0,(t.subtasks||[]).length,t.uu||0]}
 function dedupGen(){const keep=new Map(),drop=[];
  for(const t of S.tasks){const k=genKey(t);if(!k)continue;const o=keep.get(k);if(!o){keep.set(k,t);continue}
   const a=genRank(t),b=genRank(o);let c=0;for(let i=0;i<a.length&&!c;i++)c=a[i]-b[i];if(!c)c=t.id<o.id?1:-1;
   if(c>0){drop.push(o);keep.set(k,t)}else drop.push(t)}
  if(!drop.length)return false;
+ // rien ne se perd : les sous-tâches et notes des doublons écartés passent dans la tâche gardée
+ for(const t of drop){const kp=keep.get(genKey(t));if(!kp||kp===t)continue;kp.subtasks=kp.subtasks||[];
+  const have=new Set(kp.subtasks.map(x=>norm(x.t||x.title||'').trim()));
+  for(const x of t.subtasks||[]){const n=norm(x.t||x.title||'').trim();if(n&&!have.has(n)){kp.subtasks.push(x);have.add(n)}}
+  if(t.notes&&!(kp.notes||'').includes(t.notes))kp.notes=((kp.notes||'')+(kp.notes?'\n':'')+t.notes)}
  for(const t of drop)if(t.block)clearBlock(t,true);
  S.tasks=S.tasks.filter(t=>!drop.includes(t));return true}
 function setRecur(t,rule,o){
  let r=t.recurId&&S.recurring.find(x=>x.id===t.recurId);
  if(!rule){
-  if(r){S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day&&x.day>(t.day||today())))}
+  if(r){S.recurring=S.recurring.filter(x=>x!==r);S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day&&x.day>(t.day||today())&&recPristine(x)))}
   t.recurId=null;return;
  }
  if(!t.day)t.day=today();
@@ -416,7 +425,7 @@ function setRecur(t,rule,o){
  if(!r){r=Object.assign({id:uid(),title:t.title},tplFrom(t),{from:t.day,skip:[],kind:'task'});S.recurring.push(r);t.recurId=r.id}
  const b=parseYmd(t.day);if(r.rule!==rule&&(rule==='everyN'||rule==='nweek'))r.from=t.day;r.rule=rule;r.dow=b.getDay();r.dom=b.getDate();
  if(RECN[rule])r.n=recN({rule,n:(o&&o.n)||r.n});if(o&&o.dom)r.dom=o.dom;
- S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day>t.day&&!matches(r,x.day)));
+ S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done&&x.day>t.day&&!matches(r,x.day)&&recPristine(x)));
  genRecurring();
 }
 
