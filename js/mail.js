@@ -90,3 +90,23 @@ async function mailWatch(){
  save();render();
 }
 setTimeout(mailWatch,4000);setInterval(mailWatch,30*60000);
+
+/* ---------- onglet « Mails » du volet de droite : tes non-lus (jamais enregistrés) + le Génie propose des tâches ---------- */
+let mailList=null,mailLoading=false,mailErr='';
+const mailNeedLoad=()=>mailOn()&&mailList===null&&!mailLoading;
+async function mailLoad(force){
+ if(!mailOn()||mailLoading)return;
+ mailLoading=true;if(force)mailList=null;renderSide();
+ try{const r=await unreadMails();mailList=r.all;mailErr=r.errs.join(' ; ')}catch(e){mailList=[];mailErr=e.message}
+ finally{mailLoading=false;renderSide()}
+}
+const mailAgo=d=>{const t=Date.parse(d);return isNaN(t)?'':fmtDay(new Date(t).toISOString().slice(0,10),{day:'numeric',month:'short'})};
+function viewMail(){
+ if(!mailOn())return `<div class="sinfo"><b>Tes mails</b><span>Autorise la lecture (lecture seule) pour voir tes mails non lus ici et laisser le Génie en tirer des tâches. Rien n’est enregistré : seules les tâches que tu acceptes restent.</span><span><button class="sm" data-act="mailallow" data-k="g">Autoriser Gmail</button></span><span class="mute" style="font-size:12px">Gmail doit d’abord être activé dans la console Google Cloud (voir Réglages › Réglages avancés › Trier mes mails).</span></div>`;
+ const last=(()=>{for(let i=S.chat.length-1;i>=0;i--)if(S.chat[i].mail&&S.chat[i].role==='assistant')return i;return -1})(),m=last>=0?S.chat[last]:null,items=m?propItems(m.prop):[],ap=(m&&m.applied)||{};
+ const props=m?`<div class="msg a">${esc(m.text)}${items.length?`<div class="prop">${items.map(it=>`<div class="pitem${ap[it.k]?' ok':''}"><div>${esc(it.label)}${it.reason?`<small class="mute">${esc(it.reason)}</small>`:''}</div>${ap[it.k]?'<small>Fait</small>':`<button class="sm pri" data-act="aiapply" data-m="${last}" data-k="${it.k}">Appliquer</button>`}</div>`).join('')}${items.filter(it=>!ap[it.k]).length>1?`<button class="sm" data-act="aiapplyall" data-m="${last}">Tout appliquer</button>`:''}</div>`:''}</div>`:'';
+ return `<div class="mailtab"><div class="row" style="padding:10px 14px;gap:8px;flex-wrap:wrap"><b>Non lus${mailList?` (${mailList.length})`:''}</b><span class="sp"></span><button class="sm ghost" data-act="mailload" title="Actualiser" aria-label="Actualiser">${ico('refresh')}</button>${aiOn()?`<button class="genie" data-act="mailsort" ${aiBusy||mailLoading?'disabled':''} title="Le Génie propose des tâches d’après tes mails">${LAMP_SVG}<span>Proposer des tâches</span></button>`:'<span class="mute" style="font-size:12px">Clé du Génie requise pour proposer des tâches</span>'}</div>
+ ${aiBusy?`<div class="thinking gthink">${LAMP_SVG}Le Génie réfléchit…</div>`:''}${props}
+ ${mailLoading?'<div class="sinfo"><span>Lecture de tes mails…</span></div>':mailErr&&!(mailList||[]).length?`<div class="sinfo"><span>${esc(mailErr)}</span></div>`:''}
+ <div class="list" style="padding:0 14px 14px">${(mailList||[]).map((x,i)=>`<div class="pitem"><div><b>${esc(x.subject||'(sans objet)')}</b><small class="mute">${esc((x.from||'').replace(/<.*>/,'').trim())} · ${esc(mailAgo(x.date))}${x.snippet?' · '+esc(x.snippet.slice(0,90)):''}</small></div><button class="sm" data-act="mailtask" data-i="${i}" title="Créer une tâche d’après ce mail" aria-label="Créer une tâche">${ico('plus')}</button></div>`).join('')||(mailLoading||mailList===null?'':'<div class="sinfo"><span>Aucun mail non lu ces 14 derniers jours.</span></div>')}</div></div>`;
+}

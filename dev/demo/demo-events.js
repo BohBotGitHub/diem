@@ -43,3 +43,12 @@
  addEventListener('pointerup',ping,true);addEventListener('keyup',ping,true);
  bc.onmessage=e=>{if(Date.now()-last<3000)return;last=Date.now();try{if(e.data&&e.data.view)sessionStorage.setItem('dsv',e.data.view)}catch(x){}setTimeout(()=>location.reload(),150)};
 })();
+
+// démo : faux mails non lus (fictifs) pour l'onglet « Mails » ; aucune lecture réelle
+(function(){
+ window.mailOn=()=>true;
+ window.unreadMails=async()=>({errs:[],all:[
+  {src:'Gmail',from:'Point Relais <noreply@relais.example>',subject:'Votre colis vous attend jusqu’à samedi',date:new Date().toISOString(),snippet:'Texte fictif : votre colis est disponible au point relais.'},
+  {src:'Gmail',from:'Alice Exemple <alice@example.com>',subject:'Tu viens samedi ?',date:new Date().toISOString(),snippet:'Texte fictif : on organise un déjeuner, dis-moi si tu viens.'},
+  {src:'Gmail',from:'Comptabilité <compta@exemple.test>',subject:'Facture à régler avant vendredi',date:new Date().toISOString(),snippet:'Texte fictif : merci de régler la facture jointe.'}]});
+})();

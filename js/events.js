@@ -111,6 +111,8 @@ document.addEventListener('click',async e=>{
   case'tvaddpil':{const n={id:uid(),name:'Nouveau pilier',color:'#888780',lvl:0,parent:null,o:pillars().length};S.channels.push(n);treeColors();save();treeSel=n.id;render();break}
   case'nodedelask':closeModal();nodeDelAsk(id);break;
   case'mailsort':mailSort();break;
+  case'mailload':mailLoad(true);break;
+  case'mailtask':{const m=(mailList||[])[+b.dataset.i];if(m){openAdd(cur);ad.title=(m.subject||'').slice(0,120);renderAdd(true)}break}
   case'mailallow':mailAllow(b.dataset.k);break;
   case'mailstop':mailStop(b.dataset.k);break;
   case'inboxallow':inboxAllow();break;

@@ -4,8 +4,7 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['12/12 · Planifier sa journée (4 étapes)','Touche « Planifier » en haut d’Aujourd’hui : le rituel du matin a maintenant 4 étapes. 1) Choisir : ce que tu veux faire aujourd’hui, avec le nombre de rendez-vous. 2) Ce qui peut attendre : règle la durée de chaque tâche, vois la jauge de charge, reporte ce qui ne tiendra pas (Demain, Plus tard). 3) Organiser : change l’ordre avec les flèches (tout en haut, monter, descendre, tout en bas) et l’heure de chaque tâche ; Diem place le reste dans tes créneaux libres. 4) Prêt : ton intention du jour.','today'],
-  ['12/12 · Boutons du Génie','1) Tous les boutons du Génie portent la lampe (Maintenant, Organiser, Préparer, Je bloque, Trier, Plan d’attaque, Ajuster, Demander au Génie, Affiner). 2) « Le Génie prépare ma journée » a disparu de l’écran Choisir (les idées sont sous « Ajouter »). 3) « Préparer » n’apparaît plus dans la fiche d’une tâche qui a déjà des sous-tâches. 4) « Répartir » (Plusieurs jours, Ta semaine) n’apparaît que si un jour dépasse sa capacité. Les réponses du Génie ne sont pas testables dans la démo (pas de clé).','today']
+  ['12/12 · Onglet Mails du volet de droite','Ouvre le volet de droite : un nouvel onglet « Mails » à côté de Génie. Il liste les mails non lus (ici trois faux mails de démonstration) ; le « + » d’un mail ouvre l’ajout d’une tâche avec son titre ; le bouton lampe « Proposer des tâches » demande au Génie des tâches d’après les mails (pas de clé dans la démo, donc pas de réponse). L’ancien bouton « Trier mes mails » a quitté l’onglet Génie, qui garde la conversation et les arrivées de Claude. Sur le vrai Diem, l’onglet demande d’abord « Autoriser Gmail » (lecture seule).','mail']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -35,7 +34,7 @@
   if(k==='habits')document.querySelector('#nav [data-view="habits"]').click();
   if(k==='projects')document.querySelector('#nav [data-view="projects"]').click();
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
-  if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
+  if(k==='mail'){sideTab='mail';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
   if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}

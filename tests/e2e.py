@@ -1818,6 +1818,7 @@ def _(c):
         u = route.request.url
         if '/messages?' in u:
             return route.fulfill(status=200, content_type='application/json', body=json.dumps({'messages': [{'id': 'm1'}, {'id': 'm2'}]}))
+        if '/labels/' in u: return route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': 'INBOX', 'messagesUnread': 3}))
         mid = u.split('/messages/')[1].split('?')[0]
         data = {'m1': ('Point Relais <noreply@relais.example>', 'Votre colis vous attend jusqu’au 30/11'), 'm2': ('Alice Exemple <alice@example.com>', 'Tu viens samedi ?')}[mid]
         route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': mid, 'snippet': 'Texte fictif', 'payload': {'headers': [{'name': 'From', 'value': data[0]}, {'name': 'Subject', 'value': data[1]}, {'name': 'Date', 'value': 'Wed, 25 Nov 2026 08:00:00 +0100'}]}}))
@@ -1825,17 +1826,23 @@ def _(c):
         seen['body'] = route.request.post_data; return claude_route(route)
     # sans accès Gmail : pas de bouton
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
-    pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
-    assert pg.locator('#side [data-act="mailsort"]').count() == 0
+    pg.evaluate("()=>{sideTab='mail';renderSide()}"); tick(pg, 100)
+    assert pg.locator('#side [data-act="mailsort"]').count() == 0 and pg.locator('#side [data-act="mailallow"]').count() == 1, 'onglet Mails sans accès : seulement Autoriser'
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
-    assert pg.locator('[data-act="mailallow"][data-k="g"]').count() == 1
+    assert pg.locator('#main [data-act="mailallow"][data-k="g"]').count() == 1
     ctx.close()
     # avec accès Gmail
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.readonly'")
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.route('https://gmail.googleapis.com/**', gmail); pg.unroute('https://api.anthropic.com/**'); pg.route('https://api.anthropic.com/**', claude)
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
+    assert pg.locator('#side [data-act="mailsort"]').count() == 0, 'Trier mes mails vit dans l’onglet Mails, pas dans Génie'
+    pg.evaluate("()=>{sideTab='mail';renderSide()}"); pg.wait_for_timeout(600); tick(pg, 200)
+    assert pg.locator('#side .mailtab .pitem').count() == 2, 'les deux non-lus sont listés'
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
+    pg.click('#side [data-act="mailtask"] >> nth=0'); tick(pg, 150)
+    assert 'colis' in pg.input_value('[data-adtitle]').lower(), 'le titre du mail préremplit l’ajout'
+    pg.keyboard.press('Escape'); tick(pg, 100)
     n0 = st(pg, "S.tasks.length")
     pg.click('#side [data-act="mailsort"]'); pg.wait_for_timeout(600); tick(pg, 200)
     assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' in seen['body']
