@@ -4,20 +4,14 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['10/12 · Catégories supprimées : elles ne reviennent plus','Corrigé à la source : une catégorie que tu as supprimée (natation, mobilité…) n’est plus jamais recréée toute seule. Si elles sont revenues chez toi, supprime-les une dernière fois : elles ne reviendront plus. (Rien à voir dans la démo.)',''],
-  ['10/12 · « Dans 2 jours »','Le menu « Autre jour » (et la sélection multiple) propose « Dans 2 jours » à la place de « Dans 3 jours ». « Montrer » ouvre le menu de la première tâche.','jour2'],
-  ['10/12 · Indisponibilités récurrentes : une tuile de travail','Dans l’agenda, « Cours de piano » (12 h–13 h) se comporte comme une tuile de travail, sans fenêtre : un clic l’active ou la désactive, tu la glisses, et ses poignées (haut et bas) changent l’heure, pour ce jour seulement. Double-clic : heures habituelles.','cal'],
-  ['10/12 · « Lire mes mails » devient une suggestion','Diem n’ajoute plus aucune tâche tout seul. Quand beaucoup de mails s’accumulent, il propose « + Lire mes mails » ; la tâche n’est créée que si tu la prends. (Dans la vraie appli, avec Gmail autorisé.)',''],
-  ['10/12 · Glisser une sous-tâche par son nom','Dans la fiche d’une tâche, une sous-tâche se glisse (réordonner, autre tâche) en la saisissant par son nom, plus seulement par la poignée.','fiche'],
-  ['10/12 · Mac : clic maintenu = glisser, plus de pop-up','À la souris ou au trackpad, maintenir le clic sur une tâche ou une sous-tâche ne fait plus ouvrir de menu : on glisse. Le menu reste sur le clic droit (ou deux doigts). Au téléphone, rien ne change.','today'],
-  ['10/12 · Téléphone : barre du haut épurée','Choisis « Téléphone » en haut à gauche : la barre version / actualiser / Maintenant / Génie est plus légère, sans cadre, ne chevauche plus la barre des jours, et le bouton Agenda en est retiré.','today'],
-  ['10/12 · Focus : plus de « Tout terminer »','La grosse case du focus termine toute la tâche ; une sous-tâche se coche dans sa propre ligne. « Montrer » lance le focus.','focusone'],
-  ['10/12 · L’épingle fixe ou libère l’heure','« Libérer l’heure » disparaît : l’icône d’épingle est le bouton, dans la fiche et sur les tuiles. Colorée = heure fixée.','pin'],
-  ['10/12 · Plusieurs jours : le jour choisi ressort','Le jour sélectionné a un cadre fort, un fond clair et son titre en couleur ; les autres s’effacent un peu. « Revenir à aujourd’hui » devient « Aujourd’hui ».','multi'],
-  ['10/12 · Routines et tâches récurrentes : une seule chose','Une seule liste « Tâches récurrentes », un bouton « Nouvelle tâche récurrente », une fiche avec ses sous-tâches. Le mot « routine » disparaît. Tes données ne changent pas.','habits'],
-  ['10/12 · Rituels : express supprimé, étape « Demain »','Le rituel express n’existe plus. Le rituel du soir a une 2e étape « Demain » : charge, tâches de demain, ajout depuis Plus tard (comme « Planifier demain » de Sunsama). « Montrer » ouvre le rituel du soir : « Préparer demain ».','shutdown'],
-  ['10/12 · Temps réel par sous-tâche','Dans l’agenda, les blocs « réel » se détaillent « Tâche › sous-tâche » (ex. « Préparer le sac de régie › Câbles et adaptateurs »), et la fiche montre le temps passé à côté de chaque sous-tâche.','cal']
-];
+  ['12/12 · Pauses automatiques plus intelligentes','Le placement automatique fait des paquets : pas de pause au milieu d’une série dans le même domaine (ou de toutes petites tâches), une pause quand on change de domaine ou après un long moment de travail. Sa durée suit le travail qui vient d’être fait (5 min minimum). Se règle dans Réglages (« Pause intelligente »).','settings'],
+  ['12/12 · Fenêtre « Remarques »','Un bouton « Remarques » en bas du menu de gauche (et dans Réglages, au téléphone) : tu écris, « Envoyer » dépose ta remarque dans le dossier Google Drive « Diem · remarques », d’où Claude la lit pour la planifier. La première fois, Google te demande d’autoriser l’accès. (Dans la démo, rien n’est envoyé.)',''],
+  ['12/12 · « Habitudes et routines »','La page s’appelle « Habitudes et routines » (menu et titre) ; les anciennes « tâches récurrentes » s’appellent partout « Routines ».','habits'],
+  ['12/12 · Suggestions pour habitudes et projets','Comme pour les routines, Diem propose une idée à la fois sur la page Habitudes et routines et sur la page Projets (tirée de ton historique, sinon une idée simple), à prendre ou à écarter.','habits'],
+  ['12/12 · « Plusieurs jours » tient dans l’écran','La page ne s’allonge plus : elle prend la hauteur de ta fenêtre et chaque colonne défile toute seule.','multi'],
+  ['12/12 · Icônes distinctes','Habitudes et routines = deux flèches en boucle ; Projets = un drapeau (plus de « dossier coché » proche de la case des habitudes).','today'],
+  ['12/12 · Mac : deux doigts de côté = changer de jour','Sur le pavé tactile, glisse à deux doigts vers la gauche (jour suivant) ou la droite (jour précédent) : un jour par geste. Défiler vers le bas ne change rien.','today']
+ ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
  if(MINI){if(BC)BC.onmessage=e=>{if(e.data&&e.data.show)show(e.data.show)};return}
@@ -43,6 +37,7 @@
   if(k==='tree')document.querySelector('#nav [data-view="tree"]').click();
   if(k==='add'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const b=document.querySelector('#main [data-act="addopen"]');if(b)b.click()},100)}
   if(k==='picker'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const c=document.querySelector('#main .chip.pc');if(c)c.click()},150)}
+  if(k==='habits')document.querySelector('#nav [data-view="habits"]').click();
   if(k==='projects')document.querySelector('#nav [data-view="projects"]').click();
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
   if(k==='mail'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
