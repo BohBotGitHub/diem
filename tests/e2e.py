@@ -394,6 +394,41 @@ def _(c):
     assert ids == ['rC', 'rA', 'rB'], ids
     assert not errs, errs; ctx.close()
 
+@test('12/12 : téléphone : menu « Plus » = ordre Projets, Habitudes, Statistiques, Arbre ; Remarques juste au-dessus d’Actualiser ; Remarques s’ouvre')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=390, h=844, clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>moreMenu()"); tick(pg, 150)
+    labs = [x.strip() for x in pg.locator('#sheet .menu button').all_inner_texts()]
+    ords = [labs.index(k) for k in ('Projets', 'Habitudes', 'Statistiques', 'Arbre')]
+    assert ords == sorted(ords), labs
+    assert labs.index('Actualiser') == labs.index('Remarques') + 1, labs
+    pg.click('#sheet [data-act="remopen"]'); tick(pg, 150)
+    assert pg.is_visible('#remtxt'), 'la fenêtre Remarques doit s’ouvrir'
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : menu de gauche (ordinateur) : Aujourd’hui, Projets, Habitudes, Statistiques, Arbre')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    v = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
+    ords = [v.index(k) for k in ('today', 'projects', 'habits', 'stats', 'tree')]
+    assert ords == sorted(ords), v
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : volet de droite fermé par un glissement : rouvert à sa taille minimale (240), même s’il était large avant')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    g = pg.locator('#side .sidegrip').bounding_box()
+    pg.mouse.move(g['x']+4, 400); pg.mouse.down(); pg.mouse.move(g['x']-200, 400, steps=5); pg.mouse.up(); tick(pg, 100)
+    assert pg.locator('#side').bounding_box()['width'] > 450
+    g = pg.locator('#side .sidegrip').bounding_box(); W = pg.viewport_size['width']
+    pg.mouse.move(g['x']+4, 400); pg.mouse.down(); pg.mouse.move(W - 100, 400, steps=5); pg.mouse.up(); tick(pg, 150)
+    assert not pg.locator('#side').is_visible()
+    pg.click('#sidetog'); tick(pg, 150)
+    assert abs(pg.locator('#side').bounding_box()['width'] - 240) < 3, pg.locator('#side').bounding_box()
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -1383,7 +1418,7 @@ def _(c):
     pg.mouse.move(g['x']+4, 400); pg.mouse.down(); pg.mouse.move(W - 225, 400, steps=5); pg.mouse.up(); tick(pg, 150)
     assert not pg.locator('#side').is_visible(), 'replié dès qu’on passe sous la taille minimale'
     pg.click('#sidetog'); tick(pg, 150)
-    assert pg.locator('#side').is_visible() and pg.locator('#side').bounding_box()['width'] > 250
+    assert pg.locator('#side').is_visible() and abs(pg.locator('#side').bounding_box()['width'] - 240) < 3, 'rouvert à la taille minimale'
     assert not errs, errs; ctx.close()
 
 @test('v1.6 : coche d’une tâche future, prochain jour libre, clôture du jour, projets du Génie, multi-sélection, journée entière, horizon')
