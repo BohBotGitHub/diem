@@ -102,7 +102,7 @@ Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des an
 
 - État (en ligne, sur dev, en validation) et plan : doc de référence, `/mnt/project-files/diem/reference/diem-reference.md` (§1 état, §3 plan, §6 historique). Ce fichier ne contient plus ni état ni plan.
 - Règles tokens et modèles : `/mnt/project-files/diem/economie/economie-tokens.md`.
-- Démo (artefact claude.ai `d3133bc8-48ab-40f2-ba0c-f60e40a36b16`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
+- Démo (artefact claude.ai `84115e89-78a6-4c2e-9d05-c338e78aa9c2` (https://claude.ai/artifact/HJt8E3ygyEPmjmhqrvXs1T ; recréée le 12/12 après suppression de l’ancienne ; db déclarée pour la validation ; republier avec publish_files mode replace depuis une copie sous /home/user, puis re-déclarer db si besoin`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
 - Ancienne section « Où en est le plan (4/12) » et billets du 1–4/12 : `dev/archive/CLAUDE-plan-2026-12-04.md`.
 
 - **Statistiques : rendez-vous Google** : `evStatItems` (google.js) ajoute au `allTime` (views.js) chaque rendez-vous passé et occupé (hors « disponible », hors ceux déjà tâche via `evId`, doublons d’agendas écartés), classé par l’agenda du pilier/domaine (`c.cal`), sinon `ruleFor` ; les rendez-vous d’agenda de boulot (`classifyEv`=busy) sont fusionnés par jour en une ligne « Boulot ». Marqués `ev:1` (jamais comptés « terminés » ni dans Par projet). La vue charge ses jours via `ensureRange` (render.js), 12 mois max.
