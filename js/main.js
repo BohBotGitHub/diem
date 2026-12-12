@@ -5,7 +5,7 @@ if(navigator.webdriver)document.documentElement.classList.add('notrans');
 const treePending=ensureTree();
 if(tplToRoutines())save();
 if(typeof unrollOver==='function'&&unrollOver())save();
-genRecurring();
+genRecurring();stamp(true); // ce que Diem génère ou retire seule au démarrage n'est pas un geste de Jonathan (synchro)
 render();
 runFlow(); // les fonctions des autres modules n'existaient pas encore pendant l'initialisation des données
 if(S.running&&T(S.running.taskId))renderRun();

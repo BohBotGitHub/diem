@@ -412,7 +412,7 @@ setInterval(()=>{
   const c=document.querySelector(`[data-live="t-${t.id}"]`);if(c){c.textContent=fmtMin(actualSec(t)/60)+' / '+(t.est?fmtMin(t.est):'—');const g=taskGap(t);c.classList.toggle('over',!!(g&&g.gap>=GAP_OK))}}
  clockTick();pipTick();
  document.querySelectorAll('[data-live="now"]').forEach(nl=>{const n=new Date();nl.style.top=((n.getHours()-calGeom().st)*60+n.getMinutes())/60*PX+'px'});
- if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;if(lastDay<was&&unrollOver())save();genRecurring();render()}
+ if(today()!==lastDay){const was=lastDay;lastDay=today();if(cur===was)cur=lastDay;if(lastDay<was&&unrollOver())save();genRecurring();stamp(true);render()}
 },1000);
 
 // une respiration avant de commencer : le cercle grandit (inspire) puis se resserre (expire), puis s'efface ; ne bloque rien

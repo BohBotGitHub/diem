@@ -117,7 +117,7 @@ async function pushBlock(t){
   }
   if(t.block.gcalId)await gFetch(`/calendars/${blkCal(t)}/events/${encodeURIComponent(t.block.gcalId)}`,{method:'PATCH',body:JSON.stringify(evBody(t))});
   else{const ev=await gFetch(`/calendars/${encodeURIComponent(want)}/events`,{method:'POST',body:JSON.stringify(evBody(t))});if(t.block){t.block.gcalId=ev.id;t.block.cal=want}else gFetch(`/calendars/${encodeURIComponent(want)}/events/${encodeURIComponent(ev.id)}`,{method:'DELETE'}).catch(()=>{})}
-  save();
+  save(true); // le numéro rendu par Google Agenda n'est pas un rangement fait par Jonathan
  }catch(e){toast('Google Agenda : '+e.message)}
  finally{delete gPend[t.id];if(gDirty[t.id]){delete gDirty[t.id];pushBlock(t)}}
 }

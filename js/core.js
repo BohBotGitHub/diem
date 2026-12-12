@@ -49,11 +49,15 @@ let pushT=null,snap=null,syncTried=false;
 const COLL=['tasks','objectives','templates','recurring','channels','projects','habits'],MAPS=['days','weeks'],SCAL=['fixes','dump','evMode','unavail','uaDay','settings','chat','aiUsage','merged','running']; // running : le focus en cours, partagé entre appareils
 function scalJson(k){return JSON.stringify(S[k]===undefined?null:S[k])}
 const AUTOF=['block','order','roll','rf','rfAt','pinned','inbox'];
-function stamp(){
+const placeOf=o=>JSON.stringify(AUTOF.map(f=>o[f]===undefined?null:o[f]));
+// auto = passage fait par Diem toute seule (placement, report, routines) : il ne compte jamais comme un geste de Jonathan
+function stamp(byDiem){
  const now=Date.now(),prev=snap,next={};S.deleted=S.deleted||{};S.su=S.su||{};
  const mark=(k,x)=>{if(x.rfAt&&now-x.rfAt>3000&&prev&&prev[k]!==undefined){const {u:_u,rf:_a,rfAt:_b,...o}=x,{rf:_c,rfAt:_d,...p}=JSON.parse(prev[k]);if(JSON.stringify(o)!==JSON.stringify(p)){delete x.rf;delete x.rfAt}}
-  const {u,uu,...r}=x,j=JSON.stringify(r);next[k]=j;
+  const {u,uu,ou,...r}=x,j=JSON.stringify(r);next[k]=j;
   if(prev?prev[k]!==j:!x.u){x.u=now;
+   // ou = dernier rangement fait par toi (ordre, heure, épingle) : il l'emporte sur un rangement automatique fait ailleurs
+   if(!byDiem&&prev&&prev[k]!==undefined&&!(x.rfAt&&now-x.rfAt<3000)){try{if(placeOf(JSON.parse(prev[k]))!==placeOf(r))x.ou=now}catch(e){}}
    // uu = dernier changement fait par toi (pas par le placement automatique) : c'est lui qui compte face à une suppression
    let auto=false;if(prev&&prev[k]!==undefined){try{const p=JSON.parse(prev[k]),strip=o=>{const c=Object.assign({},o);for(const f of AUTOF)delete c[f];return JSON.stringify(c)};auto=strip(p)===strip(r)}catch(e){}}
    if(x.rfAt&&now-x.rfAt<3000)auto=true; // report automatique du matin
@@ -63,8 +67,10 @@ function stamp(){
  for(const k of SCAL){const j=scalJson(k);next['s:'+k]=j;if(prev&&prev['s:'+k]!==j)S.su[k]=now}
  // réglages horodatés un par un : un appareil qui change un réglage n'écrase plus les autres (ex. la couleur d'accent)
  for(const [k,v] of Object.entries(S.settings||{})){const j=JSON.stringify(v===undefined?null:v);next['st:'+k]=j;if(prev&&prev['st:'+k]!==j)S.su['set.'+k]=now}
- if(prev)for(const k in prev)if(!(k in next)&&COLL.some(c=>k.startsWith(c+':')))S.deleted[k]=now;
+ // une suppression faite par Diem toute seule est notée à part (delAuto) : elle ne l'emporte pas sur une modification faite ailleurs
+ if(prev)for(const k in prev)if(!(k in next)&&COLL.some(c=>k.startsWith(c+':'))){S.deleted[k]=now;if(byDiem){S.delAuto=S.delAuto||{};S.delAuto[k]=now}}
  const lim=now-60*864e5;for(const k in S.deleted)if(S.deleted[k]<lim)delete S.deleted[k];
+ if(S.delAuto)for(const k in S.delAuto)if(!S.deleted[k])delete S.delAuto[k];
  snap=next;
 }
 // braindump et discussion du Génie écrits sur deux appareils : fusion ligne par ligne / message par message, au lieu de « le plus récent écrase l'autre ».
@@ -72,16 +78,62 @@ function stamp(){
 function mergeLines(b,l,r){const B=new Set(b),L=new Set(l),R=new Set(r);const out=l.filter(x=>!(B.has(x)&&!R.has(x)));for(const x of r)if(!L.has(x)&&!B.has(x))out.push(x);return out}
 const dumpLines=s=>(s||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
 const chatKey=m=>(m&&m.at||0)+'|'+(m&&m.role||'');
-const mergeBase=()=>({dump:S.dump||'',chat:(S.chat||[]).map(chatKey)});
+// base = ce sur quoi cet appareil et Drive étaient d'accord à la dernière synchro (chaque élément, sans ses horodatages)
+const bare=x=>{if(!x||typeof x!=='object')return x;const {u,uu,ou,...r}=x;return r};
+const KMAPS=['fixes','evMode','uaDay','merged'];
+function mergeBase(){const items={};
+ for(const c of COLL)for(const x of S[c]||[])items[c+':'+x.id]=bare(x);
+ for(const c of MAPS)for(const [k,v] of Object.entries(S[c]||{}))if(v&&typeof v==='object')items[c+':'+k]=bare(v);
+ for(const k of KMAPS)if(S[k]&&typeof S[k]==='object')items['s:'+k]=S[k];
+ if(Array.isArray(S.unavail))items['s:unavail']=S.unavail;
+ return {dump:S.dump||'',chat:(S.chat||[]).map(chatKey),items}}
+const jeq=(a,b)=>JSON.stringify(a===undefined?null:a)===JSON.stringify(b===undefined?null:b);
+// qui l'emporte en entier (règle d'origine) : le dernier changement fait par toi, sinon le plus récent ; un report automatique fait en retard perd
+function sideWins(x,r){const xu=x.uu||0,ru=r.uu||0,lw=xu!==ru?xu>ru:(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);return {lw:lw!==stale,stale}}
+// listes d'éléments à numéro (sous-tâches, indisponibilités) : ajouts des deux côtés gardés, retraits respectés, même élément fusionné champ par champ
+function mergeById(B,L,R,lw){const ok=a=>Array.isArray(a)&&a.every(s=>s&&typeof s==='object'&&s.id!=null);if(!ok(B)||!ok(L)||!ok(R))return lw?L:R;
+ const ix=a=>new Map(a.map(s=>[s.id,s])),bm=ix(B),lm=ix(L),rm=ix(R),W=lw?L:R,O=lw?R:L,om=lw?rm:lm,wm=lw?lm:rm,out=[];
+ for(const s of W){const o=om.get(s.id),b=bm.get(s.id);if(!o){if(!b)out.push(s);continue}out.push(b?mergeFields(lw?s:o,lw?o:s,b,lw,lw):s)}
+ for(const s of O)if(!wm.has(s.id)&&!bm.has(s.id))out.push(s);
+ return out}
+// tables clé → valeur (catégories retirées, rendez-vous réglés…) : chaque clé changée d'un seul côté est gardée
+function mergeKeys(B,L,R,lw){const out={};for(const k of new Set([...Object.keys(L),...Object.keys(R)])){const lc=!jeq(L[k],B[k]),rc=!jeq(R[k],B[k]),src=lc&&!rc?L:rc&&!lc?R:lw?L:R;if(src[k]!==undefined)out[k]=src[k]}return out}
+// champ par champ : ce qu'un seul appareil a changé depuis la dernière synchro est gardé ; changé des deux côtés, le gagnant décide (pl = gagnant pour le rangement)
+function mergeFields(x,r,b,lw,pl){const out={};
+ for(const f of new Set([...Object.keys(x),...Object.keys(r)])){if(f==='u'||f==='uu'||f==='ou')continue;
+  const lc=!jeq(x[f],b[f]),rc=!jeq(r[f],b[f]);let v;
+  if(lc&&rc&&!jeq(x[f],r[f])&&Array.isArray(x[f])&&Array.isArray(r[f])&&Array.isArray(b[f]))v=mergeById(b[f],x[f],r[f],lw);
+  else v=(lc&&!rc?x:rc&&!lc?r:(AUTOF.includes(f)?pl:lw)?x:r)[f];
+  if(v!==undefined)out[f]=v}
+ // une tâche changée de jour garde tout le rangement (heure, ordre) de l'appareil qui a choisi ce jour
+ if(!jeq(x.day,r.day)){const src=jeq(out.day,x.day)?x:r;for(const f of AUTOF){if(src[f]===undefined)delete out[f];else out[f]=src[f]}}
+ return out}
+function mergeItem(x,r,b,now){const w=sideWins(x,r);
+ if(!b||w.stale||jeq(bare(x),b)||jeq(bare(r),b)||jeq(bare(x),bare(r)))return w.lw?x:r; // un seul côté a changé (ou pas de base) : il gagne en entier
+ const xo=x.ou||0,ro=r.ou||0,out=mergeFields(x,r,b,w.lw,xo!==ro?xo>ro:w.lw);
+ const mx=k=>Math.max(x[k]||0,r[k]||0);if(mx('uu'))out.uu=mx('uu');if(mx('ou'))out.ou=mx('ou');
+ out.u=jeq(out,bare(x))?(x.u||0):jeq(out,bare(r))?(r.u||0):now;return out}
 function mergeState(L,R,base){
  // fusion élément par élément : pour chaque tâche, objectif, jour… la version la plus récente gagne ; les suppressions sont respectées
- const out=Object.assign({},L),del=Object.assign({},L.deleted||{});
+ const out=Object.assign({},L),del=Object.assign({},L.deleted||{}),now=Date.now(),bi=(base&&base.items)||null,B=k=>bi&&bi[k]!==undefined?bi[k]:null;
  for(const [k,v] of Object.entries(R.deleted||{}))del[k]=Math.max(del[k]||0,v);
- for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);if(!r)m.set(x.id,x);else{const xu=x.uu||0,ru=r.uu||0,lw=xu!==ru?xu>ru:(x.u||0)>=(r.u||0),stale=lw?(x.rf!==undefined&&(r.u||0)>x.rf&&!r.rf):(r.rf!==undefined&&(x.u||0)>r.rf&&!x.rf);if(lw!==stale)m.set(x.id,x)}}out[c]=[...m.values()].filter(x=>!((del[c+':'+x.id]||0)>(x.uu||x.u||0)))}
- for(const c of MAPS){out[c]=Object.assign({},R[c]||{});for(const [k,v] of Object.entries(L[c]||{})){const r=out[c][k];if(!r||((v&&v.u)||0)>=((r&&r.u)||0))out[c][k]=v}}
+ const da=Object.assign({},R.delAuto||{},L.delAuto||{});
+ for(const c of COLL){const m=new Map();for(const x of R[c]||[])m.set(x.id,x);for(const x of L[c]||[]){const r=m.get(x.id);m.set(x.id,r?mergeItem(x,r,B(c+':'+x.id),now):x)}
+  out[c]=[...m.values()].map(x=>{const k=c+':'+x.id;if(!((del[k]||0)>(x.uu||x.u||0)))return x;
+   // supprimée automatiquement d'un côté (routine, report) alors qu'elle a été modifiée de l'autre depuis la dernière synchro : la modification gagne
+   const b=B(k);if(da[k]&&b&&!jeq(bare(x),b)){delete del[k];delete da[k];return Object.assign({},x,{uu:now,u:now})}
+   return null}).filter(Boolean)}
+ // ordre d'une journée : le dernier rangement fait à la main l'emporte EN ENTIER sur cette journée (jamais un mélange des deux appareils)
+ {const dou=ts=>{const o={};for(const t of ts||[])if(t.day&&(t.ou||0)>(o[t.day]||0))o[t.day]=t.ou;return o},lo=dou(L.tasks),ro=dou(R.tasks),ix=ts=>new Map((ts||[]).map(t=>[t.id,t])),lm=ix(L.tasks),rm=ix(R.tasks);
+  out.tasks=out.tasks.map(t=>{const a=lo[t.day]||0,b=ro[t.day]||0;if(!t.day||a===b)return t;const s=(a>b?lm:rm).get(t.id);if(!s||s.day!==t.day||s.order===t.order||s.order===undefined)return t;
+   const o2=Object.assign({},t,{order:s.order});o2.u=jeq(bare(o2),bare(s))?(s.u||0):now;return o2})}
+ for(const c of MAPS){out[c]=Object.assign({},R[c]||{});for(const [k,v] of Object.entries(L[c]||{})){const r=out[c][k];if(!r)out[c][k]=v;else if(v&&r&&typeof v==='object'&&typeof r==='object')out[c][k]=mergeItem(v,r,B(c+':'+k),now);else if(((v&&v.u)||0)>=((r&&r.u)||0))out[c][k]=v}}
  out.archive=archUnion(L.archive,R.archive);
  out.su=Object.assign({},L.su||{});
- for(const k of SCAL){const lu=(L.su||{})[k]||0,ru=(R.su||{})[k]||0;if(ru>lu){out[k]=R[k];out.su[k]=ru}}
+ for(const k of SCAL){const lu=(L.su||{})[k]||0,ru=(R.su||{})[k]||0,b=B('s:'+k),obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  // tables et listes changées sur deux appareils depuis la dernière synchro : fusion clé par clé, au lieu de « la plus récente écrase l'autre »
+  if(b&&!jeq(L[k],R[k])&&!jeq(L[k],b)&&!jeq(R[k],b)&&(KMAPS.includes(k)?obj(L[k])&&obj(R[k])&&obj(b):k==='unavail'&&Array.isArray(L[k])&&Array.isArray(R[k]))){out[k]=k==='unavail'?mergeById(b,L[k],R[k],lu>=ru):mergeKeys(b,L[k],R[k],lu>=ru);out.su[k]=now}
+  else if(ru>lu){out[k]=R[k];out.su[k]=ru}}
  // réglages fusionnés réglage par réglage, le plus récent gagne
  {const ls=L.settings||{},rs=R.settings||{},lsu=L.su||{},rsu=R.su||{},st={};
   for(const k of new Set([...Object.keys(ls),...Object.keys(rs)])){const lu=lsu['set.'+k]||0,ru=rsu['set.'+k]||0;
@@ -95,10 +147,11 @@ function mergeState(L,R,base){
     const keep=new Set(mergeLines(base.chat,lk,rk));out.chat=[...all.values()].filter(m=>keep.has(chatKey(m))).sort((a,b)=>(a.at||0)-(b.at||0)).slice(-30);out.su.chat=Math.max(lu.chat||0,ru.chat||0)}}}
  // la clé Claude n'est jamais effacée par un appareil qui ne l'a pas encore
  out.settings=Object.assign({},out.settings||{});if(!(out.settings.aiKey||'').trim())out.settings.aiKey=((L.settings||{}).aiKey||(R.settings||{}).aiKey||'');
- out.deleted=del;out.seeded=true;return out;
+ {const sn=Object.assign({},R.seen||{});for(const [k,v] of Object.entries(L.seen||{}))sn[k]=Math.max(sn[k]||0,v);out.seen=sn}
+ out.deleted=del;if(Object.keys(da).length)out.delAuto=da;else delete out.delAuto;out.seeded=true;return out;
 }
-const dataJson=x=>{const {running,syncedAt,updatedAt,archive,...r}=x;return JSON.stringify(r)};
-const save=()=>{S.updatedAt=Date.now();stamp();persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
+const dataJson=x=>{const {running,syncedAt,updatedAt,archive,seen,...r}=x;return JSON.stringify(r)};
+const save=auto=>{S.updatedAt=Date.now();stamp(auto===true||(typeof inFlow!=='undefined'&&inFlow));persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
 // LA porte d'entrée de toute nouvelle tâche (règle de Jonathan, 5/12 : jamais de tâche sans catégorie ni durée proposées).
 // Saisie, projet, routine, tâche récurrente, habitude, Génie, boîte Claude, suggestions, rendez-vous, imports, sous-tâche → tâche : tout passe ici.

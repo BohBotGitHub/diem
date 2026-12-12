@@ -3966,6 +3966,89 @@ def _(c):
     assert st(pg, "S.recurring.find(r=>r.id==='RR').subs[0]") == 'Nouveau'
     assert not errs, errs; ctx.close()
 
+MB = "const base={tasks:[],recurring:[],objectives:[],templates:[],channels:[],projects:[],habits:[],days:{},weeks:{},settings:{},su:{},deleted:{}};const bi=o=>({items:o});"
+
+@test('Synchro 3.9.6 : l’ordre rangé à la main l’emporte en entier sur un rangement automatique fait ailleurs')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    r = pg.evaluate("()=>{" + MB + """
+      const tk=(id,order,x)=>Object.assign({id,title:id,day:'2026-12-12',order,u:100},x||{});
+      const b=bi({'tasks:a':{id:'a',title:'a',day:'2026-12-12',order:1},'tasks:b':{id:'b',title:'b',day:'2026-12-12',order:2},'tasks:c':{id:'c',title:'c',day:'2026-12-12',order:3},'tasks:d':{id:'d',title:'d',day:'2026-12-12',order:4}});
+      // ordinateur : c glissée en tête à 200 (a et b décalées) ; téléphone en retard : rangement automatique à 300 (b et d échangées)
+      const mac=Object.assign({},base,{tasks:[tk('a',2,{u:200,ou:200}),tk('b',3,{u:200,ou:200}),tk('c',1,{u:200,ou:200}),tk('d',4)]});
+      const tel=Object.assign({},base,{tasks:[tk('a',1),tk('b',4,{u:300}),tk('c',3),tk('d',2,{u:300})]});
+      const ord=m=>m.tasks.slice().sort((x,y)=>x.order-y.order).map(t=>t.id).join('');
+      return [ord(mergeState(tel,mac,b)),ord(mergeState(mac,tel,b))]}""")
+    assert r == ['cabd', 'cabd'], r
+    # en vrai : monter une tâche à la main marque le rangement (ou) ; le placement automatique ne le marque pas
+    pg.evaluate("()=>{const d=today();['o1','o2','o3'].forEach((id,i)=>S.tasks.push(mk({id,title:id,day:d,order:50+i,est:10})));save()}"); tick(pg, 300)
+    assert st(pg, "T('o3').ou") is None, 'le placement automatique ne doit pas compter comme un rangement à la main'
+    pg.evaluate("()=>swapTask('o3',-1)"); tick(pg, 300)
+    assert st(pg, "T('o3').ou") and st(pg, "T('o2').ou"), 'rangement à la main non marqué'
+    ou = st(pg, "T('o3').ou"); tick(pg, 61000)
+    assert st(pg, "T('o3').ou") == ou, 'le passage automatique a compté comme un geste'
+    assert not errs, errs; ctx.close()
+
+@test('Synchro 3.9.6 : la même tâche modifiée sur deux appareils garde les deux modifications')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    r = pg.evaluate("()=>{" + MB + """
+      const b0={id:'t',title:'Courses',est:15,day:'2026-12-12',order:1,notes:'',subtasks:[{id:'s1',t:'Pain',d:false},{id:'s2',t:'Lait',d:false}]};
+      const b=bi({'tasks:t':b0,'days:2026-12-12':{planned:false},'s:fixes':{'del-x':1},'s:unavail':[{id:'u1',n:'Sport'}]});
+      // ordinateur : titre changé, sous-tâche ajoutée, « Lait » retirée ; téléphone (plus récent) : durée changée, « Pain » cochée, sous-tâche ajoutée
+      const mac=Object.assign({},base,{tasks:[Object.assign({},b0,{title:'Courses du samedi',subtasks:[{id:'s1',t:'Pain',d:false},{id:'s3',t:'Œufs',d:false}],u:200,uu:200})],days:{'2026-12-12':{planned:true,u:200}},fixes:{'del-x':1,'del-nat':1},unavail:[{id:'u1',n:'Sport'},{id:'u2',n:'Dentiste'}],su:{fixes:200,unavail:200}});
+      const tel=Object.assign({},base,{tasks:[Object.assign({},b0,{est:30,subtasks:[{id:'s1',t:'Pain',d:true},{id:'s2',t:'Lait',d:false},{id:'s4',t:'Thé',d:false}],u:300,uu:300})],days:{'2026-12-12':{planned:false,phare:'t',u:300}},fixes:{'del-x':1,'del-mob':1},unavail:[{id:'u1',n:'Sport le soir'}],su:{fixes:300,unavail:300}});
+      const f=m=>{const t=m.tasks[0];return [t.title,t.est,t.subtasks.map(x=>x.id+(x.d?'✓':'')).sort().join(','),m.days['2026-12-12'].planned,m.days['2026-12-12'].phare,Object.keys(m.fixes).sort().join(','),m.unavail.map(x=>x.n).sort().join(',')]};
+      return [f(mergeState(tel,mac,b)),f(mergeState(mac,tel,b))]}""")
+    want = ['Courses du samedi', 30, 's1✓,s3,s4', True, 't', 'del-mob,del-nat,del-x', 'Dentiste,Sport le soir']
+    assert r == [want, want], r
+    # un fichier Drive en retard (deux appareils ont envoyé en même temps) n'annule pas ce qui était déjà synchronisé
+    r = pg.evaluate("()=>{" + MB + """
+      const b=bi({'tasks:t':{id:'t',title:'Nouveau titre',day:null}});
+      const L=Object.assign({},base,{tasks:[{id:'t',title:'Nouveau titre',day:null,u:200,uu:200}]}),R=Object.assign({},base,{tasks:[{id:'t',title:'Ancien titre',day:null,u:100,uu:100}]});
+      return mergeState(L,R,b).tasks[0].title}""")
+    assert r == 'Nouveau titre', r
+    assert not errs, errs; ctx.close()
+
+@test('Synchro 3.9.6 : une suppression automatique ne l’emporte pas sur une modification faite ailleurs')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    r = pg.evaluate("()=>{" + MB + """
+      const b=bi({'tasks:r1':{id:'r1',title:'Ménage',day:'2026-12-11'},'tasks:r2':{id:'r2',title:'Lessive',day:'2026-12-11'},'tasks:r3':{id:'r3',title:'Vitres',day:'2026-12-11'}});
+      // téléphone en retard : Diem retire seule r1 et r2 à 300 ; r3 est supprimée par Jonathan à 300. Ordinateur : r1 et r3 modifiées à 200, r2 intacte
+      const tel=Object.assign({},base,{deleted:{'tasks:r1':300,'tasks:r2':300,'tasks:r3':300},delAuto:{'tasks:r1':300,'tasks:r2':300}});
+      const mac=Object.assign({},base,{tasks:[{id:'r1',title:'Ménage',day:'2026-12-11',subtasks:[{id:'x',t:'Cuisine',d:true}],u:200,uu:200},{id:'r2',title:'Lessive',day:'2026-12-11',u:100,uu:100},{id:'r3',title:'Vitres du salon',day:'2026-12-11',u:200,uu:200}]});
+      const m=mergeState(tel,mac,b),again=mergeState(mac,m,b);
+      return [m.tasks.map(t=>t.id).join(),again.tasks.map(t=>t.id).join(),!!m.deleted['tasks:r1'],!!m.deleted['tasks:r2']]}""")
+    assert r == ['r1', 'r1', False, True], r
+    # en vrai : une tâche retirée pendant le passage automatique est notée « automatique », une suppression à la main non
+    pg.evaluate("()=>{S.tasks.push(mk({id:'da1',title:'A',day:null}),mk({id:'da2',title:'B',day:null}));save()}"); tick(pg, 100)
+    pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>t.id!=='da1');stamp(true);S.tasks=S.tasks.filter(t=>t.id!=='da2');save()}"); tick(pg, 100)
+    assert st(pg, "[!!(S.delAuto||{})['tasks:da1'],!!(S.delAuto||{})['tasks:da2'],!!S.deleted['tasks:da2']]") == [True, False, True]
+    assert not errs, errs; ctx.close()
+
+@test('Synchro 3.9.6 : deux appareils en vrai, même contenu et même ordre après un rangement à la main')
+def _(c):
+    g = Google()
+    seed = "localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{workEnd:24}}));"
+    a, pa, ea = new_page(c['b'], google=g, storage=TOKEN + seed, real=True); pa.wait_for_timeout(1200)
+    pa.evaluate("()=>{const d=today();['Un','Deux','Trois','Quatre'].forEach((x,i)=>S.tasks.push(mk({id:'q'+i,title:x,day:d,order:i+1,est:10})));save()}"); pa.wait_for_timeout(3000)
+    b_, pb, eb = new_page(c['b'], 390, 844, google=g, storage=TOKEN + seed, real=True); pb.wait_for_timeout(2500)
+    ids = lambda pg: st(pg, "dayTasks(today()).filter(t=>/^q/.test(t.id)).map(t=>t.id).join()")
+    assert ids(pb) == 'q0,q1,q2,q3', ids(pb)
+    # ordinateur : « Quatre » montée tout en haut, « Deux » renommée ; téléphone pas encore au courant : Diem y re-range seule, et Jonathan y coche une sous-tâche de « Deux »
+    pa.evaluate("()=>{const t=T('q3');t.order=0;renorm(today());T('q1').title='Deux bis';save();render()}")
+    pb.evaluate("()=>{T('q0').order=3;T('q2').order=1;stamp(true);T('q1').subtasks=[{id:'z',t:'Étape',d:true}];save();render()}")
+    pa.wait_for_timeout(3200); pb.wait_for_timeout(3200)
+    for pg in (pa, pb, pa):
+        pg.evaluate("()=>driveSync()"); pg.wait_for_timeout(1500)
+    assert ids(pa) == ids(pb), (ids(pa), ids(pb))
+    assert ids(pa).startswith('q3,q0'), ids(pa)
+    same = "JSON.stringify(dayTasks(today()).filter(t=>/^q/.test(t.id)).map(t=>[t.id,t.title,t.order,(t.subtasks||[]).length]))"
+    assert st(pa, same) == st(pb, same), (st(pa, same), st(pb, same))
+    assert st(pa, "T('q1').title") == 'Deux bis' and st(pa, "T('q1').subtasks.length") == 1, 'une des deux modifications est perdue'
+    assert not ea and not eb, (ea, eb); a.close(); b_.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')

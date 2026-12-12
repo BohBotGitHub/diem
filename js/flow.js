@@ -140,6 +140,7 @@ function runFlow(){
  if(!flowOn())return;inFlow=true;let n=0;
  try{n+=rollOver();n+=scheduleDue();const t0=today(),days=new Set([t0,addDays(t0,1)]);if(cur>t0)days.add(cur);if(multiOn()){for(let i=0;i<7;i++){const x=addDays(cur,i);if(x>=t0)days.add(x)}}if(layout==='cal')bigDays().forEach(x=>{if(x>=t0)days.add(x)});for(const d of days)n+=planFlow(d)}
  finally{inFlow=false}
+ stamp(true); // ce que Diem vient de ranger toute seule n'est pas un geste de Jonathan (synchro)
  if(n){persist();if(!rz&&!drag)render()}
 }
 const remindMin=()=>{const v=+S.settings.remind;return v>0?v:5};
@@ -201,7 +202,7 @@ function liveTick(){
  const d=today(),now=Date.now();let ch=false;const r=runningTask();
  if(r&&r.day===d){if(!r.block){activate(r);return}if(+new Date(r.block.end)<now+60000){setRange(r,new Date(r.block.start),new Date(ceil5(now)+M5),true);ch=true}}
  if(cascade(d))ch=true;
- if(ch){syncOrder(d);save();if(!rz&&!drag)render()}
+ if(ch){syncOrder(d);save(true);if(!rz&&!drag)render()}
 }
 function finishBlock(t){
  // tâche terminée en avance : le créneau se raccourcit et les créneaux enchaînés derrière remontent
