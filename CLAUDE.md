@@ -42,19 +42,30 @@ Réponds toujours en **français**.
 
 ## Commandes
 
-- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (109/109 au 5/12, plus aucun rouge connu : l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
+- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (171 tests au 12/12 d'après le fil synchro, plus aucun rouge connu : l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
-- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (v108 au 5/12), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
-- Mise en ligne (sur « mets en ligne ») :
+- À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (voir la procédure de mise en ligne ci-dessous pour le numéro), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
+- Mise en ligne (seulement sur « mets en ligne » écrit par Jonathan) — procédure unique (12/12) :
+  **On publie la version validée, jamais « tout dev »** : dev contient souvent des points pas encore validés.
   ```
-  git fetch && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
-  set -e  # sinon une commande ratée laisse la suite tourner sur dev
-  git checkout main && git checkout dev -- . ':(exclude)dev' ':(exclude)CLAUDE.md'
-  git rm -q --cached CLAUDE.md 2>/dev/null || true; rm -f CLAUDE.md
-  git add -A && git commit -m "vX.Y : …" && git push origin main; git checkout dev
+  set -e
+  git fetch origin main dev
+  git checkout -B pub origin/main            # partir du site en ligne
+  # A) tout dev est validé : copier depuis le SHA validé (pas origin/dev, qui a pu avancer)
+  #    git checkout <SHA> -- . ':(exclude)dev' ':(exclude)CLAUDE.md'
+  #    + git rm les fichiers absents de <SHA> (le checkout ne les retire pas)
+  # B) seulement certains points : git cherry-pick -n <SHA des commits validés>
+  #    puis git restore --staged --worktree dev CLAUDE.md 2>/dev/null || true
+  # Monter la version : ?v=NN dans index.html et about.html, CACHE = 'diem-vNN' dans sw.js,
+  # étiquette <b>vX.Y.Z · JJ/MM</b> du menu. NN = plus grand numéro déjà utilisé sur main
+  # ET sur dev, + 1 (deux contenus différents ne doivent jamais partager un numéro).
+  python3 tests/e2e.py                       # tout doit passer
+  git commit -am "vX.Y.Z : …" && git push origin pub:main
+  git checkout dev
   ```
   `CLAUDE.md` et `dev/` restent sur `dev` uniquement.
-  Puis vérifier `https://bohbotgithub.github.io/diem/sw.js?nc=<n>` (le cache doit avoir le nouveau numéro ; Pages met 1 à 3 min).
+  Puis vérifier `https://bohbotgithub.github.io/diem/sw.js?nc=<n>` (WebFetch ; le cache doit avoir le nouveau numéro ; Pages met 1 à 3 min).
+  Ensuite : noter la version (SHA de main, cache) dans le doc de référence §1 et §6, et retirer les points publiés de la liste « à tester » de la démo.
 
 ## Architecture (js/)
 
@@ -87,36 +98,12 @@ Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des an
 - Dans claude.ai, la compétence de compte **diem** dépose un fichier JSON par demande dans le dossier Drive « Diem · boîte de réception » (id `1Bvr297YET366-SwwZqmdPaqJveV93-ot`). `js/inbox.js` les lit (scope `drive.readonly`, ajouté dans la console Google Cloud du projet `journee-515708`) : `kind:add` ajouté directement, `kind:suggest` présenté par le Génie (onglet Génie + section « Le Génie propose » à l'étape Choisir du rituel du matin).
 - Suggestions tirées des conversations : à la demande dans une conversation (« Génie, regarde mes conversations ») ; la tâche programmée a été supprimée (pas d'accès aux conversations).
 
-## Où en est le plan (4/12)
+## État, plan et règles de travail : ailleurs (12/12)
 
-- En ligne : **v3.2.2** (main f8203dc, cache v104) : projets (ordre, catégorie, suppression, tâche→projet, suite proposée), routines-listes (« à la demande » remplace les modèles), focus harmonisé + fenêtre flottante (Document Picture-in-Picture, Chrome/Edge, pas dans un cadre), rituel express (⇧P), horloge et surprise de fin de journée, Plus tard groupé selon le tri, agenda du volet en défilement continu lié à la journée affichée, fin de journée rétroactive, synchro fiable entre appareils.
-- Démo (artifact claude.ai `d3133bc8-48ab-40f2-ba0c-f60e40a36b16`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
-- Le plan détaillé est un doc Claude (claude.ai), pas dans le dépôt. Copie des billets ouverts ci-dessous.
-
-### Billets ouverts (1–4/12), par priorité
-
-Bugs
-1. ~~Les périodes d'indisponibilité ne bloquent pas vraiment le créneau.~~ Fait (9/12) : voir « Indisponibilités » plus bas.
-2. Le logo n'est pas actualisé dans l'appli installée par Chrome (icônes du manifeste en cache).
-3. Le logo disparaît parfois quand on replie le volet de droite (pas reproduit : demander une capture).
-
-Fonctionnel
-4. Une tâche ajoutée n'importe où prend automatiquement sa catégorie ; dans un projet, celle du projet par défaut.
-5. Clic sur une habitude suggérée (ligne Habitudes sous « Ajouter ») : l'ajouter en tâche plutôt que la cocher.
-6. Clic droit avec actions rapides partout où c'est pertinent ; les mêmes actions sur la sélection multiple.
-7. Sous-tâches transformables facilement en tâches.
-8. Routines = listes de tâches qui reviennent par paquets ; en dessous, des tâches récurrentes isolées (ex. « Actualiser France Travail ») avec plus d'options de récurrence.
-9. Supprimer toute mention d'« exploitation » : une période de travail est soit occupée, soit en veille.
-10. Téléphone : changer de jour en balayant à droite ou à gauche.
-11. Téléphone : un widget (une PWA n'en a pas : passer par l'APK Android / TWA, à étudier).
-
-Ergonomie
-12. Pouvoir replier les projets.
-13. Même glisser-déposer dans Aujourd'hui et dans les projets.
-14. Réagencement compliqué dans Habitudes.
-15. Design de l'Arbre à revoir (« trop soleil noir »).
-
-Plus tard : démo sur 3 écrans synchronisés, nettoyage (CSS consolidé, archive hors du fichier de synchro, tests plus rapides), rappels, statistiques par projet, identité du Génie, citations (domaine public seulement : pas de Camus), APK Android, Microsoft To Do (bloqué par l'authentification).
+- État (en ligne, sur dev, en validation) et plan : doc de référence, `/mnt/project-files/diem/reference/diem-reference.md` (§1 état, §3 plan, §6 historique). Ce fichier ne contient plus ni état ni plan.
+- Règles tokens et modèles : `/mnt/project-files/diem/economie/economie-tokens.md`.
+- Démo (artefact claude.ai `d3133bc8-48ab-40f2-ba0c-f60e40a36b16`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
+- Ancienne section « Où en est le plan (4/12) » et billets du 1–4/12 : `dev/archive/CLAUDE-plan-2026-12-04.md`.
 
 - **Statistiques : rendez-vous Google** : `evStatItems` (google.js) ajoute au `allTime` (views.js) chaque rendez-vous passé et occupé (hors « disponible », hors ceux déjà tâche via `evId`, doublons d’agendas écartés), classé par l’agenda du pilier/domaine (`c.cal`), sinon `ruleFor` ; les rendez-vous d’agenda de boulot (`classifyEv`=busy) sont fusionnés par jour en une ligne « Boulot ». Marqués `ev:1` (jamais comptés « terminés » ni dans Par projet). La vue charge ses jours via `ensureRange` (render.js), 12 mois max.
 ## Citations et mantra (R24)
@@ -126,7 +113,6 @@ Plus tard : démo sur 3 écrans synchronisés, nettoyage (CSS consolidé, archiv
 - **Correctifs anticipés (7/12)** : `focusChain(id)` (render.js) = une seule règle « la tâche du focus est terminée » (grand focus, pastille réduite, liste, touche C, fenêtre flottante) → `focusAfterDone`. Fin du rituel du matin/express sur aujourd'hui → `focusNext={next,intro:1}` (« On commence ? »). Touche C dans le focus = la grande coche (la 1re touche passe la respiration). Synchro : `mergeState(L,R,base)` fusionne `dump` (lignes) et `chat` (messages, clé `chatKey`) en 3 voies ; base locale `diem.mbase` notée à chaque synchro (`mergeBase`). « Lire mes mails » : numéro fixe `gmail-<jour>` et attend la première synchro.
 - **Prévu / temps réel (v3.9, façon Sunsama)** : une seule règle dans views.js : `taskGap(t)` (écart en minutes, seulement si durée prévue + temps réel ; une tâche pas finie ne compte que si elle dépasse), `dayPvr(d)` (prévu = durées du jour, réel = temps passé, écart = somme des écarts), `pvrTable(d)`, `pvrLine(d)`, pastille `gapPill` (`.gapb.over/.under/.even`, seuil `GAP_OK` = 5 min). Utilisée par la tuile (`card`, toutes les vues et le téléphone), la puce « Réel » du résumé de la journée (`sum` k=`pvr` → tableau), le pied de journée, l'en-tête des colonnes de la Semaine, le bilan du soir (`.pvrstat`), la fiche (temps passé) et les Statistiques (`pvrStatsHtml` : 14 jours, tâches finies seulement, plus gros écarts). Mise à jour en direct de la tuile en cours dans render.js (classe `over`).
 - **Renommer une sous-tâche (9/12)** : le nom est un champ modifiable sur place (`subNameIn`, render.js) dans la fiche de tâche, le focus, et les sous-tâches des routines / récurrentes / habitudes (`data-subname` / `data-subnamet`, enregistré au `change` dans events.js ; Entrée = valider) ; menu de la sous-tâche (`subSheet`) : « Renommer » (`subren`) ouvre la fiche avec le champ actif. Nom vide = ancien nom gardé. Clic droit autorisé sur le champ (`input.subname`, gestures.js) ; couleurs du thème (--panel, --ink), jamais de blanc fixe.
-- **Renommer une sous-tâche (9/12)** : le nom est un champ modifiable sur place (`subNameIn`, render.js) dans la fiche de tâche, le focus, et les sous-tâches des routines / récurrentes / habitudes (`data-subname` / `data-subnamet`, enregistré au `change` dans events.js ; Entrée = valider) ; menu de la sous-tâche (`subSheet`) : « Renommer » (`subren`) ouvre la fiche avec le champ actif. Nom vide = ancien nom gardé.
 - **Rituels v3.9 (9/12)** : matin = 2 écrans (`RIT.plan` = Choisir, Prêt), soir = 1 écran (`RIT.shutdown` = Bilan), voir `renderRitual0` dans render.js. Choisir : heures/boulot/énergie repliés (`ritual.hopen`, action `rithours`), jauge `loadBar`, rond `.rpick` = garder/retirer (`mv`), « Faite » et « Demain » sur les revenues ; en passant à Prêt, `autoBox` place tout dans les créneaux libres ; l'étoile (`phare`) est sur chaque ligne de Prêt. Soir : tout passe à demain à la fermeture (`closeDayRoll`). Supprimés : zones de glisser « repousser », étapes Heures/Revenues/Phare/Estimer/Planifier, Note et Citation séparées. Express et rituels de semaine inchangés.
 
 ### Indisponibilités (9/12)
