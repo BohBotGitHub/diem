@@ -232,17 +232,35 @@ const daysBetween=(a,b)=>Math.round((+parseYmd(b)-+parseYmd(a))/864e5);
 // Plusieurs jours s'adapte à la hauteur de l'écran : les colonnes défilent chacune, la page ne s'allonge plus
 function multiFit(){const w=document.querySelector('#main .week.multi');if(!w)return;document.documentElement.style.setProperty('--multih',Math.max(260,innerHeight-w.getBoundingClientRect().top-(parseFloat(getComputedStyle(document.querySelector('#main')).paddingBottom)||0)-6)+'px')}
 addEventListener('resize',()=>{try{multiFit()}catch(e){}});
+// l'agenda suit les jours défilés : le jour choisi devient la première colonne visible (une fois le défilement posé)
+let mSyncT=0;
+function mSync(w){
+ if(!w.isConnected||!multiOn()||!$('#modal').classList.contains('hidden'))return;
+ const c0=w.querySelector('.wcol');if(!c0)return;
+ const cw=c0.getBoundingClientRect().width+8;if(Math.abs(w.scrollLeft-(window.__plL||0))<cw/2)return;   // pas de vrai défilement : rien à suivre
+ // le jour choisi reste tant qu'il est encore visible ; sorti de l'écran, c'est la première colonne visible qui devient le jour choisi
+ {const sc=w.querySelector(`.wcol[data-day="${cur}"]`),wr=w.getBoundingClientRect();if(sc){const r=sc.getBoundingClientRect();if(r.left>=wr.left-cw*.4&&r.right<=wr.right+cw*.4)return}}
+ const i=Math.round((w.scrollLeft-(c0.offsetLeft-w.offsetLeft))/cw),c=w.querySelectorAll('.wcol')[Math.max(0,i)];
+ if(!c||!c.dataset.day||c.dataset.day===cur)return;
+ cur=c.dataset.day;window.__mcur=cur;render()}
 function mScroll(){
  const w=this;window.__wkL=w.scrollLeft;
  const c0=w.querySelector('.wcol');if(!c0||w.__mb)return;
+ clearTimeout(mSyncT);{const c1=cur;mSyncT=setTimeout(()=>{if(cur===c1)mSync(w)},180)}
  const cw=c0.getBoundingClientRect().width+8,left=w.scrollLeft,right=w.scrollWidth-left-w.clientWidth;
  if(left<cw*2){const i=Math.round(left/cw),c=w.querySelectorAll('.wcol')[i];if(c){window.__mAnc={day:c.dataset.day,off:c.offsetLeft-w.offsetLeft-left};mFrom=addDays(mFrom,-14);render()}}
  else if(right<cw*2){mTo=addDays(mTo,14);render()}
 }
+// zoom : nombre de jours visibles (2 à 7). Par défaut selon la largeur ; les boutons − / + le fixent, gardé sur cet appareil
+const mAuto=()=>Math.max(2,Math.min(5,Math.floor(($('#main').clientWidth||innerWidth)/300)));
+const mCols=()=>{const z=+lsGet('diem.mzoom');return z>=2&&z<=7?z:mAuto()};
+const mzoomBtns=()=>{const n=mCols(),ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6${p?'M11 8v6':''}"/></svg>`;
+ return `<button class="multibtn" data-act="mzoom" data-d="-1" ${n<=2?'disabled':''} aria-label="Voir moins de jours" title="Voir moins de jours (${n} affichés)">${ic(0)}</button><button class="multibtn" data-act="mzoom" data-d="1" ${n>=7?'disabled':''} aria-label="Voir plus de jours" title="Voir plus de jours (${n} affichés)">${ic(1)}</button>`};
+function mZoom(d){const n=Math.max(2,Math.min(7,mCols()+d));lsSet('diem.mzoom',String(n));window.__mcur=null;render()}
 function viewMulti(){
- const days=mWindow(),t0=today(),mn=Math.max(2,Math.min(5,Math.floor(($('#main').clientWidth||innerWidth)/300)));
+ const days=mWindow(),t0=today(),mn=mCols();
  const title=cap1(fmtDay(cur,{month:'long',year:'numeric'}));
- return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
+ return `${pageHead({t:title,nav:{prev:'prev',next:'next',label:['Jour précédent','Jour suivant'],title:['Jour précédent (←)','Jour suivant (→)'],txt:`<span class="dtxt">${cap1(fmtDay(cur,{weekday:'long',day:'numeric',month:'long'}))}</span>${cur===t0?clockHtml():''}`,back:cur===t0?'':'Aujourd’hui'},acts:`${genieBtn('week',null,'Répartir')}<button class="more" data-act="daymenu" aria-label="Autres actions de la journée">•••</button>${mzoomBtns()}${multiBtn()}${layoutBtn()}`})}${cur===today()?sugRow('mail'):''}${sugRow('week')}
  <div class="week multi" style="--mn:${mn}">${days.map(d=>{const ts=dayTasks(d),L=loadInfo(d),P=dayPvr(d),lbl=d===t0?'Aujourd’hui':d===addDays(t0,1)?'Demain':cap1(fmtDay(d,{weekday:'short',day:'numeric'}))+(d.slice(8)==='01'?' '+fmtDay(d,{month:'short'}):'');return `<div class="wcol${d===t0?' today':''}${d===cur?' sel':''}" data-day="${d}">
   <h3>${lbl}<small class="${L.over>0?'':'mute'}${P.real>=1?' wpvr':''}" title="${P.real>=1?'Réel / prévu : '+esc(pvrLine(d)):'Prévu'}">${P.real>=1?fmtMin(P.real)+' / ':''}${fmtMin(L.task)}</small></h3>
   ${addForm(d,'+ Tâche')}

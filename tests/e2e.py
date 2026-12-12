@@ -429,6 +429,30 @@ def _(c):
     assert abs(pg.locator('#side').bounding_box()['width'] - 240) < 3, pg.locator('#side').bounding_box()
     assert not errs, errs; ctx.close()
 
+@test('12/12 : Plusieurs jours : défiler les jours change le jour de l’agenda ; « Aujourd’hui » y revient ; zoom − / + = plus ou moins de colonnes')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], w=1440, clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.keyboard.press('n'); tick(pg, 200); assert st(pg, "multiOn()") is True
+    t0 = st(pg, "today()")
+    # zoom : le nombre de colonnes visibles change, les boutons bornent à 2..7
+    n0 = pg.evaluate("()=>+getComputedStyle(document.querySelector('#main .week.multi')).getPropertyValue('--mn')")
+    pg.click('#main [data-act="mzoom"][data-d="1"]'); tick(pg, 200)
+    n1 = pg.evaluate("()=>+getComputedStyle(document.querySelector('#main .week.multi')).getPropertyValue('--mn')")
+    assert n1 == n0 + 1, (n0, n1)
+    pg.click('#main [data-act="mzoom"][data-d="-1"]'); pg.click('#main [data-act="mzoom"][data-d="-1"]'); tick(pg, 200)
+    n2 = pg.evaluate("()=>+getComputedStyle(document.querySelector('#main .week.multi')).getPropertyValue('--mn')")
+    assert n2 == n0 - 1 and n2 >= 2, (n0, n2)
+    # défiler de côté : le jour de l'agenda (cur) suit la première colonne visible
+    pg.evaluate("()=>{const w=document.querySelector('#main .week.multi');const c=w.querySelectorAll('.wcol');w.scrollLeft+= (c[1].offsetLeft-c[0].offsetLeft)*3}"); pg.wait_for_timeout(250); tick(pg, 500)
+    cur = st(pg, "cur"); assert cur == st(pg, "addDays('%s',3)" % t0), (t0, cur)
+    assert pg.locator('#main [data-act="gotoday"]').count() == 1, 'bouton Aujourd’hui visible'
+    pg.click('#main [data-act="gotoday"]'); tick(pg, 600)
+    assert st(pg, "cur") == t0
+    left = pg.evaluate("()=>{const w=document.querySelector('#main .week.multi'),c=w.querySelector('.wcol.today');return Math.round(c.getBoundingClientRect().left-w.getBoundingClientRect().left)}")
+    assert abs(left) < 12, left
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -2021,7 +2045,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
-    assert order[:4] == ['today', 'add', 'backlog', 'habits'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
+    assert order[:4] == ['today', 'add', 'backlog', 'projects'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
     pg.click('#main .head [data-act="multi"]'); tick(pg, 150)
     assert pg.locator('#main .dline [data-act="prev"]').count() == 1 and pg.locator('#main .week.multi .wcol').count() > 7
     pg.click('#main [data-act="next"]'); tick(pg, 150)
@@ -2109,7 +2133,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view).slice(0,8)")
-    assert order == ['today', 'add', 'backlog', 'habits', 'projects', 'tree', 'stats', 'side'], order
+    assert order == ['today', 'add', 'backlog', 'projects', 'habits', 'stats', 'tree', 'side'], order
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)

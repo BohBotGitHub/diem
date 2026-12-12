@@ -38,6 +38,7 @@ document.addEventListener('click',async e=>{
   case'mantraoff':S.settings.mantra='off';save();render();toast('Mantra retiré (Réglages pour le remettre)');break
   case'gotoday':{const s=cur>today()?-1:1;cur=today();render();daySlide(s);break}
   case'multi':setMulti(!multi);break;
+  case'mzoom':mZoom(+b.dataset.d);break;
   case'plan':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();startRitual('plan',cur);break;
   case'shutdown':if(!$('#modal').classList.contains('hidden')&&!ritual)$('#modal').classList.add('hidden');startRitual('shutdown',cur>today()?today():cur);break;
   case'weekplan':startRitual('weekplan',cur);break;
