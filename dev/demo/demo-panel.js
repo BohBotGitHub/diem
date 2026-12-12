@@ -4,6 +4,8 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['12/12 · Routines : plus de suppression par erreur','Corrige la disparition de « Ménage » : une occurrence de routine que tu as déplacée (samedi → dimanche) ou complétée (une sous-tâche ajoutée) n’est plus jamais supprimée quand tu changes le rythme de la routine ; si deux occurrences se retrouvent le même jour, celle que tu as modifiée est gardée et leurs sous-tâches sont fusionnées. Ça ne se voit pas : rien à tester dans la démo.',''],
+  ['12/12 · Récupérer une ancienne version (déjà en ligne)','Réglages › Connexions : lit les anciennes versions de ta synchro Drive et remet ce qui manque. Déjà en ligne en 3.9.4.1 ; dans la démo il n’y a pas de Drive.','settings'],
   ['12/12 · Le Génie sous « Ajouter »','Clique sur « Ajouter » (ou touche A) : sous le champ, le Génie propose une idée par type (tâche, habitude, routine, projet, tâche de projet, mails), jusqu’à 2 sur téléphone et 5 sur grand écran. « + » la prend sans fermer la fenêtre, l’icône ↻ écarte celle-ci et la suivante la remplace. Elles disparaissent dès que tu écris. Celles des pages Habitudes, Routines et Projets restent.','add']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
