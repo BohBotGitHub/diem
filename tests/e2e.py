@@ -283,7 +283,23 @@ def _(c):
     pg.wait_for_timeout(900)
     for _ in range(8): pg.mouse.wheel(-30, 0); pg.wait_for_timeout(20)
     pg.wait_for_timeout(300); assert st(pg, "cur") == d0
-    pg.mouse.wheel(0, 200); pg.wait_for_timeout(300); assert st(pg, "cur") == d0   # défiler vers le bas ne change pas de jour
+    # plusieurs gestes de suite, chacun avec son inertie qui décroît : un pas chaque fois (« ça ne marchait qu'une fois »)
+    for i in range(3):
+        before = st(pg, "cur")
+        for v in (40, 38, 34, 30, 24, 18, 12, 8, 5, 4, 3): pg.mouse.wheel(v, 0); pg.wait_for_timeout(25)
+        pg.wait_for_timeout(260)
+        assert st(pg, "cur") == st(pg, "addDays('%s',1)" % before), (i, before, st(pg, "cur"))
+    pg.mouse.wheel(0, 200); pg.wait_for_timeout(300); assert st(pg, "cur") == st(pg, "addDays('%s',3)" % d0)   # défiler vers le bas ne change pas de jour
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : Plusieurs jours : un double clic sur un jour ouvre sa journée (pas sur une tâche)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.keyboard.press('n'); tick(pg, 150); assert st(pg, "multiOn()") is True
+    d = st(pg, "addDays(today(),1)")
+    pg.locator(f'#main .wcol[data-day="{d}"] h3').dblclick(); tick(pg, 200)
+    assert st(pg, "multiOn()") is False and st(pg, "cur") == d, (st(pg, "[multiOn(),cur]"), d)
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')

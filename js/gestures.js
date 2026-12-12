@@ -243,10 +243,14 @@ let SRT=null;
   dayStep(w.dx<0?1:-1)},{passive:true});
  document.addEventListener('touchcancel',()=>{W=null});
  // Mac : deux doigts vers la gauche / la droite sur le pavé tactile = jour suivant / précédent (un seul pas par geste : on attend la fin de l'inertie)
- let wx=0,wAt=0,wLock=0;
- document.addEventListener('wheel',e=>{if(!(view==='today'||view==='objectives')||e.ctrlKey)return;
+ let wx=0,wAt=0,wLock=0,wPrev=0,wStep=0;
+ document.addEventListener('wheel',e=>{if(!(view==='today'||view==='objectives')||e.ctrlKey||multiOn())return;
   const el=e.target;if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn||sideScroll(el))return;
   if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.5)return;
-  const now=Date.now();if(now-wAt>180)wx=0;wAt=now;if(now<wLock){wLock=Math.max(wLock,now+250);return}
-  wx+=e.deltaX;if(Math.abs(wx)>=110){const s=wx>0?1:-1;wx=0;wLock=now+700;dayStep(s)}},{passive:true});
+  const now=Date.now(),dx=Math.abs(e.deltaX),gap=now-wAt;wAt=now;
+  if(gap>150)wx=0;
+  // l'inertie du pavé (événements qui décroissent) ne compte pas ; un nouveau geste = une pause, ou un regain net de vitesse après le dernier pas
+  if(now<wLock){const fresh=gap>150||(now-wStep>400&&dx>wPrev*1.6+8);wPrev=dx;if(!fresh){if(dx>=3)wLock=Math.max(wLock,now+150);return}wLock=0;wx=0}
+  wPrev=dx;wx+=e.deltaX;
+  if(Math.abs(wx)>=90){const sg=wx>0?1:-1;wx=0;wStep=now;wLock=now+600;dayStep(sg)}},{passive:true});
 })();
