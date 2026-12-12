@@ -320,7 +320,10 @@ async function toggleDone(id){
   if(r&&recFloat(r))setTimeout(()=>{genRecurring();render()},0)}
  // faite maintenant alors qu'elle était prévue plus tard (ou un autre jour) : on la range dans l'agenda juste avant l'heure actuelle
  if(t.done){const now=Date.now(),later=t.day!==today()||(t.block&&+new Date(t.block.start)>now);
-  if(later&&typeof setRange==='function'){const mins=t.actual>=60?Math.round(t.actual/60):(t.est||15);t.pinned=true;setRange(t,new Date(now-mins*60000),new Date(now),true)}else finishBlock(t)}
+  if(later&&typeof setRange==='function'){const mins=t.actual>=60?Math.round(t.actual/60):(t.est||15);t.pinned=true;let a=now-mins*60000,b=now;
+   // plusieurs cases cochées d'affilée : chaque tâche faite s'enchaîne derrière les précédentes, sans les chevaucher
+   for(let k=0;k<30;k++){const hit=S.tasks.filter(x=>x!==t&&x.done&&!x.evId&&x.block&&x.day===today()&&+new Date(x.block.start)<b&&+new Date(x.block.end)>a).sort((p,q)=>+new Date(q.block.end)-+new Date(p.block.end))[0];if(!hit)break;a=+new Date(hit.block.end);b=a+mins*60000}
+   setRange(t,new Date(a),new Date(b),true)}else finishBlock(t)}
  save();render();if(t.done)chime(660);emit(t.done?'task:done':'task:undone',{task:t});
  // projet : la tâche suivante est proposée pour aujourd'hui
  if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+proj(t.proj).name+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
@@ -433,7 +436,7 @@ function recLearn(t){const r=t&&t.recurId&&S.recurring.find(x=>x.id===t.recurId)
 function genRecurring(){
  const t0=today();let changed=false;
  for(let i=0;i<7;i++){const day=addDays(t0,i);
-  for(const r of S.recurring){
+  for(const r of (typeof recSorted==='function'?recSorted():S.recurring)){
    if(recFloat(r)){if(recDue(r,t0)!==day||(r.skip||[]).includes(day))continue}
    else if(day<r.from||(r.skip||[]).includes(day)||!matches(r,day))continue;
    if(S.tasks.some(t=>t.recurId===r.id&&t.day===day))continue;

@@ -162,6 +162,7 @@ function treeFixes(){
  if(!S.fixes.jardin){S.fixes.jardin=1;const j=node('c-jardin');if(j&&/jardin/i.test(j.name)){S.tasks.forEach(t=>{if(t.channel==='c-jardin'){t.channel=/tont|tond/.test(norm(t.title))?'c-routines':'d-foyer';ch=true}});(S.archive||[]).forEach(a=>{if(a.c==='c-jardin')a.c=/tont|tond/.test(norm(a.t))?'c-routines':'d-foyer'});S.channels=S.channels.filter(c=>c.id!=='c-jardin');ch=true}}
  if(!S.fixes.demarches){S.fixes.demarches=1;if(node('d-gestion')&&!node('c-demarches')){S.channels.push({id:'c-demarches',name:'Courses & démarches',key:'demarches',lvl:2,parent:'d-gestion',o:kids('d-gestion').length});ch=true}}
  if(treeRescue())ch=true;
+ if(typeof projFreeMigrate==='function'&&projFreeMigrate())ch=true;
  if(ch){treeColors();save()}
 }
 // Une catégorie de base absente de l'arbre n'est JAMAIS recréée toute seule (bug 10/12 : le rattrapage du 9/12 ressuscitait natation, mobilité…

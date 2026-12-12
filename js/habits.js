@@ -100,7 +100,9 @@ function viewHabits(){
 // routines (tâches qui reviennent) : liste, avec leur rythme et leur place dans la journée
 function recRowHtml(r){return `<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`}
 // 10/12 : routines et tâches récurrentes fusionnées en UNE « tâche récurrente » (avec ou sans sous-tâches)
-function recListHtml(){const all=S.recurring||[],sg=sugRow('routine')+sugRow('recur');
+// les routines dans l'ordre que tu as choisi (champ order, comme les habitudes) ; sans ordre : l'ordre de création
+function recSorted(){return (S.recurring||[]).map((r,i)=>[r,i]).sort((a,b)=>((a[0].order??1e9)-(b[0].order??1e9))||a[1]-b[1]).map(x=>x[0])}
+function recListHtml(){const all=recSorted(),sg=sugRow('routine')+sugRow('recur');
  return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">une tâche qui revient à son rythme, avec des sous-tâches si besoin</span><span class="sp"></span><button class="sm" data-act="recnew" data-kind="task">Nouvelle tâche récurrente</button></div>${sg}${all.length?'':'<p class="mute">Aucune pour l’instant. Ex. : « Actualiser France Travail le 28 du mois », « Ménage le samedi » ou « Routine du matin » avec ses sous-tâches.</p>'}<div class="reclist" data-sort="rec">${all.map(recRowHtml).join('')}</div>`}
 // le rythme d'une répétition : les mêmes champs dans la fiche d'une tâche et dans celle d'une routine
 function recRhythmHtml(r,at){if(!r)return '';const n=recN(r);

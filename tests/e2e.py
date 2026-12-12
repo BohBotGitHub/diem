@@ -35,6 +35,7 @@ class Google:
         self.downloads = 0
         self.inbox = {}
         self.remarks = []
+        self.revs = {}
         self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
         self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
@@ -62,6 +63,10 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if '/revisions' in path and m == 'GET':
+            rm = re.search(r'/revisions/([^/?]+)$', path)
+            if rm: return J(self.revs[rm.group(1)])
+            return J({'revisions': [{'id': k, 'modifiedTime': f'2026-12-12T1{i}:00:00Z'} for i, k in enumerate(self.revs)]})
         if 'Diem · remarques' in qq and m == 'GET': return J({'files': []})
         if path == '/drive/v3/files' and m == 'POST': return J({'id': 'remfold'})
         if '/upload/drive/v3/files' in path and 'remarque-' in (req.post_data or ''):
@@ -300,6 +305,93 @@ def _(c):
     d = st(pg, "addDays(today(),1)")
     pg.locator(f'#main .wcol[data-day="{d}"] h3').dblclick(); tick(pg, 200)
     assert st(pg, "multiOn()") is False and st(pg, "cur") == d, (st(pg, "[multiOn(),cur]"), d)
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : le Génie sous « Ajouter » : une suggestion par type, se prend ou s’écarte sans fermer la fenêtre')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.keyboard.press('a'); tick(pg, 200)
+    kinds = pg.evaluate("[...document.querySelectorAll('#sheet .addsugs .sugchip')].map(e=>e.className.match(/skind-(\\w+)/)[1])")
+    assert len(kinds) >= 3 and len(set(kinds)) == len(kinds), kinds   # une seule par type
+    n0 = st(pg, "S.habits.length"); 
+    pg.locator('#sheet .addsugs .skind-habit button').first.click(); tick(pg, 200)
+    assert st(pg, "S.habits.length") == n0 + 1 and pg.is_visible('#sheet .addsugs'), 'habitude créée, fenêtre encore ouverte'
+    k0 = pg.evaluate("[...document.querySelectorAll('#sheet .addsugs .skind-project')].length")
+    if k0:
+        t0 = pg.locator('#sheet .addsugs .skind-project button').first.inner_text()
+        pg.locator('#sheet .addsugs .skind-project .sugno').click(); tick(pg, 200)
+        assert pg.locator('#sheet .addsugs .skind-project button').count() == 0 or pg.locator('#sheet .addsugs .skind-project button').first.inner_text() != t0
+    pg.fill('[data-adtitle]', 'Une tâche'); tick(pg, 100)
+    assert pg.locator('#sheet .addsugs').count() == 0, 'plus de suggestions quand on écrit'
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : Récupérer une ancienne version : une routine disparue revient depuis une version Drive, le reste n’est pas touché')
+def _(c):
+    g = Google(); g.drive = {'tasks': []}; g.ver = 1
+    g.revs = {'r1': {'recurring': [{'id': 'rM', 'title': 'Ménage', 'rule': 'weekly', 'dow': 6, 'from': '2026-12-01', 'skip': [], 'subs': [{'id': 's1', 'title': 'Sols'}, {'id': 's2', 'title': 'Laver vitres'}, {'id': 's3', 'title': 'Salle de bain'}]}],
+                         'tasks': [], 'habits': [], 'projects': []}}
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOKEN)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    n0 = st(pg, "S.tasks.length")
+    pg.evaluate("restOpen()"); pg.wait_for_timeout(700)
+    pg.click('[data-act="restpick"]'); pg.wait_for_timeout(700)
+    assert 'Ménage' in pg.inner_text('#sheet') and '3 sous-tâches' in pg.inner_text('#sheet'), pg.inner_text('#sheet')[:300]
+    pg.click('[data-act="restitem"]'); tick(pg, 300)
+    assert st(pg, "S.recurring.some(r=>r.id==='rM'&&r.subs.length===3)") and st(pg, "S.tasks.length") >= n0
+    assert 'Rien de manquant' in pg.inner_text('#sheet')
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : doublons de routine : on garde la tâche modifiée en dernier, ses sous-tâches (« laver vitres ») ne se perdent jamais')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const d=today();S.recurring.push({id:'RM',title:'Ménage',rule:'daily',from:d,skip:[],kind:'task'});
+      S.tasks=S.tasks.filter(t=>t.day!==d);
+      S.tasks.push(mk({id:'gr-RM-'+d,title:'Ménage',day:d,recurId:'RM',subtasks:[{id:'a',t:'Sols',d:false},{id:'b',t:'Poussière',d:false}]}));
+      S.tasks.push(mk({id:'zz-user',title:'Ménage',day:d,recurId:'RM',uu:Date.now(),subtasks:[{id:'a2',t:'Sols',d:false},{id:'b2',t:'Poussière',d:false},{id:'c2',t:'Laver vitres',d:false}]}));
+      dedupGen();const k=S.tasks.filter(t=>t.recurId==='RM'&&t.day===d);return [k.length,k[0].id,k[0].subtasks.map(s=>s.t)]}""")
+    assert r[0] == 1 and r[1] == 'zz-user' and 'Laver vitres' in r[2], r
+    # même si l'autre est gardée (ex. cochée), la sous-tâche ajoutée passe dedans
+    r = pg.evaluate("""()=>{const d=today();S.tasks=S.tasks.filter(t=>t.recurId!=='RM');
+      S.tasks.push(mk({id:'gr-RM-'+d,title:'Ménage',day:d,recurId:'RM',subtasks:[{id:'a',t:'Sols',d:true},{id:'b',t:'Poussière',d:false}]}));
+      S.tasks.push(mk({id:'zz-user',title:'Ménage',day:d,recurId:'RM',uu:Date.now(),subtasks:[{id:'a2',t:'Sols',d:false},{id:'c2',t:'Laver vitres',d:false}]}));
+      dedupGen();const k=S.tasks.filter(t=>t.recurId==='RM'&&t.day===d);return [k.length,k[0].id,k[0].subtasks.map(s=>s.t)]}""")
+    assert r[0] == 1 and 'Laver vitres' in r[2], r
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : routine : changer son rythme ne supprime pas une occurrence que tu as déplacée / personnalisée (cas « Ménage » du samedi au dimanche)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    r = pg.evaluate("""()=>{const t0=today();S.tasks=S.tasks.filter(t=>!t.recurId);S.recurring=[];
+      const dow=parseYmd(addDays(t0,2)).getDay();
+      S.recurring.push({id:'RM',title:'Ménage',rule:'weekly',dow,from:t0,skip:[],kind:'task',subs:['Sols','Poussière'],est:60});
+      genRecurring();const sat=addDays(t0,2),sun=addDays(t0,3);
+      let t=S.tasks.find(x=>x.recurId==='RM'&&x.day===sat);if(!t)return 'pas généré';
+      t.subtasks.push({id:'v',t:'Laver vitres',d:false});moveTask(t.id,sun,true);
+      const id=t.id;
+      // le rythme de la routine change (ex. un autre jour) : l'occurrence déplacée et complétée doit survivre
+      recUpdate(S.recurring.find(x=>x.id==='RM'),'dow',(dow+3)%7);
+      const k=S.tasks.find(x=>x.id===id);return k?[k.day===sun,k.subtasks.map(s=>s.t)]:'SUPPRIMÉE'}""")
+    assert r != 'SUPPRIMÉE' and r[0] is True and 'Laver vitres' in r[1], r
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : routines : l’ordre choisi (champ order) est gardé après synchro, dans la liste et pour les tâches créées')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.recurring=['A','B','C'].map((x,i)=>({id:'r'+x,title:x,rule:'daily',from:today(),skip:[],kind:'task',est:10}));S.tasks=S.tasks.filter(t=>!t.recurId);save();go('habits')}"""); tick(pg, 300)
+    assert st(pg, "sortMove('rec','rC','top')") is True; tick(pg, 200)
+    assert st(pg, "recSorted().map(r=>r.id)") == ['rC', 'rA', 'rB'], st(pg, "recSorted().map(r=>r.id)")
+    assert pg.evaluate("[...document.querySelectorAll('[data-sort=rec] [data-sid]')].map(x=>x.dataset.sid)") == ['rC', 'rA', 'rB']
+    # une synchro (fusion) ne remet pas l'ordre du tableau
+    r = pg.evaluate("""()=>{const L=JSON.parse(JSON.stringify(S)),R=JSON.parse(JSON.stringify(S));R.recurring=R.recurring.slice().reverse();const m=mergeState(L,R);
+      return (m.recurring||[]).slice().sort((a,b)=>(a.order??1e9)-(b.order??1e9)).map(x=>x.id)}""")
+    assert r[0] == 'rC', r
+    # les tâches du jour sont créées dans l'ordre des routines
+    ids = pg.evaluate("()=>{S.tasks=S.tasks.filter(t=>!t.recurId);genRecurring();return S.tasks.filter(t=>t.recurId&&t.day===today()).sort((a,b)=>a.order-b.order).map(t=>t.recurId)}")
+    assert ids == ['rC', 'rA', 'rB'], ids
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
@@ -2529,6 +2621,35 @@ def _(c):
     assert pg.locator('.cstars').count() == 1 and 'Journée bouclée' in pg.inner_text('#toast')
     assert not errs, errs; ctx.close()
 
+@test('3.9.7 : la coche de la fenêtre flottante coche la sous-tâche en cours, la dernière termine la tâche')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return Object.assign(window.open('about:blank','_blank','width=10,height=10')||{},{})}}})}""")
+    id = st(pg, "dayTasks(today()).filter(t=>!t.done&&!t.evId)[0].id")
+    pg.evaluate(f"()=>{{const t=T('{id}');t.subtasks=[{{id:'s1',t:'Alpha',d:false}},{{id:'s2',t:'Beta',d:false}}];save();openFocus('{id}')}}"); tick(pg, 300)
+    assert st(pg, "!!pipWin"), "pip absente"
+    if False:
+        assert not errs, errs; ctx.close(); return
+    P = "pipWin.document"
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
+    assert st(pg, f"T('{id}').subtasks[0].d") and not st(pg, f"T('{id}').done"), 'la 1re coche doit cocher la sous-tâche'
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
+    assert st(pg, f"T('{id}').done"), 'la dernière sous-tâche termine la tâche'
+    assert not errs, errs; ctx.close()
+
+@test('3.9.7 : plusieurs cases cochées d’affilée s’enchaînent dans l’agenda sans se superposer')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(11, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{const d=addDays(today(),2);S.tasks.push(mk({id:'ck1',title:'Un',est:30,day:d}),mk({id:'ck2',title:'Deux',est:20,day:d}),mk({id:'ck3',title:'Trois',est:15,day:d}));save();render()}")
+    for i in ('ck1', 'ck2', 'ck3'):
+        pg.evaluate(f"()=>toggleDone('{i}')"); tick(pg, 120)
+    segs = pg.evaluate("['ck1','ck2','ck3'].map(i=>T(i).block).map(b=>[+new Date(b.start),+new Date(b.end)]).sort((a,b)=>a[0]-b[0])")
+    assert all(t['done'] for t in pg.evaluate("['ck1','ck2','ck3'].map(i=>T(i))"))
+    for x, y in zip(segs, segs[1:]): assert x[1] <= y[0], segs
+    assert not errs, errs; ctx.close()
+
 @test('v3.2.1 : focus flottant (fenêtre image dans l’image) : minuteur, pause, terminée')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
@@ -2638,7 +2759,7 @@ def _(c):
     # glisser une routine à la souris, par n’importe où sur la ligne
     a = pg.locator('#main .recrow[data-sid="R2"] b').bounding_box(); b = pg.locator('#main .recrow[data-sid="R1"]').bounding_box()
     pg.mouse.move(a['x'] + 5, a['y'] + 5); pg.mouse.down(); pg.mouse.move(a['x'] + 5, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 150)
-    ids = st(pg, "S.recurring.map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
+    ids = st(pg, "recSorted().map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
     assert pg.locator('#modal:not(.hidden)').count() == 0, 'le relâcher ne doit pas ouvrir la routine'
     assert not errs, errs; ctx.close()
     # téléphone : appui long sur une routine = son menu (comme le clic droit)
@@ -3595,12 +3716,15 @@ def _(c):
             assert st(pg, "!dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'déposée sur le menu Plus tard : sans date'
         assert not errs, errs; ctx.close()
 
-@test('Projets : tâches planifiées en haut, par date, avec leur date (même tuile que Plus tard)')
+@test('Projets : ordre libre, la date en pastille (une tâche glissée en haut reste en haut)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.projects.push({id:'PQ',name:'Projet Q',end:null,done:false,order:0});S.tasks.push(mk({id:'q1',title:'Backlog 1',proj:'PQ',po:0,day:null}),mk({id:'q2',title:'Dans 9 jours',proj:'PQ',po:1,day:addDays(today(),9)}),mk({id:'q3',title:'Demain',proj:'PQ',po:2,day:addDays(today(),1)}),mk({id:'q4',title:'Backlog 2',proj:'PQ',po:3,day:null}));save();go('projects')}"); tick(pg, 200)
     ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
-    assert ids == ['q3', 'q2', 'q1', 'q4'], ids
+    assert ids == ['q1', 'q2', 'q3', 'q4'], ids
+    pg.evaluate("()=>{const t=T('q4');t.po=-1;save();render()}"); tick(pg, 100)
+    ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
+    assert ids[0] == 'q4', ids
     assert pg.locator('#proj-PQ .card.blsched[data-id="q3"] .bldate').inner_text().strip() == 'Demain'
     assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
     assert not errs, errs; ctx.close()

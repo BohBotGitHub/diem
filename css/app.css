@@ -2272,6 +2272,14 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .week.multi{grid-auto-rows:minmax(0,1fr);padding-bottom:0;overflow-y:hidden}
 .week.multi .wcol{overflow-y:auto;min-height:0;scrollbar-width:thin}
 .week.multi{height:var(--multih,auto)}
+
+/* suggestions du Génie dans « Ajouter » : une par type */
+.addsugs{margin:10px 0 0;gap:6px;align-items:center}
+.addsugs .dslbl{display:inline-flex;align-items:center;gap:4px;width:auto}
+.addsugs .dslbl svg{width:16px;height:16px}
+.addsugs .sugchip{max-width:100%;min-width:0}
+.addsugs .sugchip button:first-of-type{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:22px}
+@media (max-width:520px){.addsugs .sugchip small{display:none}}
 .restrevs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:150px;overflow:auto}
 .restq{width:100%;box-sizing:border-box;margin:8px 0}
 .restitems{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
