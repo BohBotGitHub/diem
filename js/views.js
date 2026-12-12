@@ -238,8 +238,8 @@ function mSync(w){
  if(!w.isConnected||!multiOn()||!$('#modal').classList.contains('hidden'))return;
  const c0=w.querySelector('.wcol');if(!c0)return;
  const cw=c0.getBoundingClientRect().width+8;if(Math.abs(w.scrollLeft-(window.__plL||0))<cw/2)return;   // pas de vrai défilement : rien à suivre
- // le jour choisi reste tant qu'il est encore visible ; sorti de l'écran, c'est la première colonne visible qui devient le jour choisi
- {const sc=w.querySelector(`.wcol[data-day="${cur}"]`),wr=w.getBoundingClientRect();if(sc){const r=sc.getBoundingClientRect();if(r.left>=wr.left-cw*.4&&r.right<=wr.right+cw*.4)return}}
+ // un choix de jour fait à l'instant (clic, tâche ouverte, qui fait défiler jusqu'à elle) n'est pas écrasé par le défilement
+ if(Date.now()-(window.__pickAt||0)<900){window.__plL=w.scrollLeft;return}
  const i=Math.round((w.scrollLeft-(c0.offsetLeft-w.offsetLeft))/cw),c=w.querySelectorAll('.wcol')[Math.max(0,i)];
  if(!c||!c.dataset.day||c.dataset.day===cur)return;
  cur=c.dataset.day;window.__mcur=cur;render()}
@@ -684,7 +684,7 @@ function addSheetHtml(){
  </div>
  <div class="mfoot"><small class="mute">Entrée : ajouter · Maj + Entrée : ajouter et continuer</small><span class="sp"></span>${SR?`<button class="ghost" data-act="addictate" aria-label="Dicter">${rec?'■':ico('mic')}<span class="lg"> ${rec?'Arrêter':'Dicter'}</span></button>`:''}<button class="genie" data-act="adgenie" title="Le Génie transforme ton texte en plan (tâches, projet, routines) · G">${LAMP_SVG}<span>Génie</span></button><button class="pri" data-act="adok">Ajouter</button></div></div>`}
 // pendant la frappe : ce qui existe déjà (pour éviter les doublons) et les écrans du même nom
-const AD_VIEWS=[['today','Aujourd’hui'],['backlog','Plus tard'],['projects','Projets'],['habits','Habitudes'],['stats','Statistiques'],['tree','Arbre'],['settings','Réglages']];
+const AD_VIEWS=[['today','Aujourd’hui'],['habits','Habitudes'],['projects','Projets'],['backlog','Plus tard'],['stats','Statistiques'],['tree','Arbre'],['settings','Réglages']];
 function adMatches(txt){const q=norm(parseQuick(txt||'').title||'').trim();if(q.length<3)return '';
  const W=q.split(/\s+/).filter(w=>w.length>2);const hits=S.tasks.filter(t=>!t.done&&W.length&&W.every(w=>norm(t.title).includes(w))).slice(0,4);
  const vs=AD_VIEWS.filter(([,l])=>norm(l).startsWith(q)).slice(0,2);
@@ -712,8 +712,9 @@ function moreMenu(){
   ${it('data-act="morego"','data-v="rit-plan"','sunrise','Planifier ma journée')}
   ${it('data-act="morego"','data-v="rit-shutdown"','moon','Clôturer la journée')}
   ${it('data-act="morego"','data-v="rit-week"','cal','Ma semaine (planifier ou revoir)')}
-  ${it('data-act="morego"','data-v="projects"','folder','Projets')}
   ${it('data-act="morego"','data-v="habits"','hb-spark','Habitudes')}
+  ${it('data-act="morego"','data-v="projects"','folder','Projets')}
+  ${it('data-act="morego"','data-v="backlog"','list','Plus tard')}
   ${it('data-act="morego"','data-v="stats"','target','Statistiques')}
   ${it('data-act="morego"','data-v="tree"','tree','Arbre')}
   ${it('data-act="morego"','data-v="settings"','gear','Réglages')}

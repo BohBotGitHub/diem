@@ -394,24 +394,24 @@ def _(c):
     assert ids == ['rC', 'rA', 'rB'], ids
     assert not errs, errs; ctx.close()
 
-@test('12/12 : téléphone : menu « Plus » = ordre Projets, Habitudes, Statistiques, Arbre ; Remarques juste au-dessus d’Actualiser ; Remarques s’ouvre')
+@test('12/12 : téléphone : menu « Plus » = ordre Habitudes, Projets, Plus tard, Statistiques, Arbre ; Remarques juste au-dessus d’Actualiser ; Remarques s’ouvre')
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=390, h=844, clock=at(9, 0))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     pg.evaluate("()=>moreMenu()"); tick(pg, 150)
     labs = [x.strip() for x in pg.locator('#sheet .menu button').all_inner_texts()]
-    ords = [labs.index(k) for k in ('Projets', 'Habitudes', 'Statistiques', 'Arbre')]
+    ords = [labs.index(k) for k in ('Habitudes', 'Projets', 'Plus tard', 'Statistiques', 'Arbre')]
     assert ords == sorted(ords), labs
     assert labs.index('Actualiser') == labs.index('Remarques') + 1, labs
     pg.click('#sheet [data-act="remopen"]'); tick(pg, 150)
     assert pg.is_visible('#remtxt'), 'la fenêtre Remarques doit s’ouvrir'
     assert not errs, errs; ctx.close()
 
-@test('12/12 : menu de gauche (ordinateur) : Aujourd’hui, Projets, Habitudes, Statistiques, Arbre')
+@test('12/12 : menu de gauche (ordinateur) : Aujourd’hui, Habitudes, Projets, Plus tard, Statistiques, Arbre')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     v = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
-    ords = [v.index(k) for k in ('today', 'projects', 'habits', 'stats', 'tree')]
+    ords = [v.index(k) for k in ('today', 'habits', 'projects', 'backlog', 'stats', 'tree')]
     assert ords == sorted(ords), v
     assert not errs, errs; ctx.close()
 
@@ -2045,7 +2045,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view)")
-    assert order[:4] == ['today', 'add', 'backlog', 'projects'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
+    assert order[:4] == ['today', 'add', 'habits', 'projects'] and 'week' not in order and not any(v.startswith('rit-') for v in order), order
     pg.click('#main .head [data-act="multi"]'); tick(pg, 150)
     assert pg.locator('#main .dline [data-act="prev"]').count() == 1 and pg.locator('#main .week.multi .wcol').count() > 7
     pg.click('#main [data-act="next"]'); tick(pg, 150)
@@ -2133,7 +2133,7 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     order = pg.evaluate("()=>[...document.querySelectorAll('#nav button[data-view]')].map(b=>b.dataset.view).slice(0,8)")
-    assert order == ['today', 'add', 'backlog', 'projects', 'habits', 'stats', 'tree', 'side'], order
+    assert order == ['today', 'add', 'habits', 'projects', 'backlog', 'stats', 'tree', 'side'], order
     assert 'Plus tard' in pg.inner_text('#nav') and 'Braindump' not in pg.inner_text('#nav')
     pg.click('#nav [data-view="habits"]'); tick(pg, 150)
     pg.click('#main [data-act="hbnew"]'); tick(pg, 150)
