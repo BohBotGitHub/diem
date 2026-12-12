@@ -382,7 +382,10 @@ async function focusPip(id,auto){
   d.title='Diem · focus';
   d.body.addEventListener('click',async e=>{const b=e.target.closest('[data-pa]')||{dataset:{pa:'back'}};const tt=T(pipId);if(!tt)return; // un clic ailleurs que sur un bouton : retour dans Diem
    if(b.dataset.pa==='timer'){if(S.running&&S.running.taskId===tt.id)stopTimer();else startTimer(tt.id);render();renderFocus();pipRender()}
-   else if(b.dataset.pa==='done'){await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
+   else if(b.dataset.pa==='done'){
+    // 12/12 : s'il reste des sous-tâches, la coche de la fenêtre flottante coche la sous-tâche en cours (comme dans le focus) ; la dernière termine la tâche
+    {const sb=(tt.subtasks||[]).length?curSub(tt):null;if(sb&&!sb.d){sb.d=true;chime(780);genieWish();const nx=tt.subtasks.find(z=>!z.d);if(nx){focusSub=nx.id;save();render();if(typeof renderFocus==='function')renderFocus();pipRender();return}}}
+    await toggleDone(tt.id);focusAfterDone(tt.id);if(focusNext&&focusNext.next){pipId=focusNext.next;pipNext=true;pipRender()}else{pipClose();toast('Bravo ! Tout est fait.')}}
    else if(b.dataset.pa==='next'){pipNext=false;openFocus(tt.id);pipRender()}
    else if(b.dataset.pa==='back'){window.focus();if(!focusOn&&!pipNext){focusOn=tt.id;focusMin=null;renderFocus();render()}}});
   d.addEventListener('pointerdown',markActive,true); // la fenêtre flottante compte comme « utilisé »

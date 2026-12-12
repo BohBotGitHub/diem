@@ -603,7 +603,12 @@ function viewTodo(){
 
 /* ---------- vue Projets ---------- */
 // Projets : les tâches planifiées en haut, dans l'ordre de leur date ; puis le backlog du projet, dans son ordre
-const projShown=ts=>ts.filter(t=>t.day).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:projCmp(a,b)).concat(ts.filter(t=>!t.day));
+// 12/12 (choix de Jonathan) : ordre libre dans un projet, la date se lit sur la tuile (pastille) ; une tâche déposée tout en haut reste tout en haut
+const projShown=ts=>[...ts].sort(projCmp);
+// une seule fois : les projets gardent l'ordre qu'ils avaient à l'écran (planifiées par date d'abord), puis l'ordre devient libre
+function projFreeMigrate(){if(S.settings.projFree)return false;
+ for(const p of (S.projects||[])){const ts=S.tasks.filter(t=>t.proj===p.id&&!t.done),old=ts.filter(t=>t.day).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:projCmp(a,b)).concat(ts.filter(t=>!t.day).sort(projCmp));old.forEach((t,i)=>{t.po=i})}
+ S.settings.projFree=1;return true}
 function viewProjects(){
  const ps=(S.projects||[]),act=ps.filter(p=>!p.done).sort((a,b)=>(a.order!=null||b.order!=null)?((a.order??1e9)-(b.order??1e9)):((a.end||'9')<(b.end||'9')?-1:1)),fin=ps.filter(p=>p.done);
  const one=p=>{const ts=S.tasks.filter(t=>t.proj===p.id),open=projTasks(p.id),g=projProgress(p.id),pc=g.n?Math.round(g.done/g.n*100):0,late=p.end&&!p.done&&p.end<today(),left=p.end?Math.round((new Date(p.end)-new Date(today()))/864e5):null;

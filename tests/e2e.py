@@ -2621,6 +2621,35 @@ def _(c):
     assert pg.locator('.cstars').count() == 1 and 'Journée bouclée' in pg.inner_text('#toast')
     assert not errs, errs; ctx.close()
 
+@test('3.9.7 : la coche de la fenêtre flottante coche la sous-tâche en cours, la dernière termine la tâche')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{if(!('documentPictureInPicture' in window))Object.defineProperty(window,'documentPictureInPicture',{value:{requestWindow:async()=>{const d=document.implementation.createHTMLDocument('pip');return Object.assign(window.open('about:blank','_blank','width=10,height=10')||{},{})}}})}""")
+    id = st(pg, "dayTasks(today()).filter(t=>!t.done&&!t.evId)[0].id")
+    pg.evaluate(f"()=>{{const t=T('{id}');t.subtasks=[{{id:'s1',t:'Alpha',d:false}},{{id:'s2',t:'Beta',d:false}}];save();openFocus('{id}')}}"); tick(pg, 300)
+    assert st(pg, "!!pipWin"), "pip absente"
+    if False:
+        assert not errs, errs; ctx.close(); return
+    P = "pipWin.document"
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
+    assert st(pg, f"T('{id}').subtasks[0].d") and not st(pg, f"T('{id}').done"), 'la 1re coche doit cocher la sous-tâche'
+    pg.evaluate(f"()=>{P}.querySelector('[data-pa=done]').click()"); tick(pg, 300)
+    assert st(pg, f"T('{id}').done"), 'la dernière sous-tâche termine la tâche'
+    assert not errs, errs; ctx.close()
+
+@test('3.9.7 : plusieurs cases cochées d’affilée s’enchaînent dans l’agenda sans se superposer')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(11, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{const d=addDays(today(),2);S.tasks.push(mk({id:'ck1',title:'Un',est:30,day:d}),mk({id:'ck2',title:'Deux',est:20,day:d}),mk({id:'ck3',title:'Trois',est:15,day:d}));save();render()}")
+    for i in ('ck1', 'ck2', 'ck3'):
+        pg.evaluate(f"()=>toggleDone('{i}')"); tick(pg, 120)
+    segs = pg.evaluate("['ck1','ck2','ck3'].map(i=>T(i).block).map(b=>[+new Date(b.start),+new Date(b.end)]).sort((a,b)=>a[0]-b[0])")
+    assert all(t['done'] for t in pg.evaluate("['ck1','ck2','ck3'].map(i=>T(i))"))
+    for x, y in zip(segs, segs[1:]): assert x[1] <= y[0], segs
+    assert not errs, errs; ctx.close()
+
 @test('v3.2.1 : focus flottant (fenêtre image dans l’image) : minuteur, pause, terminée')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
@@ -2730,7 +2759,7 @@ def _(c):
     # glisser une routine à la souris, par n’importe où sur la ligne
     a = pg.locator('#main .recrow[data-sid="R2"] b').bounding_box(); b = pg.locator('#main .recrow[data-sid="R1"]').bounding_box()
     pg.mouse.move(a['x'] + 5, a['y'] + 5); pg.mouse.down(); pg.mouse.move(a['x'] + 5, b['y'] + 2, steps=8); pg.mouse.up(); tick(pg, 150)
-    ids = st(pg, "S.recurring.map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
+    ids = st(pg, "recSorted().map(r=>r.id).filter(i=>i==='R1'||i==='R2')"); assert ids == ['R2', 'R1'], ids
     assert pg.locator('#modal:not(.hidden)').count() == 0, 'le relâcher ne doit pas ouvrir la routine'
     assert not errs, errs; ctx.close()
     # téléphone : appui long sur une routine = son menu (comme le clic droit)
@@ -3687,12 +3716,15 @@ def _(c):
             assert st(pg, "!dayTasks(addDays(today(),3)).some(t=>t.id==='pf1')"), 'déposée sur le menu Plus tard : sans date'
         assert not errs, errs; ctx.close()
 
-@test('Projets : tâches planifiées en haut, par date, avec leur date (même tuile que Plus tard)')
+@test('Projets : ordre libre, la date en pastille (une tâche glissée en haut reste en haut)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     pg.evaluate("()=>{S.projects.push({id:'PQ',name:'Projet Q',end:null,done:false,order:0});S.tasks.push(mk({id:'q1',title:'Backlog 1',proj:'PQ',po:0,day:null}),mk({id:'q2',title:'Dans 9 jours',proj:'PQ',po:1,day:addDays(today(),9)}),mk({id:'q3',title:'Demain',proj:'PQ',po:2,day:addDays(today(),1)}),mk({id:'q4',title:'Backlog 2',proj:'PQ',po:3,day:null}));save();go('projects')}"); tick(pg, 200)
     ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
-    assert ids == ['q3', 'q2', 'q1', 'q4'], ids
+    assert ids == ['q1', 'q2', 'q3', 'q4'], ids
+    pg.evaluate("()=>{const t=T('q4');t.po=-1;save();render()}"); tick(pg, 100)
+    ids = pg.evaluate("[...document.querySelectorAll('#proj-PQ .card[data-id]')].map(c=>c.dataset.id)")
+    assert ids[0] == 'q4', ids
     assert pg.locator('#proj-PQ .card.blsched[data-id="q3"] .bldate').inner_text().strip() == 'Demain'
     assert pg.locator('#proj-PQ .card.blsched[data-id="q1"]').count() == 0
     assert not errs, errs; ctx.close()
