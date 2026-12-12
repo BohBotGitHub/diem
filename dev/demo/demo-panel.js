@@ -4,8 +4,6 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['12/12 · Téléphone = ordinateur','1) Sur l’écran téléphone, touche « Plus » en bas à droite : Habitudes, Projets, Plus tard, Statistiques, Arbre dans cet ordre, puis Remarques juste au-dessus d’Actualiser (Remarques s’ouvre bien). 2) Sur ordinateur, le menu de gauche suit le même ordre : Aujourd’hui, Habitudes, Projets, Plus tard, Statistiques, Arbre. 3) Volet de droite : tire son bord gauche vers la droite jusqu’à le fermer, puis rouvre-le avec le bouton en haut : il revient à sa taille minimale.','today'],
-  ['12/12 · Plusieurs jours','Sur ordinateur, touche N (ou le bouton à trois colonnes). 1) Fais défiler les jours de côté : la mise en avant et l’agenda de droite restent à la place où « Aujourd’hui » apparaissait (première colonne) : ils passent au jour qui s’y trouve. 2) Quand tu es loin d’aujourd’hui, le bouton « Aujourd’hui » ramène la colonne et l’agenda à aujourd’hui. 3) Les boutons loupe − et + en haut à droite affichent moins ou plus de jours (2 à 7), gardés d’une fois à l’autre.','today']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
