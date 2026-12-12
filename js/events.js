@@ -531,6 +531,9 @@ document.addEventListener('pointerup',()=>{if(!uaz)return;const a=uaz;uaz=null;a
  const u=(S.unavail||[]).find(x=>x.id===a.ev._ua);if(!u)return;const pre=undoSnap(),hm2=v=>{const m=Math.round(v*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
  S.uaDay=S.uaDay||{};S.uaDay[u.id+'|'+a.ev._day]={s:hm2(a.ns),e:hm2(a.ne)};undoCommit(pre,'ua');save();render();queueFlow();toast((u.label||'Indisponibilité')+' : '+hShort(a.ns)+'–'+hShort(a.ne)+' ce jour-là seulement · ⌘/Ctrl Z pour annuler')});
 document.addEventListener('click',e=>{if(Date.now()-uaSwallow<400&&e.target.closest('.ev.ua')){e.preventDefault();e.stopPropagation()}},true);
+// Plusieurs jours : un double clic sur un jour (hors tâche, champ, bouton) ouvre la vue de cette journée
+document.addEventListener('dblclick',e=>{const c=e.target.closest&&e.target.closest('.week.multi .wcol[data-day]');if(!c||e.target.closest('.card,.evrow,form,input,button,select,textarea,a,[data-act]'))return;
+ const d=c.dataset.day;pickDay(d);setMulti(false);render()});
 document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.ua[data-uak]');if(!b)return;const ev=findEvByKey(b.dataset.uak);if(ev&&ev._ua&&S.uaDay&&S.uaDay[ev._ua+'|'+ev._day]){const pre=undoSnap();delete S.uaDay[ev._ua+'|'+ev._day];undoCommit(pre,'ua');save();render();queueFlow();toast('Horaires habituels rétablis')}});
 document.addEventListener('dblclick',e=>{const b=e.target.closest('.ev.allday[data-adday]');if(!b)return;const d=b.dataset.adday;if(S.days[d]&&S.days[d].ad){const pre=undoSnap();delete S.days[d].ad;undoCommit(pre,'adjob');save();render();toast('Horaires par défaut rétablis')}});
 let rz=null;
