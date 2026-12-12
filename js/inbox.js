@@ -95,7 +95,7 @@ function inboxApply(j,fileId){
 
 function inboxSettingsHtml(){
  const ok=inboxOk();
- return `<section><h2>Claude : tes conversations</h2><p>Dans n’importe quelle conversation Claude, dis « ajoute ça dans Diem » ou demande un plan d’attaque : Claude dépose tes tâches, projets, routines et habitudes dans le dossier « ${INBOX_NAME} » de ton Drive, et Diem les ajoute. Les suggestions tirées de tes conversations arrivent dans l’onglet du Génie, à accepter une par une.</p>
+ return `<section><h2>Claude : tes conversations</h2><p><button class="sm" data-act="remopen">Écrire une remarque à Claude</button></p><p>Dans n’importe quelle conversation Claude, dis « ajoute ça dans Diem » ou demande un plan d’attaque : Claude dépose tes tâches, projets, routines et habitudes dans le dossier « ${INBOX_NAME} » de ton Drive, et Diem les ajoute. Les suggestions tirées de tes conversations arrivent dans l’onglet du Génie, à accepter une par une.</p>
   <div class="connrow"><b>Google Drive</b><span class="mute">Lecture seule</span><span class="sp"></span><span class="status${ok?' on':''}">${ok?'Relié':'Non relié'}</span>${ok?'<button class="sm" data-act="inboxnow">Vérifier</button><button class="sm ghost" data-act="inboxstop">Arrêter</button>':`<button class="sm" data-act="inboxallow" ${S.settings.googleClientId?'':'disabled'}>Autoriser</button>`}</div>
   ${ok?`<p class="mute" style="font-size:13px;margin:6px 0 0" data-live="inbox">${esc(inboxState||'Vérifiée à chaque synchro.')}</p>`:''}
   <p class="mute" style="font-size:13px;margin:8px 0 0">Avant d’autoriser : ajoute l’accès <code>drive.readonly</code> à Diem dans la console Google Cloud, sinon Google refusera.</p></section>`}

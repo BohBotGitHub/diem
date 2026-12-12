@@ -34,6 +34,7 @@ class Google:
         self.ver = 0
         self.downloads = 0
         self.inbox = {}
+        self.remarks = []
         self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
         self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
@@ -61,6 +62,10 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if 'Diem · remarques' in qq and m == 'GET': return J({'files': []})
+        if path == '/drive/v3/files' and m == 'POST': return J({'id': 'remfold'})
+        if '/upload/drive/v3/files' in path and 'remarque-' in (req.post_data or ''):
+            self.remarks.append(req.post_data); return J({'id': 'rem1'})
         if '/drive/v3/files' in path and 'diem-archive.json' in qq and m == 'GET':
             return J({'files': [{'id': 'fa', 'modifiedTime': f'2026-01-02T00:00:{self.aver:02d}Z'}] if self.arch is not None else []})
         if path.endswith('/files/fa') and 'alt=media' in req.url:
@@ -231,6 +236,41 @@ def _(c):
     pg.evaluate("()=>{S.tasks.push(mk({id:'lt',title:'Plus tard',day:null,est:10,order:9}));startRitual('shutdown',today());ritNext()}"); tick(pg, 200)
     assert 'Demain' in pg.inner_text('#modal') and pg.locator('#modal [data-act="mv"][data-id="lt"]').count() == 1
     assert not errs, errs; ctx.close()
+
+@test('10/12 : pauses intelligentes — entre deux paquets (domaines), jamais au milieu d’une série ni entre de toutes petites tâches')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();S.days[d]=Object.assign(S.days[d]||{},{hs:9,he:20});S.settings.breakEvery=90;S.settings.breakLen=10;
+      [['X1','c-callisthenie',40],['X2','c-natation',40],['Y1','c-villette',40],['Y2','c-villette',40]].forEach(([x,c,e],i)=>S.tasks.push(mk({id:x,title:x,channel:c,day:d,est:e,order:i+1})));save();runFlow();render()}""")
+    tick(pg, 300)
+    g = lambda a, b: st(pg, f"(+new Date(T('{b}').block.start)-+new Date(T('{a}').block.end))/60000")
+    r = (g('X1', 'X2'), g('X2', 'Y1'), g('Y1', 'Y2'))
+    assert r[0] == 0 and r[1] >= 5 and r[2] == 0, r   # pas de pause dans un paquet ; pause au changement de domaine (80 min ≥ 75 % de 90)
+    # une série de toutes petites tâches n'est jamais coupée
+    pg.evaluate("""()=>{S.tasks=S.tasks.filter(t=>t.day!==today());const d=today();
+      ['a','b','c','d','e','f','g','h','i','j'].forEach((x,i)=>S.tasks.push(mk({id:'s'+x,title:x,channel:'c-admin',day:d,est:10,order:i+1})));
+      S.tasks.push(mk({id:'big',title:'big',channel:'c-admin',day:d,est:90,order:0}));save();runFlow();render()}""")
+    tick(pg, 300)
+    assert st(pg, "(flowBreaks[today()]||[]).length") <= 1
+    assert not errs, errs; ctx.close()
+
+@test('11/12 : Remarques (volet gauche) : écrire, envoyer dans le dossier Drive « Diem · remarques », brouillon gardé sans accès')
+def _(c):
+    g = Google()
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.file'"))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.click('#nav [data-act="remopen"]'); pg.fill('#remtxt', 'Le bouton X est trop petit')
+    pg.click('[data-act="remsend"]'); pg.wait_for_timeout(1000)
+    assert len(g.remarks) == 1 and 'Le bouton X est trop petit' in g.remarks[0], g.remarks
+    assert not pg.is_visible('#remtxt'), 'fenêtre encore ouverte'
+    assert not errs, errs; ctx.close()
+    # sans l'accès drive.file : la remarque est gardée comme brouillon
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.click('#nav [data-act="remopen"]'); pg.fill('#remtxt', 'brouillon')
+    assert st(pg, "lsGet('diem.remarks.draft')") == 'brouillon'
+    ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
@@ -556,7 +596,7 @@ def _(c):
     assert 'Raccourcis clavier' in pg.inner_text('#sheet')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     order = pg.evaluate("[...document.querySelectorAll('#nav > *')].slice(-5).map(e=>e.id||e.className.split(' ')[0])")
-    assert order == ['runchip', 'navrefresh', 'navkeys', 'navset', 'navver'], order
+    assert order == ['navrem', 'navrefresh', 'navkeys', 'navset', 'navver'], order
     ic = [round(pg.locator(s).first.bounding_box()['x']) for s in ('#nav [data-view="today"] svg', '#nav .navset svg', '#nav .navrefresh svg', '#nav .navver .vlogo')]
     assert round(pg.locator('#nav .navver b').bounding_box()['x']) == round(pg.locator('#nav .navrefresh .ll').bounding_box()['x'])
     assert len(set(ic)) == 1, ic
@@ -2274,7 +2314,7 @@ def _(c):
       ['Peindre le salon','Choisir rideaux salon','Mesurer le salon'].forEach((t,i)=>S.tasks.push(mk({id:'ps'+i,title:t,day:null})));save();go('habits')}""")
     tick(pg, 200)
     txt = pg.inner_text('#main')
-    assert 'Tâche récurrente : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
+    assert 'Routine : Lessive' in txt and 'Habitude : Méditation' in txt, txt  # une seule suggestion par zone
     assert 'Routine : Courses' not in txt  # les idées toutes faites ne viennent que sans historique
     pg.click('#main [data-act="ssugadd"][data-k="r:lessive"]'); tick(pg, 150)
     r = st(pg, "S.recurring.find(r=>r.title==='Lessive')"); assert r and r['rule'] == 'weekly' and r['dow'] == datetime.date.fromisoformat(d()).isoweekday() % 7, r
@@ -2326,7 +2366,7 @@ def _(c):
     tick(pg, 300)
     b = st(pg, "['pA','pB','pC'].map(i=>{const t=T(i);return [+new Date(t.block.start),+new Date(t.block.end)]})")
     assert b[1][0] == b[0][1], b
-    assert b[2][0] - b[1][1] == 10*60000, b
+    assert b[2][0] - b[1][1] == 15*60000, b   # 10/12 : la pause suit le travail fait (120 min → 15 min)
     assert st(pg, "(flowBreaks[today()]||[]).length") == 1
     pg.evaluate("()=>{sideTab='cal';render()}"); tick(pg, 150)
     assert pg.locator('#sidebody .brk').count() == 1
@@ -3018,7 +3058,7 @@ def _(c):
     assert row.count() == 1 and 'le 28 du mois' in row.inner_text(), row.inner_text()
     # sa fiche : Répéter avec le jour du mois ; passer à « tous les N jours » montre le nombre
     pg.click(f'#main .recrow[data-sid="{fid}"] b'); tick(pg, 150)
-    assert 'Tâche récurrente' in pg.inner_text('#modal') and pg.locator('#modal [data-rf="dom"]').input_value() == '28'
+    assert 'Routine' in pg.inner_text('#modal') and pg.locator('#modal [data-rf="dom"]').input_value() == '28'
     pg.select_option('#modal [data-rf="rule"]', 'everyN'); tick(pg, 150)
     pg.fill('#modal [data-rf="n"]', '5'); pg.locator('#modal [data-rf="n"]').blur(); tick(pg, 150)
     assert st(pg, f"S.recurring.find(r=>r.id==='{fid}').n") == 5
@@ -3033,7 +3073,7 @@ def _(c):
     # nouvelle tâche récurrente depuis la page
     pg.evaluate("()=>go('habits')"); tick(pg, 150)
     pg.click('#main [data-act="recnew"][data-kind="task"]'); tick(pg, 150)
-    assert st(pg, "S.recurring.some(r=>r.title==='Nouvelle tâche récurrente'&&r.kind==='task')")
+    assert st(pg, "S.recurring.some(r=>r.title==='Nouvelle routine'&&r.kind==='task')")
     assert not errs, errs; ctx.close()
 
 @test('v3.5 : clic sur une habitude sous « Ajouter » = l’ajouter en tâche ; réagencer les habitudes par la ligne entière')

@@ -92,7 +92,7 @@ function hbCard(h){
   ${hbWeekGrid(h)}</div>`}
 function viewHabits(){
  const hs=habits();
- return `${pageHead({t:'Habitudes & récurrentes',sub:'De toutes petites étapes, un jour après l’autre. Un jour manqué ne remet pas tout à zéro.',acts:`${(S.habits||[]).length?genieBtn('habits',null,'Ajuster'):''}<button class="pri" data-act="hbnew">${ico('plus')} Nouvelle habitude</button>`})}
+ return `${pageHead({t:'Habitudes et routines',sub:'De toutes petites étapes, un jour après l’autre. Un jour manqué ne remet pas tout à zéro.',acts:`${(S.habits||[]).length?genieBtn('habits',null,'Ajuster'):''}<button class="pri" data-act="hbnew">${ico('plus')} Nouvelle habitude</button>`})}
  ${sugRow('habit')}
  ${hs.length?`<div class="hblist" data-sort="hab">${hs.map(hbCard).join('')}</div>`:`<div class="empty"><p><b>Aucune habitude pour l’instant.</b></p><p class="mute">Commence petit : une seule habitude, facile à tenir. Tu pourras l’alléger ou la mettre en pause pendant la revue de la semaine.</p><button class="pri" data-act="hbnew">Créer ma première habitude</button></div>`}
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
@@ -101,7 +101,7 @@ function viewHabits(){
 function recRowHtml(r){return `<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`}
 // 10/12 : routines et tâches récurrentes fusionnées en UNE « tâche récurrente » (avec ou sans sous-tâches)
 function recListHtml(){const all=S.recurring||[],sg=sugRow('routine')+sugRow('recur');
- return `<div class="row recsec"><h2 class="prsec">Tâches récurrentes</h2><span class="mute recsub">une tâche qui revient à son rythme, avec des sous-tâches si besoin</span><span class="sp"></span><button class="sm" data-act="recnew" data-kind="task">Nouvelle tâche récurrente</button></div>${sg}${all.length?'':'<p class="mute">Aucune pour l’instant. Ex. : « Actualiser France Travail le 28 du mois », « Ménage le samedi » ou « Routine du matin » avec ses sous-tâches.</p>'}<div class="reclist" data-sort="rec">${all.map(recRowHtml).join('')}</div>`}
+ return `<div class="row recsec"><h2 class="prsec">Routines</h2><span class="mute recsub">une tâche qui revient à son rythme, avec des sous-tâches si besoin</span><span class="sp"></span><button class="sm" data-act="recnew" data-kind="task">Nouvelle tâche récurrente</button></div>${sg}${all.length?'':'<p class="mute">Aucune pour l’instant. Ex. : « Actualiser France Travail le 28 du mois », « Ménage le samedi » ou « Routine du matin » avec ses sous-tâches.</p>'}<div class="reclist" data-sort="rec">${all.map(recRowHtml).join('')}</div>`}
 // le rythme d'une répétition : les mêmes champs dans la fiche d'une tâche et dans celle d'une routine
 function recRhythmHtml(r,at){if(!r)return '';const n=recN(r);
  if(r.rule==='weekly')return `<label>Le<select ${at('dow')}>${DOWS.map((d,i)=>`<option value="${i}" ${(r.dow||0)===i?'selected':''}>${d}</option>`).join('')}</select></label>`;
@@ -180,7 +180,7 @@ function recSheet(id){const r=(S.recurring||[]).find(x=>x.id===id);if(!r)return;
  ${recRhythmHtml(r,A)}
  <label>Place dans la journée<select ${A('pos')}>${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(r.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>
  ${hs.length||r.habit?`<label title="La cocher coche aussi l’habitude ce jour-là">Habitude<select data-f="habit"><option value="">Aucune</option>${hs.map(h=>`<option value="${esc(h.id)}" ${r.habit===h.id?'selected':''}>${esc(h.name)}</option>`).join('')}</select></label>`:''}`;
- showModal(ficheHtml(r,'rec:'+r.id,{cls:'recsheet',kicker:'Tâche récurrente',top:sortRow('rec',r.id),recur,open:true,
+ showModal(ficheHtml(r,'rec:'+r.id,{cls:'recsheet',kicker:'Routine',top:sortRow('rec',r.id),recur,open:true,
   subsLabel:'Sous-tâches',subsPh:'Ajouter une sous-tâche',
   foot:`<div class="menu"><button data-act="rectoday" data-id="${r.id}">Ajouter à aujourd’hui <small class="mute">${(r.subs||[]).length?'avec ses '+r.subs.length+' éléments':''}</small></button><button data-act="rectohab" data-id="${r.id}">En faire une habitude <small class="mute">suivie dans tes habitudes, avec ses sous-tâches</small></button>${selManyBtn('rec',r.id)}<button class="danger" data-act="recdel" data-id="${r.id}">Supprimer ${pk?'la routine':'la tâche récurrente'}</button></div>`}))}
 // changer une routine : un paramètre de tâche (le même que dans la fiche d'une tâche) ou son rythme ; les tâches à venir suivent
