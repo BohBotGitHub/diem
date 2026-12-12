@@ -42,7 +42,7 @@ function render(){applyLook();
   if(an&&col(an.day))w.scrollLeft=col(an.day).offsetLeft-w.offsetLeft-an.off;
   else if(window.__mcur!==cur){window.__mcur=cur;const c=col(cur);if(c)w.scrollLeft=c.offsetLeft-w.offsetLeft}
   else if(window.__wkL!=null)w.scrollLeft=window.__wkL;
-  window.__wkL=w.scrollLeft;setTimeout(()=>{w.__mb=false},60);w.onscroll=mScroll}}
+  window.__wkL=w.scrollLeft;setTimeout(()=>{w.__mb=false},60);w.onscroll=mScroll;multiFit()}}
  {const sv=m.querySelector('.tvsvg');if(sv){try{const bb=sv.getBBox(),p=14;sv.setAttribute('viewBox',`${bb.x-p} ${bb.y-p} ${bb.width+2*p} ${bb.height+2*p}`)}catch(e){}}}
  renderSide();renderRun();renderSyncBar();iconize($('#main'));if(typeof kbShow==='function'&&kbSel)kbShow();if(typeof renderMsel==='function'&&msel.size)renderMsel();if(view==='tree'&&typeof fitTree==='function')fitTree();tvPrevView=view;if(view==='backlog'&&blFilter)blApply();
  if(keep){const n=document.querySelector(`[data-keep="${keep}"]`);if(n){n.focus();if(val&&!n.value)n.value=val}}

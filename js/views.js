@@ -229,6 +229,9 @@ const multiBtn=()=>multiCan()?`<button class="multibtn${multi?' on':''}" data-ac
 // fenêtre de jours affichée : s'agrandit de 2 semaines quand on approche d'un bord (défilement infini)
 function mWindow(){if(!mFrom||cur<addDays(mFrom,2)||cur>addDays(mTo,-2)){mFrom=addDays(cur,-7);mTo=addDays(cur,21)}return [...Array(daysBetween(mFrom,mTo)+1)].map((_,i)=>addDays(mFrom,i))}
 const daysBetween=(a,b)=>Math.round((+parseYmd(b)-+parseYmd(a))/864e5);
+// Plusieurs jours s'adapte à la hauteur de l'écran : les colonnes défilent chacune, la page ne s'allonge plus
+function multiFit(){const w=document.querySelector('#main .week.multi');if(!w)return;document.documentElement.style.setProperty('--multih',Math.max(260,innerHeight-w.getBoundingClientRect().top-(parseFloat(getComputedStyle(document.querySelector('#main')).paddingBottom)||0)-6)+'px')}
+addEventListener('resize',()=>{try{multiFit()}catch(e){}});
 function mScroll(){
  const w=this;window.__wkL=w.scrollLeft;
  const c0=w.querySelector('.wcol');if(!c0||w.__mb)return;

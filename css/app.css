@@ -2269,3 +2269,6 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 #nav button.navrem svg{width:18px;height:18px;flex:none;opacity:.7}
 #nav button.navrem:hover{color:var(--ink);background:var(--panel)}
 #nav button.navrem .sl{display:none}
+.week.multi{grid-auto-rows:minmax(0,1fr);padding-bottom:0;overflow-y:hidden}
+.week.multi .wcol{overflow-y:auto;min-height:0;scrollbar-width:thin}
+.week.multi{height:var(--multih,auto)}
