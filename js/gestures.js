@@ -92,7 +92,7 @@ let lpSheetAt=0; // un menu vient de s'ouvrir par appui long : le relâcher ne d
 let touchHeld=0; // moment où un appui long a soulevé un élément (le balayage jour ± l'ignore)
 let touchStartAt=0,gestAt=0; // début du toucher en cours ; dernier glisser / réordonnancement (le toucher qui suit ne doit rien ouvrir)
 let dragBegin=null; // fourni par le moteur du glisser plus bas
-const LIFT_MS=400;
+const LIFT_MS=320; // 12/12 : appui long plus court, tolérance de tremblement plus large (le doigt qui glisse tout de suite = défilement)
 (function(){let lp=null,hold=null,tpid=null,lastTouch=0,touchOn=false;
  const clear=()=>{if(lp){clearTimeout(lp.t);lp=null}};
  const drop=()=>{if(hold){hold.it.el.classList.remove('lifted');hold=null}};
@@ -107,7 +107,7 @@ const LIFT_MS=400;
   const si=it.el.closest('[data-sid]'),box=si&&si.parentElement&&si.parentElement.matches('[data-sort]')?si.parentElement:null;
   hold={it,x,y,dsrc:it.kind==='task'||it.kind==='sub'?dsrc:null,sort:box?{box,it:si}:null};
   touchHeld=Date.now();it.el.classList.add('lifted')}
- const move=(x,y)=>{if(lp&&Math.abs(x-lp.x)+Math.abs(y-lp.y)>10)clear()};
+ const move=(x,y)=>{if(lp&&Math.hypot(x-lp.x,y-lp.y)>14)clear()};
  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){tpid=e.pointerId;lastTouch=Date.now()}},true);
  document.addEventListener('touchstart',e=>{touchOn=true;lastTouch=touchStartAt=Date.now();if(e.touches.length!==1){drop();return clear()}const t=e.touches[0];start(e.target,t.clientX,t.clientY,true)},{passive:true});
  document.addEventListener('touchmove',e=>{const t=e.touches[0];if(!t)return;move(t.clientX,t.clientY);
@@ -171,9 +171,12 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
   e.preventDefault();G.ghost.style.transform=`translate(${x-G.dx}px,${y-G.dy}px)`;
   G.lx=x;G.ly=y;over();
   // défilement automatique près des bords (à la souris, dragover s'en charge déjà dans la liste)
-  const m=70;if(!G.mouse&&(y<m||y>innerHeight-m)){const sc=scroller(document.elementFromPoint(x,y)||document.body);if(sc)sc.scrollTop+=y<m?-14:14}},{passive:false});
+  },{passive:false});
   // comme le glisser natif : la cible est revue régulièrement même sans mouvement (la liste s'écarte en s'animant)
- function over(){if(!G||!G.on)return;const el=document.elementFromPoint(G.lx,G.ly);if(el)fire(el,'dragover',G.lx,G.ly,G.dt);hEdge(el);clearTimeout(G.ti);G.ti=setTimeout(over,80)}
+ function over(){if(!G||!G.on)return;const el=document.elementFromPoint(G.lx,G.ly);if(el)fire(el,'dragover',G.lx,G.ly,G.dt);hEdge(el);
+  // au doigt : défilement continu près du haut / du bas, de plus en plus vite vers le bord, même sans bouger le doigt
+  const m=90;if(!G.mouse&&(G.ly<m||G.ly>innerHeight-m)){const sc=scroller(el||document.body),k=G.ly<m?-(m-G.ly)/m:(G.ly-(innerHeight-m))/m;if(sc)sc.scrollTop+=Math.round(k*18)}
+  clearTimeout(G.ti);G.ti=setTimeout(over,G.mouse?80:30)}
  // de côté (la Semaine : au téléphone un jour à la fois) : tenu près du bord, la bande passe au jour suivant / précédent
  function hEdge(el){const hs=hscroller(el)||hscroller(G.src);if(!hs)return;const r=hs.getBoundingClientRect(),m=Math.min(48,r.width/6),x=G.lx;
   const dir=x<r.left+m?-1:x>r.right-m?1:0;if(!dir){G.hsAt=0;return}const now=Date.now();if(!G.hsAt){G.hsAt=now;return}if(now-G.hsAt<450)return;G.hsAt=now;
