@@ -272,6 +272,20 @@ def _(c):
     assert st(pg, "lsGet('diem.remarks.draft')") == 'brouillon'
     ctx.close()
 
+@test('12/12 : pavé tactile du Mac : deux doigts de côté = jour suivant / précédent, un seul pas par geste')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    d0 = st(pg, "cur"); pg.mouse.move(500, 400)
+    for _ in range(8): pg.mouse.wheel(30, 0); pg.wait_for_timeout(20)   # un geste, avec son inertie
+    pg.wait_for_timeout(300)
+    d1 = st(pg, "cur"); assert d1 == st(pg, "addDays('%s',1)" % d0), (d0, d1)
+    pg.wait_for_timeout(900)
+    for _ in range(8): pg.mouse.wheel(-30, 0); pg.wait_for_timeout(20)
+    pg.wait_for_timeout(300); assert st(pg, "cur") == d0
+    pg.mouse.wheel(0, 200); pg.wait_for_timeout(300); assert st(pg, "cur") == d0   # défiler vers le bas ne change pas de jour
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
