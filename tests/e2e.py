@@ -35,6 +35,7 @@ class Google:
         self.downloads = 0
         self.inbox = {}
         self.remarks = []
+        self.revs = {}
         self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
         self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
@@ -62,6 +63,10 @@ class Google:
             return J({'id': eid or 'x'}) if m != 'DELETE' else route.fulfill(status=204, body='')
         if 'oauth2/v3/userinfo' in req.url: return J({'email': 'test@example.com'})
         qq = urllib.parse.unquote(u.query)
+        if '/revisions' in path and m == 'GET':
+            rm = re.search(r'/revisions/([^/?]+)$', path)
+            if rm: return J(self.revs[rm.group(1)])
+            return J({'revisions': [{'id': k, 'modifiedTime': f'2026-12-12T1{i}:00:00Z'} for i, k in enumerate(self.revs)]})
         if 'Diem · remarques' in qq and m == 'GET': return J({'files': []})
         if path == '/drive/v3/files' and m == 'POST': return J({'id': 'remfold'})
         if '/upload/drive/v3/files' in path and 'remarque-' in (req.post_data or ''):
@@ -319,6 +324,22 @@ def _(c):
         assert pg.locator('#sheet .addsugs .skind-project button').count() == 0 or pg.locator('#sheet .addsugs .skind-project button').first.inner_text() != t0
     pg.fill('[data-adtitle]', 'Une tâche'); tick(pg, 100)
     assert pg.locator('#sheet .addsugs').count() == 0, 'plus de suggestions quand on écrit'
+    assert not errs, errs; ctx.close()
+
+@test('12/12 : Récupérer une ancienne version : une routine disparue revient depuis une version Drive, le reste n’est pas touché')
+def _(c):
+    g = Google(); g.drive = {'tasks': []}; g.ver = 1
+    g.revs = {'r1': {'recurring': [{'id': 'rM', 'title': 'Ménage', 'rule': 'weekly', 'dow': 6, 'from': '2026-12-01', 'skip': [], 'subs': [{'id': 's1', 'title': 'Sols'}, {'id': 's2', 'title': 'Laver vitres'}, {'id': 's3', 'title': 'Salle de bain'}]}],
+                         'tasks': [], 'habits': [], 'projects': []}}
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOKEN)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    n0 = st(pg, "S.tasks.length")
+    pg.evaluate("restOpen()"); pg.wait_for_timeout(700)
+    pg.click('[data-act="restpick"]'); pg.wait_for_timeout(700)
+    assert 'Ménage' in pg.inner_text('#sheet') and '3 sous-tâches' in pg.inner_text('#sheet'), pg.inner_text('#sheet')[:300]
+    pg.click('[data-act="restitem"]'); tick(pg, 300)
+    assert st(pg, "S.recurring.some(r=>r.id==='rM'&&r.subs.length===3)") and st(pg, "S.tasks.length") >= n0
+    assert 'Rien de manquant' in pg.inner_text('#sheet')
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
