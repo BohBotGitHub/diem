@@ -4,13 +4,9 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['12/12 · Pauses automatiques plus intelligentes','Le placement automatique fait des paquets : pas de pause au milieu d’une série dans le même domaine (ou de toutes petites tâches), une pause quand on change de domaine ou après un long moment de travail. Sa durée suit le travail qui vient d’être fait (5 min minimum). Se règle dans Réglages (« Pause intelligente »).','settings'],
-  ['12/12 · Fenêtre « Remarques »','Un bouton « Remarques » en bas du menu de gauche (et dans Réglages, au téléphone) : tu écris, « Envoyer » dépose ta remarque dans le dossier Google Drive « Diem · remarques », d’où Claude la lit pour la planifier. La première fois, Google te demande d’autoriser l’accès. (Dans la démo, rien n’est envoyé.)',''],
-  ['12/12 · « Habitudes et routines »','La page s’appelle « Habitudes et routines » (menu et titre) ; les anciennes « tâches récurrentes » s’appellent partout « Routines ».','habits'],
-  ['12/12 · Suggestions pour habitudes et projets','Comme pour les routines, Diem propose une idée à la fois sur la page Habitudes et routines et sur la page Projets (tirée de ton historique, sinon une idée simple), à prendre ou à écarter.','habits'],
-  ['12/12 · « Plusieurs jours » tient dans l’écran','La page ne s’allonge plus : elle prend la hauteur de ta fenêtre et chaque colonne défile toute seule.','multi'],
-  ['12/12 · Icônes distinctes','Habitudes et routines = deux flèches en boucle ; Projets = un drapeau (plus de « dossier coché » proche de la case des habitudes).','today'],
-  ['12/12 · Mac : deux doigts de côté = changer de jour','Sur le pavé tactile, glisse à deux doigts vers la gauche (jour suivant) ou la droite (jour précédent) : un jour par geste. Défiler vers le bas ne change rien.','today']
+  ['12/12 · Téléphone : glisser une tâche sans défiler par erreur','Choisis « Téléphone » en haut à gauche. La poignée ⋮⋮ est bien plus large à toucher ; sinon, un appui long plus court (0,3 s) soulève la tâche, même si le doigt tremble un peu ; près du haut ou du bas de l’écran la page défile toute seule pendant que tu glisses, doigt immobile. Un doigt qui part tout de suite reste un simple défilement.','today'],
+  ['12/12 · « Plusieurs jours » : double clic = la journée','Dans la vue Plusieurs jours (grand écran), un double clic dans une colonne de jour (hors tâche) ouvre la vue de cette journée. « Montrer » ouvre Plusieurs jours.','multi'],
+  ['12/12 · Mac : deux doigts de côté, plusieurs fois de suite','Corrigé pour que chaque geste change d’un jour, même enchaînés (l’inertie du pavé ne compte plus comme un nouveau geste). Essaie de glisser plusieurs fois de suite dans la page Aujourd’hui. Je n’ai pas de vrai pavé Mac : dis-moi si ça marche enfin.','today']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
