@@ -1088,7 +1088,7 @@ def _(c):
     assert 'Rendre dossier' in n and 'Vieux devis' in n and 'Billets train' in n, n
     assert not errs, errs; ctx.close()
 
-@test('Citations : 100 et plus, sans doublon, aucune revue avant la fin du tour ; mantra du jour : essai, garder, refuser')
+@test('Citations : 100 et plus, sans doublon, aucune revue avant la fin du tour ')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(16, 0))
     assert st(pg, "QUOTES.length") >= 100
@@ -1101,10 +1101,7 @@ def _(c):
     pg.evaluate("localStorage.removeItem('diem.quotes')")
     a = st(pg, "pickQuote('matin',today()).t"); b = st(pg, "pickQuote('matin',today()).t")
     assert a == b, 'citation instable dans la journée'
-    assert pg.locator('.mantra').count() == 1 and 'À l’essai' in pg.inner_text('.mantra')
-    pg.click('[data-act="mantrakeep"]'); tick(pg, 200)
-    assert pg.locator('.mantra').count() == 1 and 'essai' not in pg.inner_text('.mantra')
-    assert st(pg, "S.settings.mantra") == 'keep'
+    assert pg.locator('.mantra').count() == 0, 'le mantra du haut est supprimé pour de bon'
     assert not errs, errs; ctx.close()
 
 @test('Journée sans pression : heures au rituel du matin, rien ne glisse avant minuit, reports')
