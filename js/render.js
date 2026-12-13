@@ -197,7 +197,10 @@ const RIT={plan:['Choisir','Ce qui peut attendre','Organiser','Prêt'],shutdown:
 function startRitual(type,day){modalTask=null;const sv=savedRit();ritual=sv&&sv.type===type&&sv.day===(day||cur)?Object.assign(sv,{step:0}):{type,step:0,day:day||cur,picked:{},ai:{}};if(type==='plan'&&todo.listId&&msOn())loadTodoTasks(todo.listId);renderRitual()}
 function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps${st.length<2?' one':''}">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
 const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
-function renderRitual(){try{renderRitual0()}catch(e){console.error(e);showModal(`<div class="rit"><h2>Le rituel n’a pas pu s’afficher</h2><p class="lead">Une erreur l’a bloqué : <code>${esc(e.message||String(e))}</code></p><p class="mute">Envoie ce message à Claude pour qu’il corrige.</p><div class="row" style="justify-content:flex-end"><button data-act="close">Fermer</button></div></div>`)}}
+function renderRitual(){
+ // l'écran se redessine (cocher, réordonner) : on garde la place où tu étais dans la liste, tant que l'étape ne change pas
+ const rb=document.querySelector('#sheet .ritbody'),keep=rb&&ritual&&window.__ritAt===ritual.type+ritual.step?rb.scrollTop:0;
+ try{renderRitual0();if(ritual)window.__ritAt=ritual.type+ritual.step;if(keep){const nb=document.querySelector('#sheet .ritbody');if(nb)nb.scrollTop=keep}}catch(e){console.error(e);showModal(`<div class="rit"><h2>Le rituel n’a pas pu s’afficher</h2><p class="lead">Une erreur l’a bloqué : <code>${esc(e.message||String(e))}</code></p><p class="mute">Envoie ce message à Claude pour qu’il corrige.</p><div class="row" style="justify-content:flex-end"><button data-act="close">Fermer</button></div></div>`)}}
 function renderRitual0(){
  if(!ritual)return;ritual.step=Math.min(ritual.step,RIT[ritual.type].length-1);const d=ritual.day,i=ritual.step,dl=fmtDay(d,{weekday:'long',day:'numeric',month:'long'});let h='';
  if(ritual.type==='plan'){
@@ -205,7 +208,7 @@ function renderRitual0(){
   if(i===0){
    // un seul écran : heures repliées, jauge de charge en direct, tâches du jour (revenues en tête) et Plus tard
    const ts=dayTasks(d).filter(t=>!t.done).sort((a,b)=>(b.roll||0)-(a.roll||0)||a.order-b.order);
-   const bl=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>a.order-b.order),td=msOn()&&todo.listId?(todo.tasks[todo.listId]||[]):[];
+   const blRank=t=>t.due?0:t.proj?1:2,bl=S.tasks.filter(t=>!t.day&&!t.done).sort((a,b)=>blRank(a)-blRank(b)||(a.due&&b.due?(a.due<b.due?-1:a.due>b.due?1:0):0)||(a.prio==='high'?0:1)-(b.prio==='high'?0:1)||a.order-b.order),td=msOn()&&todo.listId?(todo.tasks[todo.listId]||[]):[];
    const pick=(t,on)=>`<button type="button" class="chk rpick${on?' on':''}" data-act="mv" data-id="${t.id}" data-to="${on?'backlog':d}" aria-pressed="${on}" aria-label="${on?'Retirer de la journée':'Ajouter à la journée'}" title="${on?'Retirer de la journée':'Ajouter à la journée'}"></button>`;
    const energyTxt=en==='low'?'énergie basse':en==='high'?'énergie haute':'énergie normale';
    const hours=ritual.hopen

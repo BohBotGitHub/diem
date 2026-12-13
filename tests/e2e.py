@@ -486,6 +486,71 @@ def _(c):
             if sw >= 300: assert r['vis'], (sw, tab, 'le nom de l’onglet ouvert doit se voir')
         assert not errs, errs; ctx.close()
 
+@test('13/12 : rituel du matin : réorganiser met la liste à jour tout de suite ; cocher une tâche de Plus tard garde la place dans la liste ; Plus tard classé (échéances, projets, puis le reste)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    names = lambda: pg.evaluate("()=>[...document.querySelectorAll('#sheet .rrow .rgrow b, #sheet .rrow b')].map(x=>x.textContent.trim())")
+    pg.evaluate("()=>{startRitual('plan',cur);ritGo(2)}"); tick(pg, 300)
+    n0 = names(); assert len(n0) >= 2, n0
+    pg.click('#sheet [data-act="ritmvdown"] >> nth=0'); tick(pg, 300)
+    n1 = names(); assert n1[0] == n0[1] and n1[1] == n0[0], (n0, n1)
+    pg.keyboard.press('Escape'); tick(pg, 100)
+    # Plus tard : classement et place conservée
+    pg.evaluate("""()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;
+      for(let i=0;i<14;i++)S.tasks.push(Object.assign({},S.tasks[0],{id:'bk'+i,title:'Libre '+i,day:null,block:null,done:false,due:null,proj:null,order:500+i}));
+      S.tasks.push(Object.assign({},S.tasks[0],{id:'bkd',title:'Avec échéance',day:null,block:null,done:false,due:addDays(today(),5),proj:null,order:900}));
+      S.projects=S.projects||[];S.projects.push({id:'pj1',name:'Projet test'});
+      S.tasks.push(Object.assign({},S.tasks[0],{id:'bkp',title:'Dans un projet',day:null,block:null,done:false,due:null,proj:'pj1',order:901}));
+      save();render()}""")
+    pg.evaluate("()=>{startRitual('plan',cur)}"); tick(pg, 300)
+    bl = pg.evaluate("()=>[...document.querySelectorAll('#sheet .rlist')].pop().innerText")
+    pos = lambda s: bl.find(s)
+    assert 0 <= pos('Avec échéance') < pos('Dans un projet') < pos('Libre 0'), bl[:300]
+    pg.evaluate("()=>{const b=document.querySelector('#sheet .ritbody');b.scrollTop=b.scrollHeight}"); tick(pg, 100)
+    y0 = pg.evaluate("()=>document.querySelector('#sheet .ritbody').scrollTop"); assert y0 > 50, y0
+    pg.evaluate("()=>{const r=[...document.querySelectorAll('#sheet .rpick:not(.on)')].pop();r.click()}"); tick(pg, 200)
+    y1 = pg.evaluate("()=>document.querySelector('#sheet .ritbody').scrollTop")
+    assert y1 > 50, ('retour au début de la liste', y0, y1)
+    assert not errs, errs; ctx.close()
+
+@test('13/12 : tâche à sous-tâches : « Éclater dans la journée » (même jour, même place, même ordre, pas de projet) ; « En faire un projet » (la première reste dans le jour, les autres au projet en Plus tard)')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    setup = """()=>{const S=window.diem.state,{dayTasks,today}=window.diem.fn;const t=dayTasks(today())[1];t.title='Gros dossier';t.subtasks=[{id:'a1',t:'Étape A',d:false,est:10},{id:'a2',t:'Étape B',d:false,est:20},{id:'a3',t:'Étape C',d:false}];window.diem.save();render();return t.id}"""
+    tid = pg.evaluate(setup)
+    before = st(pg, "dayTasks(today()).map(t=>t.title)")
+    pg.evaluate(f"()=>taskSheet('{tid}')"); tick(pg, 150)
+    assert pg.locator('#sheet [data-act="splitday"]').count() == 1 and pg.locator('#sheet [data-act="toproj"]').count() == 1
+    pg.click('#sheet [data-act="splitday"]'); tick(pg, 200)
+    after = st(pg, "dayTasks(today()).map(t=>t.title)")
+    exp = before[:1] + ['Étape A', 'Étape B', 'Étape C'] + before[2:]
+    assert after == exp, (before, after)
+    assert st(pg, "S.projects.length") == 0 and st(pg, "!S.tasks.some(t=>t.title==='Gros dossier')")
+    pg.keyboard.press('Control+z'); tick(pg, 200)
+    assert st(pg, "dayTasks(today()).map(t=>t.title)") == before, 'annuler remet la tâche'
+    # en faire un projet : la première reste dans le jour à sa place, les autres vont au projet, en Plus tard
+    pg.evaluate(f"()=>taskSheet('{tid}')"); tick(pg, 150)
+    pg.click('#sheet [data-act="toproj"]'); tick(pg, 300)
+    assert st(pg, "S.projects.length") == 1
+    day = st(pg, "dayTasks(today()).map(t=>t.title)")
+    assert day == before[:1] + ['Étape A'] + before[2:], day
+    assert st(pg, "S.tasks.filter(t=>t.proj===S.projects[0].id).map(t=>[t.title,!!t.day])") == [['Étape A', True], ['Étape B', False], ['Étape C', False]]
+    assert not errs, errs; ctx.close()
+
+@test('13/12 : habitude : « Place dans la journée » (en haut, en bas, Génie) comme les routines')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{const S=window.diem.state;S.habits=[{id:'hx',name:'Étirements',kind:'build',freq:'daily',days:[1,2,3,4,5,6,0],icon:'spark',est:10,toDay:true,pos:'top',log:{},skip:[],created:Date.now(),order:1}];window.diem.save();genHabitTasks();render()}"); tick(pg, 200)
+    first = st(pg, "dayTasks(today())[0].title"); assert first == 'Étirements', first
+    pg.evaluate("()=>hbEdit('hx')"); tick(pg, 150)
+    assert pg.locator('#sheet select[data-hbf="pos"]').count() == 1, 'le choix de place est dans la fiche de l’habitude'
+    pg.select_option('#sheet select[data-hbf="pos"]', 'bottom'); tick(pg, 100)
+    assert st(pg, "hbDraft.pos") == 'bottom'
+    assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -2663,7 +2728,8 @@ def _(c):
     pid = st(pg, "S.projects.find(p=>p.name==='Monter le décor').id")
     assert st(pg, f"projTasks('{pid}').map(t=>t.title).join(',')") == 'Plans,Achats' and st(pg, "!T('big')")
     first = st(pg, f"projTasks('{pid}')[0].id")
-    pg.click(f'#main #proj-{pid} [data-act="totoday"][data-id="{first}"]'); tick(pg, 150)
+    # la première sous-tâche reste dans le jour (13/12), l'autre attend dans le projet
+    assert st(pg, f"T('{first}').day===today()") and st(pg, f"projTasks('{pid}')[1].day")==None
     assert st(pg, f"T('{first}').day===today()")
     pg.evaluate(f"()=>toggleDone('{first}')"); tick(pg, 700)
     assert 'Achats' in pg.inner_text('#toast'), pg.inner_text('#toast')

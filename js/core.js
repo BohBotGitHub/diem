@@ -380,6 +380,13 @@ function subToTask(tid,sid,loose){const p=T(tid),s=p&&(p.subtasks||[]).find(x=>x
  S.tasks.push(t);if(!loose){if(t.day)renorm(t.day);if(t.proj&&p.po!=null){projTasks(t.proj,false).filter(x=>x!==t).forEach(x=>{if(x.po>p.po)x.po++});t.po=p.po+1}}
  else if(t.proj)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;
  return t}
+// éclater une tâche en ses sous-tâches, dans le même jour, au même endroit et dans le même ordre (pas de projet créé)
+function splitTaskInDay(t){const subs=(t&&t.subtasks)||[];if(!subs.length||!t.day)return [];
+ const day=t.day,base=t.order||0,n=subs.length,out=[];
+ if(t.proj&&t.po!=null)projTasks(t.proj,false).filter(x=>x!==t&&x.po>t.po).forEach(x=>x.po+=n-1);
+ subs.forEach((s,i)=>{const x=autoCat(newTask({title:s.t,est:subEst(s)||0,done:!!s.d,doneAt:s.d?Date.now():null,channel:t.channel,catAuto:1,proj:t.proj||null,prio:t.prio||'',day,order:base+(i+1)/(n+1)}));
+  if(t.proj&&t.po!=null)x.po=t.po+i;S.tasks.push(x);out.push(x)});
+ deleteTask(t.id);renorm(day);return out}
 // une tâche « N jours après l'avoir cochée » pas faite reste due : elle est reportée comme une tâche normale
 const recKeep=t=>{const r=recOf(t);return !!(r&&r.rule==='after')};
 function renorm(day){dayTasks(day).forEach((t,i)=>t.order=i+1)}
@@ -429,8 +436,8 @@ function recOrder(r,day){
  if(r.pos==='genie'&&typeof r.rank==='number'&&ts.length){const i=Math.round(r.rank*ts.length);
   if(i<=0)return ts[0].order-1;if(i>=ts.length)return ts[ts.length-1].order+1;return (ts[i-1].order+ts[i].order)/2}
  return nextOrder(day)}
-// le Génie apprend : chaque fois que tu déplaces une tâche de routine dans sa journée, il retient sa place (0 = en haut, 1 = en bas)
-function recLearn(t){const r=t&&t.recurId&&S.recurring.find(x=>x.id===t.recurId);if(!r||!t.day)return;
+// le Génie apprend : chaque fois que tu déplaces une tâche de routine ou d'habitude dans sa journée, il retient sa place (0 = en haut, 1 = en bas)
+function recLearn(t){const r=t&&((t.recurId&&S.recurring.find(x=>x.id===t.recurId))||(t.habitId&&(S.habits||[]).find(x=>x.id===t.habitId)));if(!r||!t.day)return;
  const ts=S.tasks.filter(x=>x.day===t.day&&!x.done).sort((a,b)=>a.order-b.order),n=ts.length,i=ts.indexOf(t);if(i<0||n<2)return;
  const f=i/(n-1);r.rank=typeof r.rank==='number'?Math.round((r.rank*.6+f*.4)*100)/100:f}
 function genRecurring(){

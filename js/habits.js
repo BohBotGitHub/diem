@@ -46,7 +46,7 @@ function hbAdd(id,d){const h=H(id);if(!h)return;
  const ex=S.tasks.find(t=>t.day===d&&habitOfTask(t)===h);
  if(ex){toast('« '+h.name+' » est déjà dans ta journée');const c=document.querySelector(`#main .card[data-id="${ex.id}"]`);if(c){c.scrollIntoView({block:'nearest'});c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),900)}return}
  const pre=undoSnap();h.skip=(h.skip||[]).filter(x=>x!==d);
- const t=autoCat(tplTask(h,d,{id:genId('h',h.id,d),est:h.est||15,habitId:h.id,hbManual:1,order:nextOrder(d)}));
+ const t=autoCat(tplTask(h,d,{id:genId('h',h.id,d),est:h.est||15,habitId:h.id,hbManual:1,order:recOrder(h,d)}));
  S.tasks.push(t);placeNew(t);undoCommit(pre,'hbadd');save();render();toast('« '+h.name+' » ajoutée à ta journée · ⌘/Ctrl Z pour annuler')}
 // tâches des habitudes « placées dans ma journée » (jours prévus, à partir d'aujourd'hui, sur 7 jours)
 function genHabitTasks(){
@@ -59,11 +59,11 @@ function genHabitTasks(){
  for(const h of S.habits||[]){if(!live(h))continue;
   if(h.freq==='week'){
    if(wkOpen(h)&&!hbDone(h,t0)&&!(h.skip||[]).includes(t0)&&!has(h,t0)){
-    S.tasks.push(tplTask(h,t0,{id:genId('h',h.id,t0),habitId:h.id,done:false,order:nextOrder(t0)}));ch=true}
+    S.tasks.push(tplTask(h,t0,{id:genId('h',h.id,t0),habitId:h.id,done:false,order:recOrder(h,t0)}));ch=true}
    continue}
   for(let i=0;i<7;i++){const d=addDays(t0,i);if(!hbDue(h,d)||(h.skip||[]).includes(d))continue;
    if(has(h,d))continue;
-   S.tasks.push(tplTask(h,d,{id:genId('h',h.id,d),habitId:h.id,done:hbDone(h,d),order:nextOrder(d)}));ch=true}}
+   S.tasks.push(tplTask(h,d,{id:genId('h',h.id,d),habitId:h.id,done:hbDone(h,d),order:recOrder(h,d)}));ch=true}}
  // une habitude qu'on ne place plus dans la journée : ses tâches à venir (non faites) disparaissent
  const keep=t=>{if(!t.habitId||t.hbManual)return true;if(t.done||(t.day&&t.day<t0))return true;const h=H(t.habitId);if(!live(h)||viaRec(t))return false;
   return h.freq==='week'?(t.day===t0&&wkOpen(h)):hbDue(h,t.day)};
@@ -131,7 +131,8 @@ function hbEditRender(){
  <h4>Icône</h4>
  <div class="hbicons">${HB_ICONS.map(([k,l])=>`<button class="${h.icon===k?'on':''}" data-act="hbset" data-k="icon" data-v="${k}" title="${l}" aria-label="${l}">${ico('hb-'+k)}</button>`).join('')}</div>
  ${quit?'':`<h4>Dans ma journée</h4>
- <label class="chkrow"><input type="checkbox" data-hbf="toDay" ${h.toDay?'checked':''}> ${h.freq==='week'?'La proposer chaque jour comme une tâche, jusqu’à atteindre l’objectif de la semaine':'La placer comme une tâche les jours prévus'}</label>`}`;
+ <label class="chkrow"><input type="checkbox" data-hbf="toDay" ${h.toDay?'checked':''}> ${h.freq==='week'?'La proposer chaque jour comme une tâche, jusqu’à atteindre l’objectif de la semaine':'La placer comme une tâche les jours prévus'}</label>
+ ${h.toDay?`<label>Place dans la journée<select data-hbf="pos">${Object.entries(RECPOS).map(([k,v])=>`<option value="${k}" ${(h.pos||'bottom')===k?'selected':''}>${v}</option>`).join('')}</select></label>`:''}`}`;
  // la tâche de l'habitude : la fiche commune (une habitude à arrêter n'a pas de tâche, seulement sa catégorie)
  showModal(ficheHtml(h.toDay&&!(h.est>0)?Object.assign({},h,{est:15}):h,'hab',{cls:'hbed',kicker:h.id?'Habitude':'Nouvelle habitude',ph:'Ex. : 5 min de piano',top,only:quit?['cat']:null,open:!!h.where,
   foot:`<div class="mfoot">${h.id?`<button class="danger" data-act="hbdel">Supprimer</button><button class="ghost" data-act="hbpause">${h.paused?'Reprendre':'Mettre en pause'}</button><button class="ghost" data-act="selmany" data-k="hab" data-id="${esc(h.id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="hbsave">${h.id?'Enregistrer':'Créer'}</button></div>`}));
