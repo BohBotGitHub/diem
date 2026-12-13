@@ -2293,3 +2293,6 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 /* volet étroit : onglets en icônes seules (le nom reste en info-bulle) */
 .stabs{container-type:inline-size}
 @container (max-width:170px){.stabs button[data-side] .stl{display:none!important}}
+/* Remarques : toujours juste au-dessus d'Actualiser (le vide va au-dessus de Remarques) */
+#nav button.navrem{margin-top:auto!important}
+#nav button.navrem+button.navrefresh{margin-top:0!important}
