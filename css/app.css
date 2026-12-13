@@ -2298,10 +2298,11 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 /* la lampe du Génie a toujours une taille, dans n'importe quel bouton (avant : invisible dans les boutons « sm ») */
 button svg.glogo{width:18px;height:18px;flex:none}
 button.sm svg.glogo{width:20px;height:20px}
-/* surprise visuelle 3.9.12 : éclat doré autour de la coche d'une tâche terminée */
-.chk{position:relative}
-.chk.spark::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--gold,#C9A44C);opacity:0;animation:sparkring .8s ease-out}
-.chk.spark::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gold,#C9A44C) 55%,transparent) 0,transparent 65%);opacity:0;animation:sparkglow .8s ease-out;pointer-events:none}
-@keyframes sparkring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
-@keyframes sparkglow{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion:reduce){.chk.spark::before,.chk.spark::after{animation:none;opacity:0}}
+/* téléphone : le bouton du volet (en haut à droite) reste au même endroit, ouvert ou fermé, et sert aussi à refermer */
+@media (max-width:760px){
+body.side-open #phonebar{z-index:45}
+body.side-open #phonebar>:not([data-t=cal]){display:none}
+body.side-open #phonebar [data-t=cal]{color:var(--ink)}
+.stabs .closeside{display:none}
+body.side-open .stabs{padding-right:46px}
+}

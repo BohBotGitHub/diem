@@ -324,7 +324,7 @@ async function toggleDone(id){
    // plusieurs cases cochées d'affilée : chaque tâche faite s'enchaîne derrière les précédentes, sans les chevaucher
    for(let k=0;k<30;k++){const hit=S.tasks.filter(x=>x!==t&&x.done&&!x.evId&&x.block&&x.day===today()&&+new Date(x.block.start)<b&&+new Date(x.block.end)>a).sort((p,q)=>+new Date(q.block.end)-+new Date(p.block.end))[0];if(!hit)break;a=+new Date(hit.block.end);b=a+mins*60000}
    setRange(t,new Date(a),new Date(b),true)}else finishBlock(t)}
- save();render();if(t.done){chime(660);sparkDone(t.id)}emit(t.done?'task:done':'task:undone',{task:t});
+ save();render();if(t.done){chime(660)}emit(t.done?'task:done':'task:undone',{task:t});
  // projet : la tâche suivante est proposée pour aujourd'hui
  if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+proj(t.proj).name+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
  if(t.block&&t.block.gcalId&&gTok())gFetch(`/calendars/${blkCal(t)}/events/${encodeURIComponent(t.block.gcalId)}`,{method:'PATCH',body:JSON.stringify({summary:(t.done?'✓ ':'')+t.title})}).catch(()=>{});
@@ -508,8 +508,6 @@ function realSegs(t){const out=[],now=Date.now();let left=(t.actual||0)*1000;
  return out}
 let actx=null;
 // son « Cristal » : deux sinus clairs qui s'éteignent doucement (désactivable dans Réglages › Apparence)
-// surprise visuelle du lot 3.9.12 : un petit éclat doré autour de la coche quand une tâche est terminée (coupé si l'appareil réduit les animations)
-function sparkDone(id){try{if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.querySelectorAll(`.card[data-id="${id}"] .chk`).forEach(b=>{b.classList.remove('spark');void b.offsetWidth;b.classList.add('spark');setTimeout(()=>b.classList.remove('spark'),900)})}catch(e){}}
 function chime(f){if(S.settings&&S.settings.sounds===false)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,k=(f||660)/660;
  const tone=(fr,d,v,at)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.setValueAtTime(fr*k,t+at);g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(v,t+at+.008);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(g).connect(actx.destination);o.start(t+at);o.stop(t+at+d+.05)};
  tone(1568,.9,.14,0);tone(2349,.7,.06,.06)}catch(e){}}
