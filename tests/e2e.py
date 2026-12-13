@@ -1889,6 +1889,31 @@ def _(c):
     assert pg.locator('[data-act="dupkeep"],[data-act^="dup"]').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('13/12 : mails — promotions et enquêtes écartées, boutons Marquer comme lu et Supprimer')
+def _(c):
+    calls = []
+    subj = {'m1': ('Boutique <promo@shop.example>', 'Soldes : -50 % sur tout !'), 'm2': ('Alice Exemple <alice@example.com>', 'Tu viens samedi ?'), 'm3': ('Avis <avis@poste.example>', 'Votre avis nous intéresse : enquête de satisfaction'), 'm4': ('Bob <bob@example.com>', 'Facture à régler avant vendredi')}
+    def gmail(route):
+        u = route.request.url; m = route.request.method
+        if m == 'POST': calls.append(u.split('/messages/')[1]); return route.fulfill(status=200, content_type='application/json', body='{}')
+        if '/messages?' in u:
+            calls.append('q:' + u)
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'messages': [{'id': k} for k in subj]}))
+        if '/labels/' in u: return route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': 'INBOX', 'messagesUnread': 2}))
+        mid = u.split('/messages/')[1].split('?')[0]
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': mid, 'snippet': 'Texte fictif', 'payload': {'headers': [{'name': 'From', 'value': subj[mid][0]}, {'name': 'Subject', 'value': subj[mid][1]}, {'name': 'Date', 'value': 'Sat, 12 Dec 2026 10:00:00 +0000'}]}}))
+    tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.modify'")
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    pg.route('https://gmail.googleapis.com/**', gmail)
+    pg.evaluate("()=>{sideTab='mail';renderSide()}"); pg.wait_for_timeout(600); tick(pg, 200)
+    assert pg.locator('#side .mailtab .pitem').count() == 2, 'promotion et enquête écartées'
+    assert any('category%3Apromotions' in x for x in calls), 'Gmail filtre aussi les promotions'
+    pg.click('#side [data-act="mailread"] >> nth=0'); pg.wait_for_timeout(300); tick(pg, 150)
+    assert any(x.endswith('/modify') for x in calls) and pg.locator('#side .mailtab .pitem').count() == 1
+    pg.click('#side [data-act="maildel"] >> nth=0'); pg.wait_for_timeout(300); tick(pg, 150)
+    assert any(x.endswith('/trash') for x in calls) and pg.locator('#side .mailtab .pitem').count() == 0
+    assert not errs, errs; ctx.close()
+
 @test('v1.8 : Trier mes mails (faux Gmail, bouton masqué sans accès, tâches proposées par le Génie)')
 def _(c):
     seen = {}

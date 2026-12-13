@@ -113,6 +113,9 @@ document.addEventListener('click',async e=>{
   case'mailsort':mailSort();break;
   case'mailload':mailLoad(true);break;
   case'mailtask':{const m=(mailList||[])[+b.dataset.i];if(m){openAdd(cur);ad.title=(m.subject||'').slice(0,120);renderAdd(true)}break}
+  case'mailread':mailAct(+b.dataset.i,'read');break;
+  case'maildel':mailAct(+b.dataset.i,'del');break;
+  case'mailmod':mailAllowMod();break;
   case'mailallow':mailAllow(b.dataset.k);break;
   case'mailstop':mailStop(b.dataset.k);break;
   case'inboxallow':inboxAllow();break;
