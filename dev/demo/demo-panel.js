@@ -4,6 +4,7 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['13/12 · Surprise : trait doré sous le titre','Ouvre une page (Aujourd’hui, Projets, Statistiques…) : un fin trait doré se dessine sous le titre. Dis-moi dans ton bilan si tu le gardes ou non.','today'],
   ['13/12 · Téléphone : icône du volet','Au téléphone (largeur étroite) : l’icône en haut à droite ouvre le volet sur l’Agenda ; la même icône, au même endroit, le referme (la croix a disparu).','cal'],
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches

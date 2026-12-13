@@ -2306,3 +2306,8 @@ body.side-open #phonebar [data-t=cal]{color:var(--ink)}
 .stabs .closeside{display:none}
 body.side-open .stabs{padding-right:46px}
 }
+/* surprise 3.9.12 : un trait doré se dessine sous le titre de la page quand on l'ouvre (inventaire : référence § effets visuels) */
+#main .head h1{position:relative}
+#main .head h1::after{content:"";position:absolute;left:0;bottom:-5px;height:3px;width:min(2.4em,100%);border-radius:3px;background:linear-gradient(90deg,var(--gold,#C9A44C),transparent);transform-origin:left;animation:titleink .9s .15s cubic-bezier(.3,.7,.2,1) both}
+@keyframes titleink{from{transform:scaleX(0);opacity:0}30%{opacity:1}to{transform:scaleX(1);opacity:.85}}
+@media (prefers-reduced-motion:reduce){#main .head h1::after{animation:none}}
