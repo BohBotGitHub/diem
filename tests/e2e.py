@@ -514,7 +514,7 @@ def _(c):
     assert y1 > 50, ('retour au début de la liste', y0, y1)
     assert not errs, errs; ctx.close()
 
-@test('13/12 : tâche à sous-tâches : « Éclater dans la journée » (même jour, même place, même ordre, pas de projet) ; « En faire un projet » (la première reste dans le jour, les autres au projet en Plus tard)')
+@test('13/12 : tâche à sous-tâches : « Transformer en tâches » (même jour, même place, même ordre, pas de projet) ; « En faire un projet » (la première reste dans le jour, les autres au projet en Plus tard)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
@@ -549,6 +549,10 @@ def _(c):
     assert pg.locator('#sheet select[data-hbf="pos"]').count() == 1, 'le choix de place est dans la fiche de l’habitude'
     pg.select_option('#sheet select[data-hbf="pos"]', 'bottom'); tick(pg, 100)
     assert st(pg, "hbDraft.pos") == 'bottom'
+    # 13/12 : la place est permanente : même sans « placer comme tâche », elle vaut pour un ajout à la main (pastille sous « Ajouter »)
+    pg.keyboard.press('Escape'); tick(pg, 100)
+    pg.evaluate("()=>{const S=window.diem.state;S.habits.push({id:'hy',name:'Respiration',kind:'build',freq:'daily',days:[1,2,3,4,5,6,0],icon:'spark',est:5,toDay:false,pos:'top',log:{},skip:[],created:Date.now(),order:2});S.settings.addPos='bottom';window.diem.save();hbAdd('hy',today())}"); tick(pg, 200)
+    assert st(pg, "dayTasks(today()).filter(t=>!t.done)[0].title") == 'Respiration', 'ajout manuel : place choisie pour l’habitude'
     assert not errs, errs; ctx.close()
 
 @test('Démarrage sans erreur et tâches d’exemple')
@@ -1943,9 +1947,11 @@ def _(c):
     pg.evaluate("()=>{sideTab='mail';renderSide()}"); pg.wait_for_timeout(600); tick(pg, 200)
     assert pg.locator('#side .mailtab .pitem').count() == 2, 'les deux non-lus sont listés'
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
-    pg.click('#side [data-act="mailtask"] >> nth=0'); tick(pg, 150)
-    assert 'colis' in pg.input_value('[data-adtitle]').lower(), 'le titre du mail préremplit l’ajout'
-    pg.keyboard.press('Escape'); tick(pg, 100)
+    # 13/12 : la lampe d'un mail demande au Génie les paramètres de la tâche (un seul mail envoyé), pas un titre recopié
+    pg.click('#side [data-act="mailtask"] >> nth=0'); pg.wait_for_timeout(600); tick(pg, 200)
+    assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' not in seen['body'], 'seul le mail choisi part au Génie'
+    assert pg.locator('#side [data-act="aiapply"]').count() >= 1, 'une proposition du Génie à appliquer'
+    seen.clear()
     n0 = st(pg, "S.tasks.length")
     pg.click('#side [data-act="mailsort"]'); pg.wait_for_timeout(600); tick(pg, 200)
     assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' in seen['body']
