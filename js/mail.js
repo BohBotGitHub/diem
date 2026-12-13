@@ -2,7 +2,7 @@
 /* Rien n'est lu tant que l'accès n'a pas été accordé (Gmail : gmail.readonly ; Outlook : Mail.Read).
    Les mails ne sont jamais enregistrés : seules les tâches proposées restent dans la conversation. */
 function gmailOk(){return !!gTok()&&/gmail\.(readonly|modify)/.test(gScope())}
-const gmailMod=()=>!!gTok()&&/gmail\.modify/.test(gScope());
+function gmailMod(){return !!gTok()&&/gmail\.modify/.test(gScope())}
 // promotions, enquêtes de satisfaction et notifications sans action : écartées sur l'appareil, avant tout appel au Génie
 const MAIL_NOISE=/(enqu[eê]te|satisfaction|donnez? (nous )?votre avis|votre avis (nous )?(compte|int[eé]resse)|laissez? (un|votre) avis|noter (votre|ce)|survey|feedback|review your|rate your|how (was|did we)|promo|soldes?|%\s*(de )?(r[eé]duction|remise)|-\s?\d+\s?%|code (promo|de r[eé]duction)|offre (sp[eé]ciale|limit[eé]e|exclusive)|vente priv[eé]e|bon plan|newsletter|d[eé]sinscri|unsubscribe|black friday|cyber monday|derni[eè]res? (heures?|chance)|ne manquez pas)/i;
 const mailNoise=m=>MAIL_NOISE.test((m.subject||'')+' '+(m.from||''))||(m.bulk&&MAIL_NOISE.test(m.snippet||''));
@@ -102,7 +102,9 @@ const mailNeedLoad=()=>mailOn()&&mailList===null&&!mailLoading;
 // supprimer (corbeille Gmail, récupérable 30 jours) ou marquer comme lu : demande l'accès gmail.modify (une seule fois)
 function mailAllowMod(){lsSet('diem.g.mail','1');lsSet('diem.g.mailmod','1');gLogin()}
 async function mailAct(i,how){
- const x=(mailList||[])[i];if(!x||!x.id)return;
+ const x=(mailList||[])[i];if(!x)return;
+ if(window.DEMO_MAILACT){mailList=mailList.filter(y=>y!==x);renderSide();toast(how==='del'?'Mail mis à la corbeille (démo)':'Marqué comme lu (démo)');return}
+ if(!x.id)return;
  if(!gmailMod()){toast('Il faut d’abord autoriser la modification des mails');return}
  const B='https://gmail.googleapis.com/gmail/v1/users/me/messages/'+x.id,H={Authorization:'Bearer '+gTok(),'Content-Type':'application/json'};
  try{const r=how==='del'?await fetch(B+'/trash',{method:'POST',headers:H}):await fetch(B+'/modify',{method:'POST',headers:H,body:JSON.stringify({removeLabelIds:['UNREAD']})});

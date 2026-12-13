@@ -4,7 +4,11 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['12/12 · Onglet Mails du volet de droite','Ouvre le volet de droite : un nouvel onglet « Mails » à côté de Génie. Il liste les mails non lus (ici trois faux mails de démonstration) ; le « + » d’un mail ouvre l’ajout d’une tâche avec son titre ; le bouton lampe « Proposer des tâches » demande au Génie des tâches d’après les mails (pas de clé dans la démo, donc pas de réponse). L’ancien bouton « Trier mes mails » a quitté l’onglet Génie, qui garde la conversation et les arrivées de Claude. Sur le vrai Diem, l’onglet demande d’abord « Autoriser Gmail » (lecture seule).','mail']
+  ['13/12 · Rituel du matin : réorganiser','Ouvre le rituel du matin, va à l’étape « Organiser » : déplace une tâche (flèches ou glisser), la liste se met à jour tout de suite. À l’étape « Choisir », la liste « Plus tard » met d’abord les échéances proches puis les projets ; cocher une tâche ne te ramène plus au début.',''],
+  ['13/12 · Habitude : place dans la journée','Habitudes › ouvre une habitude › « Place dans la journée » : en bas, en haut ou selon le Génie.','habits'],
+  ['13/12 · Éclater une tâche à sous-tâches','Aujourd’hui › clic droit (ou toucher) sur « Préparer le sac de régie » : « Éclater dans la journée » (chaque sous-tâche devient une tâche au même endroit) ou « En faire un projet » (la première sous-tâche reste dans le jour, les autres vont dans le projet).','today'],
+  ['13/12 · Menu : Remarques au-dessus d’Actualiser','Sur ordinateur aussi, Remarques est maintenant collé juste au-dessus d’Actualiser, en bas du menu.','today'],
+  ['13/12 · Mails : plus intelligents, boutons Lu et Supprimer','Onglet Mails du volet de droite : à droite de chaque mail, « Marquer comme lu » (coche) et « Supprimer » (corbeille). Dans la vraie appli, promotions, newsletters et enquêtes de satisfaction n’apparaissent plus. Sur le vrai Diem, ces deux boutons demandent d’abord une autorisation Gmail plus large.','mail']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}

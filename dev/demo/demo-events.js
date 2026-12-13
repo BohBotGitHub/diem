@@ -46,7 +46,7 @@
 
 // démo : faux mails non lus (fictifs) pour l'onglet « Mails » ; aucune lecture réelle
 (function(){
- window.mailOn=()=>true;
+ window.mailOn=()=>true;window.gmailMod=()=>true;window.DEMO_MAILACT=true;
  window.unreadMails=async()=>({errs:[],all:[
   {src:'Gmail',from:'Point Relais <noreply@relais.example>',subject:'Votre colis vous attend jusqu’à samedi',date:new Date().toISOString(),snippet:'Texte fictif : votre colis est disponible au point relais.'},
   {src:'Gmail',from:'Alice Exemple <alice@example.com>',subject:'Tu viens samedi ?',date:new Date().toISOString(),snippet:'Texte fictif : on organise un déjeuner, dis-moi si tu viens.'},

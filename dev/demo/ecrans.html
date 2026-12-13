@@ -1,25 +1,42 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diem · démo sur 3 écrans</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diem · démo</title>
 <style>
 :root{color-scheme:light dark}
 body{margin:0;background:#e9e7e2;font:14px Inter,system-ui,sans-serif;color:#222}
 .wrap{max-width:1500px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:14px}
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.tabs button{font:inherit;padding:8px 16px;border-radius:99px;border:1px solid #c9c5bb;background:#f6f4ef;color:#444;cursor:pointer}
+.tabs button.on{background:#222;color:#fff;border-color:#222}
+.tab{display:none;flex-direction:column;gap:14px;align-items:center}.tab.on{display:flex}
 .dev{display:flex;flex-direction:column;gap:6px;align-items:center}
 .dev small{color:#6b675f}
 .shell{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);background:#fff}
 .shell iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
 .low{display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
 </style></head><body><div class="wrap">
-<div class="dev"><small>Ordinateur · 1440 px (le panneau « à tester » est ici)</small><div class="shell" id="s1"><iframe id="f1" src="app.html" title="Ordinateur"></iframe></div></div>
+<div class="tabs" role="tablist"><button data-t="pc" class="on">Ordinateur</button><button data-t="tel">Téléphone</button><button data-t="tab">Tablette</button><button data-t="tri">Les trois</button></div>
+<div class="tab on" id="t-pc"><div class="dev"><small>Ordinateur · 1440 px (le panneau « à tester » est ici)</small><div class="shell" id="sp"><iframe data-src="app.html" title="Ordinateur"></iframe></div></div></div>
+<div class="tab" id="t-tel"><div class="dev"><small>Téléphone · 390 px (panneau « à tester » : bouton en bas à droite)</small><div class="shell" id="st"><iframe data-src="app.html" title="Téléphone"></iframe></div></div></div>
+<div class="tab" id="t-tab"><div class="dev"><small>Tablette · 820 px</small><div class="shell" id="sb"><iframe data-src="app.html" title="Tablette"></iframe></div></div></div>
+<div class="tab" id="t-tri">
+<div class="dev"><small>Ordinateur · 1440 px (le panneau « à tester » est ici)</small><div class="shell" id="s1"><iframe data-src="app.html" title="Ordinateur"></iframe></div></div>
 <div class="low">
-<div class="dev"><small>Tablette · 820 px</small><div class="shell" id="s2"><iframe id="f2" src="app.html?mini=1" title="Tablette"></iframe></div></div>
-<div class="dev"><small>Téléphone · 390 px</small><div class="shell" id="s3"><iframe id="f3" src="app.html?mini=1" title="Téléphone"></iframe></div></div>
-</div></div>
+<div class="dev"><small>Tablette · 820 px</small><div class="shell" id="s2"><iframe data-src="app.html?mini=1" title="Tablette"></iframe></div></div>
+<div class="dev"><small>Téléphone · 390 px</small><div class="shell" id="s3"><iframe data-src="app.html?mini=1" title="Téléphone"></iframe></div></div>
+</div></div></div>
 <script>
-const SZ={s1:[1440,900],s2:[820,1100],s3:[390,844]};
-function fit(){const W=Math.min(innerWidth-24,1476);
+const SZ={sp:[1440,900],st:[390,844],sb:[820,1100],s1:[1440,900],s2:[820,1100],s3:[390,844]};
+const set=(id,k)=>{const [w,h]=SZ[id],s=document.getElementById(id),f=s.firstElementChild;f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+k+')';s.style.width=w*k+'px';s.style.height=h*k+'px'};
+function fit(){const W=Math.min(innerWidth-24,1476),H=innerHeight-90;
+ set('sp',Math.min(1,W/1440,H/900*1.0||1));set('st',Math.min(1.1,H/844,W/390));set('sb',Math.min(1,H/1100,W/820));
  const k1=Math.min(1,W/1440),low=Math.max(260,Math.min(W,innerWidth-24)),k2=Math.min(.62,(low*.58)/820),k3=Math.min(.78,(low*.34)/390);
- const set=(id,k)=>{const [w,h]=SZ[id],s=document.getElementById(id),f=s.firstElementChild;f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+k+')';s.style.width=w*k+'px';s.style.height=h*k+'px'};
  set('s1',k1);set('s2',k2);set('s3',k3)}
-addEventListener('resize',fit);fit();
+function openTab(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ document.querySelectorAll('.tab').forEach(d=>d.classList.toggle('on',d.id==='t-'+t));
+ // les écrans d'un onglet ne se chargent qu'à son ouverture ; ceux des autres onglets sont vidés (une seule appli à la fois par onglet)
+ document.querySelectorAll('.tab').forEach(d=>d.querySelectorAll('iframe').forEach(f=>{const on=d.id==='t-'+t;if(on&&!f.src)f.src=f.dataset.src;if(!on&&f.src)f.removeAttribute('src')}));
+ fit()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{openTab(b.dataset.t);try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}});
+addEventListener('resize',fit);
+const h0=(location.hash||'').slice(1);openTab(['pc','tel','tab','tri'].includes(h0)?h0:'pc');
 </script></body></html>
