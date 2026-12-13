@@ -473,6 +473,19 @@ def _(c):
     assert pg.inner_text('.rsteps .on') == 'Choisir' and pg.locator('#modal [data-act="genie"],#modal [data-act="ritai"]').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('13/12 : volet de droite : les onglets tiennent (nom visible seulement s’il y a la place, jamais de texte qui dépasse)')
+def _(c):
+    for sw in (240, 300, 420):
+        ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=f"localStorage.setItem('diem.sidew','{sw}')")
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        for tab in ('cal', 'todo', 'mail', 'ai'):
+            pg.evaluate(f"()=>{{sideTab='{tab}';renderSide()}}"); tick(pg, 100)
+            r = pg.evaluate("()=>{const b=document.querySelector('.stabs [data-side].on'),l=b.querySelector('.stl'),tg=document.querySelector('#sidetog,.layoutbtn'),bb=b.getBoundingClientRect(),lb=l.getBoundingClientRect(),vis=getComputedStyle(l).display!=='none';const icons=[...document.querySelectorAll('#sidetog,#main .layoutbtn')].map(x=>x.getBoundingClientRect());return {vis,over:vis&&lb.right>bb.right+1,hit:icons.some(i=>i.width&&bb.right>i.left+1&&bb.left<i.right-1&&bb.top<i.bottom&&bb.bottom>i.top)}}")
+            assert not r['over'] and not r['hit'], (sw, tab, r)
+            if sw == 240: assert not r['vis'], 'à 240 px : icônes seules'
+            if sw >= 300: assert r['vis'], (sw, tab, 'le nom de l’onglet ouvert doit se voir')
+        assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])

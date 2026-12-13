@@ -2290,3 +2290,6 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .stabs button[data-side] svg{width:16px;height:16px;flex:none}
 .stabs button[data-side]:not(.on) .stl{display:none}
 .stabs button[data-side] svg.glogo{width:20px;height:20px}
+/* volet étroit : onglets en icônes seules (le nom reste en info-bulle) */
+.stabs{container-type:inline-size}
+@container (max-width:170px){.stabs button[data-side] .stl{display:none!important}}
