@@ -52,7 +52,9 @@ document.addEventListener('click',async e=>{
   case'close':closeModal();break;
   case'recatundo':{const n=recatUndo();closeModal();toast(n?n+' tâche'+(n>1?'s':'')+' remise'+(n>1?'s':'')+' comme avant':'Rien à annuler');break}
   case'recatlist':showModal(recatListHtml());break;
-  case'recatpick':recatPick(b.dataset.k);break;
+  case'recatpick':recatPick(b.dataset.k,!!b.dataset.sug);break;
+  case'recatgenie':recatGenie();break;
+  case'recatvalid':recatValid();break;
   case'adfree':{const dd=b.dataset.day,pre=undoSnap();S.days[dd]=S.days[dd]||{};S.days[dd].adFree=!S.days[dd].adFree;if(!S.days[dd].adFree)delete S.days[dd].adFree;undoCommit(pre,'adfree');save();render();queueFlow();toast(S.days[dd]&&S.days[dd].adFree?'Disponible : les tâches du jour viennent s’y placer':'Journée entière repassée en occupé');break}
   case'hbnew':hbEdit(null);break;
   case'hbedit':case'hbopen':hbEdit(b.dataset.h);break;

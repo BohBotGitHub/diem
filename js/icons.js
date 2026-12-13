@@ -115,9 +115,11 @@ const SGRIP='<span class="sgrip2" data-sgrip title="Glisse pour changer l’ordr
 
 // téléphone : barre fixe en haut à droite (version, actualiser, Agenda, Génie), toujours au même endroit
 (()=>{const pb=document.getElementById('phonebar');if(!pb)return;
- const v=document.querySelector('.navver b');if(v)pb.querySelector('.pbver').textContent=v.textContent.split(' ')[0];
+ const v=document.querySelector('.navver b');if(v)pb.querySelector('.pbver').textContent=v.textContent.split(' · ')[0];
  const ic={hardrefresh:'refresh',ai:'genie',gnow:'genie'};
- pb.querySelectorAll('button').forEach(b=>b.innerHTML=ico(ic[b.dataset.t||b.dataset.act]))})();
+ // en haut à droite : la même icône que le bouton du volet sur ordinateur, qui ouvre d'abord l'agenda
+ const PANE='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>';
+ pb.querySelectorAll('button').forEach(b=>b.innerHTML=b.dataset.t==='cal'?PANE:ico(ic[b.dataset.t||b.dataset.act]))})();
 
 // onglet Génie du volet de droite : la lampe, comme tous les boutons du Génie
 (()=>{const g=document.querySelector('.stabs [data-side="ai"] svg');if(g)g.outerHTML=LAMP_SVG})();

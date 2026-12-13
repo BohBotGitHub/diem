@@ -3472,15 +3472,15 @@ def _(c):
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=390, h=760)
     assert not errs, errs
-    assert pg.locator('#phonebar .pbver').inner_text().startswith('v3')
+    assert pg.locator('#phonebar .pbver').inner_text().startswith(('v3', 'en'))
     assert pg.locator('#phonebar [data-act=hardrefresh] svg').count() == 1
-    assert pg.locator('#phonebar [data-t=cal]').count() == 0, 'plus de bouton Agenda en haut'
+    assert pg.locator('#phonebar [data-t=cal] svg').count() == 1 and pg.locator('#phonebar [data-t=ai]').count() == 0, 'en haut à droite : l’icône du volet, comme sur ordinateur'
     pg.evaluate("()=>{document.body.classList.add('side-open')}")
     assert 'side-open' in pg.evaluate('document.body.className')
     pg.click('.closeside')
     assert 'side-open' not in pg.evaluate('document.body.className')
-    pg.click('#phonebar [data-t=ai]')
-    assert pg.evaluate('sideTab') == 'ai'
+    pg.click('#phonebar [data-t=cal]')
+    assert pg.evaluate('sideTab') == 'cal' and 'side-open' in pg.evaluate('document.body.className'), 'le volet s’ouvre sur l’agenda'
     ctx.close()
 
 @test('Fiche unique : routine, tâche récurrente et habitude ont les champs d’une tâche, transmis aux tâches créées ; un seul parent ; routine liée à une habitude')
@@ -3583,6 +3583,34 @@ def _(c):
     assert pg.locator('#pickov').count() == 0
     r = st(pg, "[S.tasks.find(t=>t.id==='x5').channel,S.tasks.find(t=>t.id==='x6').channel,S.archive.find(a=>a.id==='a2').c].join('|')")
     assert 'vieux' not in r and not any(not x for x in r.split('|')), r
+    assert not errs, errs; ctx.close()
+
+
+@test('13/12 : reclasser en masse — le Génie propose un lot, tu valides, tout le titre suit')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.route('https://api.anthropic.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': '{"r":[{"i":1,"c":"Foyer › Ménage"}]}'}], 'usage': {'input_tokens': 10, 'output_tokens': 5}})))
+    pg.evaluate("""()=>{const S=window.diem.state;S.settings.recatAt=Date.now();
+     S.tasks=[{id:'y1',title:'Gloubi boulga',channel:null,day:null,subtasks:[]},{id:'y2',title:'Gloubi boulga',channel:null,day:null,subtasks:[]},{id:'y3',title:'Autre truc zzz',channel:null,day:null,subtasks:[]}];S.archive=[];window.diem.save()}""")
+    pg.evaluate("()=>showModal(recatListHtml())"); tick(pg, 200)
+    assert pg.locator('[data-act="recatgenie"]').count() == 1 and pg.locator('[data-act="recatvalid"]').count() == 0
+    pg.click('[data-act="recatgenie"]'); pg.wait_for_timeout(500); tick(pg, 200)
+    assert pg.locator('[data-act="recatvalid"]').count() == 1, 'le Génie a proposé une catégorie : on peut valider le lot'
+    assert 'Ménage' in pg.inner_text('#sheet')
+    pg.click('[data-act="recatvalid"]'); tick(pg, 200)
+    ch = lambda i: st(pg, f"S.tasks.find(t=>t.id==='{i}').channel")
+    assert ch('y1') == ch('y2') and ch('y1') is not None and ch('y3') is None, [ch('y1'), ch('y2'), ch('y3')]
+    assert not errs, errs; ctx.close()
+
+
+@test('13/12 : surprise visuelle — éclat doré sur la coche d’une tâche terminée')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate("()=>{window.diem.state.tasks.push(mk({id:'sp1',title:'Test éclat',day:today(),channel:null}));window.diem.save();render()}"); tick(pg, 100)
+    pg.evaluate("()=>toggleDone('sp1')")
+    assert pg.locator('.card[data-id="sp1"] .chk.spark').count() == 1, 'éclat sur la coche'
     assert not errs, errs; ctx.close()
 
 

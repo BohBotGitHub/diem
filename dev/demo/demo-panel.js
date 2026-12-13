@@ -4,6 +4,11 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['13/12 · Mantra du haut supprimé','Aujourd’hui : plus de phrase en italique au-dessus du titre, et plus de réglage « Mantra du jour » dans Réglages.','today'],
+  ['13/12 · Info-bulle de version','Passe la souris sur la version en bas du menu : elle ne dit plus « v3.8 », seulement « Version de l’appli ».','today'],
+  ['13/12 · Téléphone : icône du volet','Au téléphone (largeur étroite), l’icône en haut à droite est la même que sur ordinateur et ouvre le volet sur l’Agenda.','cal'],
+  ['13/12 · Surprise visuelle : éclat doré','Coche une tâche d’Aujourd’hui : un petit éclat doré apparaît autour de la coche (rien si ton appareil réduit les animations).','today'],
+  ['13/12 · Reclasser en masse (Sunsama)','Réglages › Tâches sans catégorie › « Classer » : liste par lots de 30 titres, chaque titre avec la catégorie proposée (règles de l’Arbre d’abord) ; « Le Génie propose ce lot » complète avec Claude (pas de clé dans la démo, donc pas de réponse) ; clique une catégorie pour la changer, puis « Valider le lot ». Toutes les tâches du même titre suivent.','settings']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
