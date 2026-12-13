@@ -473,6 +473,19 @@ def _(c):
     assert pg.inner_text('.rsteps .on') == 'Choisir' and pg.locator('#modal [data-act="genie"],#modal [data-act="ritai"]').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('13/12 : volet de droite : les onglets tiennent (nom visible seulement s’il y a la place, jamais de texte qui dépasse)')
+def _(c):
+    for sw in (240, 300, 420):
+        ctx, pg, errs = new_page(c['b'], clock=at(9, 0), storage=f"localStorage.setItem('diem.sidew','{sw}')")
+        if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+        for tab in ('cal', 'todo', 'mail', 'ai'):
+            pg.evaluate(f"()=>{{sideTab='{tab}';renderSide()}}"); tick(pg, 100)
+            r = pg.evaluate("()=>{const b=document.querySelector('.stabs [data-side].on'),l=b.querySelector('.stl'),tg=document.querySelector('#sidetog,.layoutbtn'),bb=b.getBoundingClientRect(),lb=l.getBoundingClientRect(),vis=getComputedStyle(l).display!=='none';const icons=[...document.querySelectorAll('#sidetog,#main .layoutbtn')].map(x=>x.getBoundingClientRect());return {vis,over:vis&&lb.right>bb.right+1,hit:icons.some(i=>i.width&&bb.right>i.left+1&&bb.left<i.right-1&&bb.top<i.bottom&&bb.bottom>i.top)}}")
+            assert not r['over'] and not r['hit'], (sw, tab, r)
+            if sw == 240: assert not r['vis'], 'à 240 px : icônes seules'
+            if sw >= 300: assert r['vis'], (sw, tab, 'le nom de l’onglet ouvert doit se voir')
+        assert not errs, errs; ctx.close()
+
 @test('Démarrage sans erreur et tâches d’exemple')
 def _(c):
     ctx, pg, errs = new_page(c['b'])
@@ -1818,6 +1831,7 @@ def _(c):
         u = route.request.url
         if '/messages?' in u:
             return route.fulfill(status=200, content_type='application/json', body=json.dumps({'messages': [{'id': 'm1'}, {'id': 'm2'}]}))
+        if '/labels/' in u: return route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': 'INBOX', 'messagesUnread': 3}))
         mid = u.split('/messages/')[1].split('?')[0]
         data = {'m1': ('Point Relais <noreply@relais.example>', 'Votre colis vous attend jusqu’au 30/11'), 'm2': ('Alice Exemple <alice@example.com>', 'Tu viens samedi ?')}[mid]
         route.fulfill(status=200, content_type='application/json', body=json.dumps({'id': mid, 'snippet': 'Texte fictif', 'payload': {'headers': [{'name': 'From', 'value': data[0]}, {'name': 'Subject', 'value': data[1]}, {'name': 'Date', 'value': 'Wed, 25 Nov 2026 08:00:00 +0100'}]}}))
@@ -1825,17 +1839,23 @@ def _(c):
         seen['body'] = route.request.post_data; return claude_route(route)
     # sans accès Gmail : pas de bouton
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
-    pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
-    assert pg.locator('#side [data-act="mailsort"]').count() == 0
+    pg.evaluate("()=>{sideTab='mail';renderSide()}"); tick(pg, 100)
+    assert pg.locator('#side [data-act="mailsort"]').count() == 0 and pg.locator('#side [data-act="mailallow"]').count() == 1, 'onglet Mails sans accès : seulement Autoriser'
     pg.evaluate("()=>go('settings')"); tick(pg, 150)
-    assert pg.locator('[data-act="mailallow"][data-k="g"]').count() == 1
+    assert pg.locator('#main [data-act="mailallow"][data-k="g"]').count() == 1
     ctx.close()
     # avec accès Gmail
     tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.readonly'")
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=Google(), storage=tok + "localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k',aiAuto:false}}))")
     pg.route('https://gmail.googleapis.com/**', gmail); pg.unroute('https://api.anthropic.com/**'); pg.route('https://api.anthropic.com/**', claude)
     pg.evaluate("()=>{sideTab='ai';renderSide()}"); tick(pg, 100)
+    assert pg.locator('#side [data-act="mailsort"]').count() == 0, 'Trier mes mails vit dans l’onglet Mails, pas dans Génie'
+    pg.evaluate("()=>{sideTab='mail';renderSide()}"); pg.wait_for_timeout(600); tick(pg, 200)
+    assert pg.locator('#side .mailtab .pitem').count() == 2, 'les deux non-lus sont listés'
     assert pg.locator('#side [data-act="mailsort"]').count() == 1
+    pg.click('#side [data-act="mailtask"] >> nth=0'); tick(pg, 150)
+    assert 'colis' in pg.input_value('[data-adtitle]').lower(), 'le titre du mail préremplit l’ajout'
+    pg.keyboard.press('Escape'); tick(pg, 100)
     n0 = st(pg, "S.tasks.length")
     pg.click('#side [data-act="mailsort"]'); pg.wait_for_timeout(600); tick(pg, 200)
     assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' in seen['body']
@@ -3973,9 +3993,9 @@ def _(c):
 @test('v3.9 : jour sélectionné commun — le volet agenda suit Semaine et Plus tard ; téléphone : un toucher ferme le volet')
 def _(c):
     ctx, pg, errs = new_page(c['b'], w=1440, h=900)
-    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(monday(today()),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
+    pg.evaluate("()=>{const S=window.diem.state;const {addDays,today}=window.diem.fn;for(const [i,n] of [[3,'Tache trois'],[5,'Tache cinq']])S.tasks.push({id:'sel'+i,title:n,day:addDays(today(),i),est:30,done:false,cat:'',order:900+i,created:Date.now()});window.diem.save();window.diem.render()}")
     pg.evaluate("setMulti(true)"); pg.wait_for_timeout(300)
-    d3 = pg.evaluate("addDays(monday(today()),3)"); d5 = pg.evaluate("addDays(monday(today()),5)")  # jours de la semaine affichée, quel que soit le jour du test
+    d3 = pg.evaluate("addDays(today(),3)"); d5 = pg.evaluate("addDays(today(),5)")  # jours futurs (pas de report automatique, quel que soit le jour du test)
     # un toucher dans une colonne de la Semaine = jour sélectionné, sans quitter la Semaine
     pg.locator(f'.wcol[data-day="{d3}"] .list').click(position={'x': 5, 'y': 5}, force=True); pg.wait_for_timeout(300)
     assert pg.evaluate('cur') == d3 and pg.evaluate('multiOn()')

@@ -273,7 +273,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .msg.a{background:var(--panel2);max-width:100%}
 .prop{display:flex;flex-direction:column;gap:6px;margin-top:8px;white-space:normal}
 .pitem{display:flex;gap:8px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:13px}
-.pitem div{flex:1}
+.pitem div{flex:1;min-width:0;overflow-wrap:anywhere}
 .pitem small{display:block}
 .pitem.ok{opacity:.55}
 .aibar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-top:1px solid var(--line)}
@@ -2284,3 +2284,12 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .restq{width:100%;box-sizing:border-box;margin:8px 0}
 .restitems{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
 .restrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border-radius:10px;padding:8px 12px}
+/* volet de droite : quatre onglets avec icône ; seul l'onglet ouvert garde son nom (tient à côté des deux icônes) ; au téléphone, tous les noms */
+.stabs{gap:4px;flex-wrap:nowrap}
+.stabs button[data-side]{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;font-size:13px;white-space:nowrap}
+.stabs button[data-side] svg{width:16px;height:16px;flex:none}
+.stabs button[data-side]:not(.on) .stl{display:none}
+.stabs button[data-side] svg.glogo{width:20px;height:20px}
+/* volet étroit : onglets en icônes seules (le nom reste en info-bulle) */
+.stabs{container-type:inline-size}
+@container (max-width:170px){.stabs button[data-side] .stl{display:none!important}}

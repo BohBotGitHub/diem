@@ -118,3 +118,6 @@ const SGRIP='<span class="sgrip2" data-sgrip title="Glisse pour changer l’ordr
  const v=document.querySelector('.navver b');if(v)pb.querySelector('.pbver').textContent=v.textContent.split(' ')[0];
  const ic={hardrefresh:'refresh',ai:'genie',gnow:'genie'};
  pb.querySelectorAll('button').forEach(b=>b.innerHTML=ico(ic[b.dataset.t||b.dataset.act]))})();
+
+// onglet Génie du volet de droite : la lampe, comme tous les boutons du Génie
+(()=>{const g=document.querySelector('.stabs [data-side="ai"] svg');if(g)g.outerHTML=LAMP_SVG})();
