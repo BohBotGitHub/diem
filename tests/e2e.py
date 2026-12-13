@@ -1950,8 +1950,8 @@ def _(c):
     # 13/12 : la lampe d'un mail demande au Génie les paramètres de la tâche (un seul mail envoyé), pas un titre recopié
     pg.click('#side [data-act="mailtask"] >> nth=0'); pg.wait_for_timeout(600); tick(pg, 200)
     assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' not in seen['body'], 'seul le mail choisi part au Génie'
-    assert pg.locator('#side [data-act="aiapply"]').count() >= 1, 'une proposition du Génie à appliquer'
-    seen.clear()
+    assert pg.locator('[data-adtitle]').count() == 1 and pg.input_value('[data-adtitle]').strip() != '', 'la fenêtre « Ajouter une tâche » s’ouvre, préremplie par le Génie'
+    pg.keyboard.press('Escape'); tick(pg, 100); seen.clear()
     n0 = st(pg, "S.tasks.length")
     pg.click('#side [data-act="mailsort"]'); pg.wait_for_timeout(600); tick(pg, 200)
     assert 'Votre colis vous attend' in seen.get('body', '') and 'Tu viens samedi' in seen['body']

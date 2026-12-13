@@ -49,16 +49,31 @@ const MAIL_ASK=`Voici mes mails non lus. Propose des tâches concrètes (new_tas
 - toute autre échéance.
 Ignore TOUT ce qui est promotion, newsletter, enquête de satisfaction ou demande d’avis, notification automatique sans action, réseaux sociaux : en cas de doute, ne propose rien. Une tâche seulement si un humain ou une échéance réelle attend quelque chose de moi. Une tâche par action, titre court à l’infinitif, durée réaliste (5 à 30 min), catégorie de la liste, day = aujourd’hui si c’est urgent, sinon le bon jour ou backlog. Dans reason, indique l’expéditeur et l’objet du mail. Pas d’order, pas d’updates. Message : une phrase qui résume (combien de mails lus, combien demandent une action).`;
 const MAIL_ONE=`J’ai choisi ce mail : propose UNE tâche (new_tasks) pour ce qu’il demande, avec tous ses paramètres : titre court à l’infinitif, durée réaliste, catégorie de la liste, jour (aujourd’hui si urgent, sinon le bon jour ou backlog), échéance si le mail en donne une. Dans reason, indique l’expéditeur et l’objet. Pas d’order, pas d’updates. Si le mail n’appelle vraiment aucune action, dis-le dans le message et ne propose rien.`;
-async function mailSort(one){
+// le bouton d'un mail : le Génie prépare la tâche (titre, durée, catégorie, jour), la fenêtre « Ajouter une tâche » s'ouvre déjà remplie
+let mailAdding=false;
+async function mailAdd(i){
+ const m=(mailList||[])[i];if(!m||mailAdding||aiBusy)return;
+ if(!aiOn()){toast('Ajoute d’abord une clé Claude dans Réglages');return}
+ mailAdding=aiBusy=true;toast('Le Génie prépare la tâche…');renderSide();
+ let n=null;
+ try{const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ONE}\n\n<mails>\n1. [${m.src}] De : ${m.from} | Objet : ${m.subject} | ${m.date}\n   ${(m.snippet||'').replace(/\s+/g,' ')}\n</mails>`}],true);
+  n=r&&r.prop&&(r.prop.new_tasks||[])[0]||null}catch(e){toast('Le Génie n’a pas pu répondre : '+e.message)}
+ finally{mailAdding=aiBusy=false;renderSide()}
+ const c=n&&n.channel&&typeof chByName==='function'?chByName(n.channel):null;
+ openAdd(n&&n.day==='backlog'?'':(n&&n.day)||cur);
+ ad.title=((n&&n.title)||(m.subject||'')).slice(0,120);if(n){ad.est=+n.est||0;ad.channel=c?c.id:null}
+ renderAdd(true);if(!n)toast('Le Génie ne voit pas d’action : à toi de voir')
+}
+async function mailSort(){
  if(!aiOn()){toast('Ajoute d’abord une clé Claude dans Réglages');return}
  if(!mailOn()||mailBusy||aiBusy)return;
- mailBusy=aiBusy=true;S.chat.push({role:'user',text:one!=null?'Propose une tâche pour ce mail.':'Trie mes mails non lus.',at:Date.now()});save();renderSide();
+ mailBusy=aiBusy=true;S.chat.push({role:'user',text:'Trie mes mails non lus.',at:Date.now()});save();renderSide();
  try{
-  const R=one!=null&&mailList&&mailList[one]?{all:[mailList[one]],errs:[]}:await unreadMails(),errs=R.errs,all=R.all;
+  const {all,errs}=await unreadMails();
   if(!all.length){S.chat.push({role:'assistant',text:errs.length?'Je n’ai pas pu lire tes mails : '+errs.join(' ; '):'Aucun mail non lu ces 14 derniers jours. Boîte de réception tranquille !',at:Date.now()})}
   else{
    const list=all.map((m,i)=>`${i+1}. [${m.src}] De : ${m.from} | Objet : ${m.subject} | ${m.date}\n   ${m.snippet.replace(/\s+/g,' ')}`).join('\n');
-   const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${one!=null?MAIL_ONE:MAIL_ASK}\n\n<mails>\n${list}\n</mails>`}],true);
+   const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ASK}\n\n<mails>\n${list}\n</mails>`}],true);
    if(r.prop){delete r.prop.order;delete r.prop.updates;delete r.prop.pick;delete r.prop.blocks}
    S.chat.push({role:'assistant',text:(r.text||'Voici les tâches tirées de tes mails.')+(errs.length?' ('+errs.join(' ; ')+')':''),prop:r.prop,at:Date.now(),mail:all.length});
   }

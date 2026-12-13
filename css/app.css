@@ -2299,3 +2299,6 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 /* rituel · Ce qui peut attendre : les 4 reports passent à la ligne sans déborder */
 .rrow .rpush{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 @container (max-width:520px){.rrow:has(.rpush){flex-wrap:wrap}.rrow .rpush{flex:1 1 100%;justify-content:flex-start}}
+/* la lampe du Génie a toujours une taille, dans n'importe quel bouton (avant : invisible dans les boutons « sm ») */
+button svg.glogo{width:18px;height:18px;flex:none}
+button.sm svg.glogo{width:20px;height:20px}
