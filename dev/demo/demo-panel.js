@@ -86,9 +86,11 @@
   const rows=ITEMS.map(([t],i)=>{const a=ans[slug(t)]||{},v=a.verdict==='ok'?'Ça me va':a.verdict==='ko'?'Pas bon':(a.note?'Remarque':'Pas testé');return {i,t,v,n:(a.note||'').trim()}});
   if(rows.every(r=>r.v==='Pas testé')){say('Réponds d’abord à au moins un point.');return}
   const text='[Bilan démo '+VER()+']\n'+rows.map(r=>(r.i+1)+'. « '+r.t+' » : '+r.v+(r.n?' — '+r.n:'')).join('\n');
-  say('Envoi…');let ok=false;
+  say('Envoi…');let ok=false,saved=false;
+  try{if(vdb){await vdb.doc('validation/bilan-'+Date.now()).set({key:'bilan',title:'Bilan',version:VER(),text,at:new Date().toISOString()});saved=true}}catch(e){}
   try{if(cm&&(await cm.canSendToClaude())==='available'){const anchor=await cm.anchorFor(box.querySelector('#dpfinal'));await cm.sendToClaude({anchor,text});ok=true}}catch(e){}
-  say(ok?'Bilan envoyé à Claude.':'Enregistré dans la démo (Claude le lira) : colle-le dans le chat si besoin.')};
+  say(ok?'Bilan envoyé à Claude.':saved?'Bilan enregistré dans la démo : Claude le lit de là.':'Envoi impossible ici : copie le bilan et colle-le dans le chat.');
+  if(!ok&&!saved)try{await navigator.clipboard.writeText(text);say('Envoi impossible ici : bilan copié, colle-le dans le chat.')}catch(e){}};
  box.addEventListener('click',e=>{const bb=e.target.closest('[data-d=bilan]');if(bb){bilan();return}const b=e.target.closest('[data-d=ok],[data-d=ko]');if(!b)return;const i=+b.dataset.i,q=box.querySelector('.vq[data-i="'+i+'"]'),n=q.querySelector('textarea').value.trim();
   save(i,{verdict:b.dataset.d,note:n})});
  box.addEventListener('change',e=>{const t=e.target.closest('textarea[data-d=note]');if(t)save(+t.dataset.i,{note:t.value})});
