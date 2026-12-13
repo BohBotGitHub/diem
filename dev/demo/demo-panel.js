@@ -4,10 +4,6 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
-  ['13/12 · Rituel du matin : réorganiser','Ouvre le rituel du matin, va à l’étape « Organiser » : déplace une tâche (flèches ou glisser), la liste se met à jour tout de suite. À l’étape « Ce qui peut attendre », chaque tâche a maintenant Demain, Dans 2 jours, Semaine prochaine et Plus tard. À l’étape « Choisir », la liste « Plus tard » met d’abord les échéances proches puis les projets ; cocher une tâche ne te ramène plus au début.',''],
-  ['13/12 · Habitude : place dans la journée','Habitudes › ouvre une habitude › « Place dans la journée » (toujours visible) : en bas, en haut ou selon le Génie. Elle vaut aussi quand tu ajoutes l’habitude à la main (pastille sous « Ajouter ») et pour ses tâches déjà prévues.','habits'],
-  ['13/12 · Éclater une tâche à sous-tâches','Aujourd’hui › clic droit (ou toucher) sur « Préparer le sac de régie » : « Transformer en tâches » (chaque sous-tâche devient une tâche au même endroit) ou « En faire un projet » (la première sous-tâche reste dans le jour, les autres vont dans le projet).','today'],
-  ['13/12 · Mails : plus intelligents, boutons Lu et Supprimer','Onglet Mails du volet de droite : la lampe d’un mail ouvre « Ajouter une tâche » déjà remplie par le Génie, et le bouton « Proposer des tâches » en haut propose des tâches pour tous les mails (pas de clé dans la démo, donc pas de réponse du Génie) ; à droite de chaque mail, « Marquer comme lu » (coche) et « Supprimer » (corbeille). Dans la vraie appli, promotions, newsletters et enquêtes de satisfaction n’apparaissent plus. Sur le vrai Diem, ces deux boutons demandent d’abord une autorisation Gmail plus large.','mail']
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -56,9 +52,9 @@
  function draw(){
   box.className=min?'min':'';
   box.innerHTML=`<div class="dph" data-d="tog"><b>Démo · à tester (${ITEMS.length})</b><span class="tag">${min?'Ouvrir':'Réduire'}</span></div>
-  <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives, sur une journée déjà entamée. « Montrer » t’emmène au bon endroit ; coche « Ça me va » ou « Pas bon » (et écris une remarque si besoin) ; tout part d’un seul coup avec « Envoyer le bilan » en bas.</p>
+  <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives, sur une journée déjà entamée. « Montrer » t’emmène au bon endroit ; coche « Ça me va » ou « Pas bon » (et écris une remarque si besoin) ; « Copier le bilan » en bas copie tout d’un coup : colle-le ensuite dans le chat.</p>
   ${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div>${MINI?'':`<div class="vq" data-i="${i}"><div class="row2"><button data-d="ok" data-i="${i}">Ça me va</button><button data-d="ko" data-i="${i}">Pas bon</button></div><textarea data-d="note" data-i="${i}" rows="2" placeholder="Remarque (surtout si pas bon)…" aria-label="Remarque"></textarea><small class="vst" aria-live="polite"></small></div>`}</div>`).join('')}
-  ${MINI?'':`<div class="vq" id="dpfinal" style="margin-top:8px"><div class="row2"><button data-d="bilan" class="vsend">Envoyer le bilan</button></div><small class="vfin" aria-live="polite"></small></div>`}
+  ${MINI?'':`<div class="vq" id="dpfinal" style="margin-top:8px"><div class="row2"><button data-d="bilan" class="vsend">Copier le bilan</button></div><small class="vfin" aria-live="polite"></small></div>`}
   <div class="row2" style="margin-top:8px"><button data-d="reset">Remettre la démo à zéro</button></div></div>`;
  }
  box.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.stopPropagation();const d=b.dataset.d;
@@ -86,11 +82,9 @@
   const rows=ITEMS.map(([t],i)=>{const a=ans[slug(t)]||{},v=a.verdict==='ok'?'Ça me va':a.verdict==='ko'?'Pas bon':(a.note?'Remarque':'Pas testé');return {i,t,v,n:(a.note||'').trim()}});
   if(rows.every(r=>r.v==='Pas testé')){say('Réponds d’abord à au moins un point.');return}
   const text='[Bilan démo '+VER()+']\n'+rows.map(r=>(r.i+1)+'. « '+r.t+' » : '+r.v+(r.n?' — '+r.n:'')).join('\n');
-  say('Envoi…');let ok=false,saved=false;
-  try{if(vdb){await vdb.doc('validation/bilan-'+Date.now()).set({key:'bilan',title:'Bilan',version:VER(),text,at:new Date().toISOString()});saved=true}}catch(e){}
-  try{if(cm&&(await cm.canSendToClaude())==='available'){const anchor=await cm.anchorFor(box.querySelector('#dpfinal'));await cm.sendToClaude({anchor,text});ok=true}}catch(e){}
-  say(ok?'Bilan envoyé à Claude.':saved?'Bilan enregistré dans la démo : Claude le lit de là.':'Envoi impossible ici : copie le bilan et colle-le dans le chat.');
-  if(!ok&&!saved)try{await navigator.clipboard.writeText(text);say('Envoi impossible ici : bilan copié, colle-le dans le chat.')}catch(e){}};
+  // copie simple : tu colles le bilan dans le chat
+  try{await navigator.clipboard.writeText(text);say('Bilan copié : colle-le dans le chat.')}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();say(ok?'Bilan copié : colle-le dans le chat.':'Copie impossible : sélectionne ce texte à la main — '+text)}};
  box.addEventListener('click',e=>{const bb=e.target.closest('[data-d=bilan]');if(bb){bilan();return}const b=e.target.closest('[data-d=ok],[data-d=ko]');if(!b)return;const i=+b.dataset.i,q=box.querySelector('.vq[data-i="'+i+'"]'),n=q.querySelector('textarea').value.trim();
   save(i,{verdict:b.dataset.d,note:n})});
  box.addEventListener('change',e=>{const t=e.target.closest('textarea[data-d=note]');if(t)save(+t.dataset.i,{note:t.value})});
