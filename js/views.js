@@ -116,6 +116,7 @@ function taskSheet(arg){
   <button class="hasic" ${pj}>${ico(TFIELDS.proj[1])}${tfl('proj')}…<small class="mute">${one?(p1?esc(p1.name):'Aucun'):''}</small></button></div>
   ${one?'':`<button class="hasic" ${M('done')}>${ico('check')}Cocher</button>`}
   ${one?`<div class="spair"><button data-act="play" data-id="${t.id}">Focus<kbd>Espace</kbd></button><button data-act="open" data-id="${t.id}">Ouvrir la fiche</button></div>`:''}
+ ${one&&t.day&&!t.recurId&&!t.habitId&&!t.done&&(t.subtasks||[]).length?`<button data-act="splitday" data-id="${t.id}">Transformer en tâches <small class="mute">${t.subtasks.length} tâches, même ordre, même endroit</small></button>`:''}
   ${one&&!t.proj&&(t.subtasks||[]).length?`<button data-act="toproj" data-id="${t.id}">En faire un projet <small class="mute">${t.subtasks.length} sous-tâche${t.subtasks.length>1?'s':''} → tâches</small></button>`:''}
   ${one&&['today','backlog','projects'].includes(view)&&!t.done?`<button data-act="sheetsel" data-id="${t.id}">Sélectionner plusieurs</button>`:''}
   <button class="danger" ${one?`data-act="rmsheet" data-id="${t.id}"`:M('del')}>Supprimer</button>
