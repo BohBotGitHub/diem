@@ -34,8 +34,6 @@ document.addEventListener('click',async e=>{
   case'next':cur=addDays(cur,1);render();daySlide(1);break;
   case'prevw':cur=addDays(cur,-7);render();break;
   case'nextw':cur=addDays(cur,7);render();break;
-  case'mantrakeep':S.settings.mantra='keep';save();render();toast('Mantra gardé');break
-  case'mantraoff':S.settings.mantra='off';save();render();toast('Mantra retiré (Réglages pour le remettre)');break
   case'gotoday':{const s=cur>today()?-1:1;cur=today();render();daySlide(s);break}
   case'multi':setMulti(!multi);break;
   case'mzoom':mZoom(+b.dataset.d);break;
@@ -54,7 +52,9 @@ document.addEventListener('click',async e=>{
   case'close':closeModal();break;
   case'recatundo':{const n=recatUndo();closeModal();toast(n?n+' tâche'+(n>1?'s':'')+' remise'+(n>1?'s':'')+' comme avant':'Rien à annuler');break}
   case'recatlist':showModal(recatListHtml());break;
-  case'recatpick':recatPick(b.dataset.k);break;
+  case'recatpick':recatPick(b.dataset.k,!!b.dataset.sug);break;
+  case'recatgenie':recatGenie();break;
+  case'recatvalid':recatValid();break;
   case'adfree':{const dd=b.dataset.day,pre=undoSnap();S.days[dd]=S.days[dd]||{};S.days[dd].adFree=!S.days[dd].adFree;if(!S.days[dd].adFree)delete S.days[dd].adFree;undoCommit(pre,'adfree');save();render();queueFlow();toast(S.days[dd]&&S.days[dd].adFree?'Disponible : les tâches du jour viennent s’y placer':'Journée entière repassée en occupé');break}
   case'hbnew':hbEdit(null);break;
   case'hbedit':case'hbopen':hbEdit(b.dataset.h);break;
@@ -70,7 +70,7 @@ document.addEventListener('click',async e=>{
   case'hbkeep':toast('On garde « '+((H(b.dataset.h)||{}).name||'')+' » telle quelle');b.closest('.hbrrow')&&b.closest('.hbrrow').classList.add('kept');break;
   case'hblight':hbLighten(b.dataset.h);break;
   case'hbpz':{const h=H(b.dataset.h);if(h){h.paused=!h.paused;genHabitTasks();save();if(ritual)renderRitual();else render();toast(h.paused?'« '+h.name+' » en pause (son historique est gardé)':'« '+h.name+' » reprend')}break}
-  case'sideopen':sideTab=b.dataset.t;document.body.classList.add('side-open');renderSide();break;
+  case'sideopen':if(document.body.classList.contains('side-open')){document.body.classList.remove('side-open');break}sideTab=b.dataset.t;document.body.classList.add('side-open');renderSide();break;
   case'moreside':closeModal();document.body.classList.add('side-open');break;
   case'morego':closeModal();go(b.dataset.v);break;
   case'closeside':document.body.classList.remove('side-open');break;
@@ -359,7 +359,7 @@ document.addEventListener('change',async e=>{
  if(el.dataset.rh&&ritual){if(ritKeep())save();return}
  if(el.dataset.ritime){const t=T(el.dataset.ritime);if(t){if(el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(ritual.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(ritual.day)}else clearBlock(t,true);save();render();renderRitual()}return}
  if(el.dataset.rf){const r=(S.recurring||[]).find(x=>x.id===el.dataset.rid);if(r){recUpdate(r,el.dataset.rf,el.value);save();render();if(el.dataset.rf==='rule')recSheet(r.id)}return}
- if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}if(k==='notifWhere'){const v=el.value;if(v==='here'){S.settings.notifWhere='one';S.settings.notifDev={id:devId,kind:devKind()}}else if(v!=='one')S.settings.notifWhere=v;save();render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='mantra'&&!S.settings.mantra)delete S.settings.mantra;if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
+ if(el.dataset.set){const k=el.dataset.set;if(k==='aiKey'){const v=el.value.trim();aiKeyOpen=false;if(v){S.settings.aiKey=v;save();toast('Clé Claude enregistrée')}render();return}if(k==='notifWhere'){const v=el.value;if(v==='here'){S.settings.notifWhere='one';S.settings.notifDev={id:devId,kind:devKind()}}else if(v!=='one')S.settings.notifWhere=v;save();render();return}S.settings[k]=(k==='aiAuto'||k==='liveShift'||k==='sounds')?!!el.value:el.type==='number'?+el.value:el.value.trim();if(k==='aiBudget'){const c=document.querySelector('[data-live="aicost"]');if(c)c.textContent=costTxt()}save();if(el.type==='number'||k==='aiKey'||k==='mode'||k==='mantra')render();return}
  if(el.hasAttribute('data-tips')){lsSet('diem.tips',el.checked?'on':'off');renderTip();return}
  if(el.dataset.sheetday){const t=T(el.dataset.sheetday);if(t&&el.value&&t.day!==el.value){const pre=undoSnap();closeModal();moveTask(t.id,el.value,true);undoCommit(pre,'sheetmv');save();render();toast('Déplacée au '+fmtDay(T(t.id).day||el.value,{weekday:'long',day:'numeric',month:'short'})+' · ⌘/Ctrl Z pour annuler')}return}
  if(el.dataset.sheettime){const t=T(el.dataset.sheettime);if(t&&el.value){const[hh,mm]=el.value.split(':').map(Number),dt=parseYmd(t.day||cur);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true);syncOrder(t.day);save();closeModal();render();toast('Heure fixée à '+el.value)}return}

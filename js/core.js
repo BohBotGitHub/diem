@@ -324,7 +324,7 @@ async function toggleDone(id){
    // plusieurs cases cochées d'affilée : chaque tâche faite s'enchaîne derrière les précédentes, sans les chevaucher
    for(let k=0;k<30;k++){const hit=S.tasks.filter(x=>x!==t&&x.done&&!x.evId&&x.block&&x.day===today()&&+new Date(x.block.start)<b&&+new Date(x.block.end)>a).sort((p,q)=>+new Date(q.block.end)-+new Date(p.block.end))[0];if(!hit)break;a=+new Date(hit.block.end);b=a+mins*60000}
    setRange(t,new Date(a),new Date(b),true)}else finishBlock(t)}
- save();render();if(t.done)chime(660);emit(t.done?'task:done':'task:undone',{task:t});
+ save();render();if(t.done){chime(660)}emit(t.done?'task:done':'task:undone',{task:t});
  // projet : la tâche suivante est proposée pour aujourd'hui
  if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+proj(t.proj).name+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
  if(t.block&&t.block.gcalId&&gTok())gFetch(`/calendars/${blkCal(t)}/events/${encodeURIComponent(t.block.gcalId)}`,{method:'PATCH',body:JSON.stringify({summary:(t.done?'✓ ':'')+t.title})}).catch(()=>{});

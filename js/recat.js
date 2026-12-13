@@ -45,21 +45,43 @@ function recatGroups(){
  m.t.forEach(t=>add(t.title,1));m.a.forEach(a=>add(a.t,1));
  return[...g.values()].sort((x,y)=>y.n-x.n||x.title.localeCompare(y.title));
 }
+// propositions en attente de validation : clé du titre → catégorie (règles de l'Arbre d'abord, puis le Génie)
+let rcSug={},rcBusy=false;
+const rcBatch=()=>recatGroups().slice(0,30);
+function rcApplyGroup(k,to){let n=0;
+ S.tasks.forEach(t=>{if(rcKey(t.title)===k&&!rcOk(t.channel)){catManual(t,to);if(t.block&&typeof pushBlock==='function')try{pushBlock(t)}catch(e){}n++}});
+ (S.archive||[]).forEach(a=>{if(rcKey(a.t)===k&&!rcOk(a.c)){a.c=to;n++}});return n}
 function recatListHtml(all){
- const gs=recatGroups(),tot=gs.reduce((s,x)=>s+x.n,0),shown=all?gs:gs.slice(0,15);
+ const gs=recatGroups(),tot=gs.reduce((s,x)=>s+x.n,0),shown=all?gs:rcBatch();
  if(!gs.length)return `<div class="rit"><h2>À classer</h2><p class="lead">Rien à classer : toutes tes tâches ont une catégorie.</p><div class="mfoot"><span class="sp"></span><button class="pri" data-act="close">OK</button></div></div>`;
- return `<div class="rit"><h2>À classer</h2><p class="lead">${tot} tâche${tot>1?'s':''} sans catégorie, ${gs.length} titre${gs.length>1?'s':''} différent${gs.length>1?'s':''}. Choisis une catégorie : toutes les tâches du même titre suivent.</p>
- <div class="mbody">${shown.map(x=>`<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#0001)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}${x.n>1?` <small class="mute">× ${x.n}</small>`:''}</span><button class="sm" data-act="recatpick" data-k="${esc(x.k)}">Classer</button></div>`).join('')}</div>
- ${!all&&gs.length>shown.length?`<p class="mute" style="margin-top:8px">${gs.length-shown.length} autre${gs.length-shown.length>1?'s':''} titre${gs.length-shown.length>1?'s':''} ensuite.</p>`:''}
- <div class="mfoot"><span class="sp"></span><button class="pri" data-act="close">Terminé</button></div></div>`;
+ shown.forEach(x=>{if(!rcSug[x.k]){const r=hasTree()?ruleFor(x.title):null;if(rcOk(r))rcSug[x.k]=r}});
+ const nsug=shown.filter(x=>rcOk(rcSug[x.k])).length;
+ return `<div class="rit"><h2>À classer</h2><p class="lead">${tot} tâche${tot>1?'s':''} sans catégorie, ${gs.length} titre${gs.length>1?'s':''} différent${gs.length>1?'s':''}. Par lots de ${shown.length} : le Génie propose, tu changes ce qui ne va pas, puis tu valides le lot. Toutes les tâches du même titre suivent.</p>
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0">${aiOn()?`<button class="genie" data-act="recatgenie" ${rcBusy?'disabled':''}>${LAMP_SVG}<span>${rcBusy?'Le Génie réfléchit…':'Le Génie propose ce lot'}</span></button>`:'<span class="mute" style="font-size:12px">Clé du Génie requise pour proposer</span>'}</div>
+ <div class="mbody">${shown.map(x=>{const c=rcOk(rcSug[x.k])?node(rcSug[x.k]):null;return `<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#0001)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}${x.n>1?` <small class="mute">× ${x.n}</small>`:''}</span>${c?`<button class="sm ghost" data-act="recatpick" data-k="${esc(x.k)}" data-sug="1" title="Changer la catégorie proposée">${esc(c.name)}</button>`:`<button class="sm" data-act="recatpick" data-k="${esc(x.k)}">Classer</button>`}</div>`}).join('')}</div>
+ ${!all&&gs.length>shown.length?`<p class="mute" style="margin-top:8px">${gs.length-shown.length} autre${gs.length-shown.length>1?'s':''} titre${gs.length-shown.length>1?'s':''} dans les lots suivants.</p>`:''}
+ <div class="mfoot"><span class="sp"></span><button class="ghost" data-act="close">Terminé</button>${nsug?`<button class="pri" data-act="recatvalid">Valider le lot (${nsug})</button>`:''}</div></div>`;
 }
-function recatPick(k){
+// le Génie propose une catégorie pour chaque titre du lot, en s'appuyant sur ce qui est déjà classé
+async function recatGenie(){
+ if(rcBusy||!aiOn())return;const batch=rcBatch();if(!batch.length)return;
+ rcBusy=true;showModal(recatListHtml());
+ try{
+  const ex=[],seen=new Set();for(const t of S.tasks){const k=rcKey(t.title);if(rcOk(t.channel)&&!seen.has(k)&&ex.length<50){seen.add(k);const n=node(t.channel);ex.push(t.title+' → '+n.name)}}
+  const j=await claudeJSON(`Tu classes des tâches dans l'arbre de catégories de l'utilisateur. Catégories autorisées (une seule par tâche, texte exact de la liste) :\n${catPaths().join('\n')}\n\nExemples déjà classés par l'utilisateur :\n${ex.join('\n')||'(aucun)'}\n\nTâches à classer :\n${batch.map((x,i)=>(i+1)+'. '+x.title).join('\n')}\n\nRéponds uniquement en JSON : {"r":[{"i":1,"c":"Domaine › Catégorie"}]}. Ignore une tâche si tu ne sais vraiment pas.`);
+  (j.r||[]).forEach(o=>{const x=batch[(+o.i||0)-1],c=x&&o.c?chByName(o.c):null;if(x&&c&&rcOk(c.id))rcSug[x.k]=c.id});
+ }catch(e){toast('Le Génie n’a pas pu répondre : '+e.message)}
+ finally{rcBusy=false;showModal(recatListHtml())}
+}
+function recatValid(){let n=0,g=0;
+ for(const x of rcBatch()){const c=rcSug[x.k];if(rcOk(c)){n+=rcApplyGroup(x.k,c);g++;delete rcSug[x.k]}}
+ save();render();showModal(recatListHtml());toast(n+' tâche'+(n>1?'s':'')+' classée'+(n>1?'s':'')+' ('+g+' titre'+(g>1?'s':'')+')')}
+function recatPick(k,sug){
  const x=recatGroups().find(g=>g.k===k);if(!x)return;
- openPicker({title:'Catégorie de « '+x.title+' »',suggest:[ruleFor(x.title)].filter(Boolean),noneLabel:false,onPick:to=>{
-  if(!to)return;let n=0;
-  S.tasks.forEach(t=>{if(rcKey(t.title)===k&&!rcOk(t.channel)){catManual(t,to);if(t.block&&typeof pushBlock==='function')try{pushBlock(t)}catch(e){}n++}});
-  (S.archive||[]).forEach(a=>{if(rcKey(a.t)===k&&!rcOk(a.c)){a.c=to;n++}});
-  save();render();showModal(recatListHtml());toast(n+' tâche'+(n>1?'s':'')+' classée'+(n>1?'s':''))}});
+ openPicker({title:'Catégorie de « '+x.title+' »',suggest:[rcSug[k],ruleFor(x.title)].filter(Boolean),noneLabel:false,onPick:to=>{
+  if(!to)return;
+  if(sug){rcSug[k]=to;showModal(recatListHtml());return}   // une proposition : on change seulement, la validation suit
+  const n=rcApplyGroup(k,to);save();render();showModal(recatListHtml());toast(n+' tâche'+(n>1?'s':'')+' classée'+(n>1?'s':''))}});
 }
 // passage unique : au premier lancement où tout est prêt (après la synchro s'il y en a une, une fois l'Arbre en place)
 function recatCheck(){

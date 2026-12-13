@@ -2053,10 +2053,6 @@ button.ionly .ic{width:16px;height:16px}
 }
 @media (max-width:760px){.stabs .closeside{display:block;margin-left:0}}
 
-/* mantra du jour : une ligne discrète en haut d’Aujourd’hui */
-.mantra{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px;font-style:italic;font-size:14px;color:var(--mute)}
-.mantra .mtry{font-family:inherit;font-style:normal;font-size:11px;opacity:.7}
-.mantra .mtry button{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
 /* ===== Design c3 · une seule échelle d'espacement : 18 px sous l'en-tête, 28 px entre deux sections, titres de section identiques ===== */
 :root{--gap-head:18px;--gap-sec:28px}
 #main .head,#main .head.tight{margin-bottom:var(--gap-head)}
@@ -2302,3 +2298,11 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 /* la lampe du Génie a toujours une taille, dans n'importe quel bouton (avant : invisible dans les boutons « sm ») */
 button svg.glogo{width:18px;height:18px;flex:none}
 button.sm svg.glogo{width:20px;height:20px}
+/* téléphone : le bouton du volet (en haut à droite) reste au même endroit, ouvert ou fermé, et sert aussi à refermer */
+@media (max-width:760px){
+body.side-open #phonebar{z-index:45}
+body.side-open #phonebar>:not([data-t=cal]){display:none}
+body.side-open #phonebar [data-t=cal]{color:var(--ink)}
+.stabs .closeside{display:none}
+body.side-open .stabs{padding-right:46px}
+}
