@@ -85,9 +85,9 @@ function hbWeekGrid(h){const w=monday(today()),t0=today();
   return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b></button>`}).join('')}</div>`}
 function hbCard(h){
  const f=hbForce(h),wk=h.freq==='week'?`<span class="hbwk">${hbWeekCount(h,today())}/${h.n||1} cette semaine</span>`:'';
- return `<div class="hbcard${h.paused?' paused':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
+ return `<div class="hbcard${h.paused?' paused':''}${h.cx?' cxnew':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
   <div class="hbtop">${hbIcon(h.icon)}<div class="hbname"><b>${esc(h.name)}</b><small>${h.kind==='quit'?'À arrêter · ':''}${hbFreqLabel(h)}${h.channel?' · '+esc(nodeLabel(h.channel)):''}${h.toDay&&h.est?' · '+fmtMin(h.est)+' dans ta journée':''}${h.paused?' · en pause':''}</small></div>
-  <button class="sm ghost" data-act="hbedit" data-h="${h.id}">Modifier</button></div>
+  ${h.cx?cxChip('hab',h.id):''}<button class="sm ghost" data-act="hbedit" data-h="${h.id}">Modifier</button></div>
   <div class="hbstats"><span><b>${hbStreakLabel(h)}</b> de série</span><span class="hbforce"><b>${f} %</b> de force<i style="--f:${f}%"></i></span>${wk}</div>
   ${hbWeekGrid(h)}</div>`}
 function viewHabits(){
@@ -98,7 +98,7 @@ function viewHabits(){
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
  ${recListHtml()}`}
 // routines (tâches qui reviennent) : liste, avec leur rythme et leur place dans la journée
-function recRowHtml(r){return `<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`}
+function recRowHtml(r){return `<div class="recrow${r.cx?' cxnew':''}" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span>${r.cx?cxChip('rec',r.id):''}</div>`}
 // 10/12 : routines et tâches récurrentes fusionnées en UNE « tâche récurrente » (avec ou sans sous-tâches)
 // les routines dans l'ordre que tu as choisi (champ order, comme les habitudes) ; sans ordre : l'ordre de création
 function recSorted(){return (S.recurring||[]).map((r,i)=>[r,i]).sort((a,b)=>((a[0].order??1e9)-(b[0].order??1e9))||a[1]-b[1]).map(x=>x[0])}

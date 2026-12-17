@@ -287,6 +287,9 @@ document.addEventListener('click',async e=>{
   case'aiapply':{const m=S.chat[+b.dataset.m];if(m)applyItem(m,b.dataset.k);break}
   case'aiapplyall':{const m=S.chat[+b.dataset.m];if(m)propItems(m.prop).forEach(it=>applyItem(m,it.k));toast('Propositions appliquées · ⌘/Ctrl Z pour annuler');break}
   case'aiok':{const t=T(id);if(t&&t.aiSug){if(t.aiSug.channel)catManual(t,t.aiSug.channel);if(t.aiSug.est){setEst(t,t.aiSug.est)}t.aiSug=null;save();render()}break}
+  case'cxok':case'cxno':{const pre=undoSnap(),k=b.dataset.k,o=cxObj(k,id),nm=o&&(o.title||o.name)||'';if(!o)break;if(a==='cxok')cxKeep(k,id);else cxDrop(k,id);undoCommit(pre,a);save();render();renderSide();toast(a==='cxok'?'Gardé : « '+nm+' »':'Retiré : « '+nm+' » · ⌘/Ctrl Z pour annuler');break}
+  case'cxall':{const pre=undoSnap(),L=cxArrivals();L.forEach(x=>cxKeep(x.k,x.id));undoCommit(pre,'cxall');save();render();renderSide();toast(L.length+' arrivée'+(L.length>1?'s':'')+' de Claude gardée'+(L.length>1?'s':''));break}
+  case'cxgo':cxGo(b.dataset.k,id);break;
   case'aino':{const t=T(id);if(t){t.aiSug=null;save();render()}break}
   case'aikey':aiKeyOpen=true;render();setTimeout(()=>{const i=document.querySelector('[data-set="aiKey"]');if(i)i.focus()},30);break;
   case'aiclear':S.chat=[];save();renderSide();toast('Conversation effacée');break;

@@ -2,7 +2,7 @@
 // 8/12 : exemples inspirés de l'usage réel (régie à la Villette, JDR, piano, natation, callisthénie, France Travail, mails du matin),
 // et la démo s'ouvre sur une journée déjà entamée : rituel du matin fait, plus de fenêtre qui s'ouvre toute seule.
 (function(){
- const KEY='diem.v1',VER='demo-69';
+ const KEY='diem.v1',VER='demo-70';
  try{if(localStorage.getItem('diem.demo')===VER)return}catch(e){return}
  const d=new Date(),ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
  const day=n=>ymd(new Date(d.getTime()+n*864e5)),ago=n=>Date.now()-n*864e5;
@@ -50,6 +50,11 @@
   mk('Rendre le matériel de régie','c-villette',20,{day:day(9),proj:'pj-spec',po:5}),
   mk('Rendez-vous chez le dentiste','c-soins',60,{day:day(20),prio:'high'}),
   mk('Accrocher les cadres','c-deco',30,{day:day(45),proj:'pj-salon',po:2}),
+  // 3.9.13 : arrivées de Claude (déposées par la compétence « diem » depuis une conversation) : contour étincelle, à garder ou retirer
+  mk('Réserver la salle de répétition','c-villette',15,{cx:1,from:'claude'}),
+  mk('Commander les gélatines bleues','c-villette',10,{day:day(1),cx:1,from:'claude',subtasks:[{id:'cg1',t:'Vérifier les références',d:false},{id:'cg2',t:'Passer commande',d:false}]}),
+  mk('Lister les invités','c-organisation',20,{day:null,proj:'pj-anniv',po:0,cx:1,from:'claude'}),
+  mk('Réserver le restaurant','c-organisation',15,{day:day(3),proj:'pj-anniv',po:1,cx:1,from:'claude'}),
  ];
  tasks.forEach((t,i)=>t.order=i+1);
  // habitudes, avec un historique sur 2 mois
@@ -65,13 +70,16 @@
   {id:'rc1',title:'Ménage du week-end',rule:'weekly',dow:(d.getDay()+2)%7,from:t0,skip:[],est:40,subs:['Aspirateur','Salle de bain','Arroser les plantes'],pos:'bottom',kind:'pack',channel:'c-menage'},
   {id:'rc2',title:'Faire le point budget',rule:'weekly',dow:(d.getDay()+1)%7,from:t0,skip:[],est:20,pos:'top',kind:'task',channel:'c-budget'},
   {id:'rc3',title:'Actualiser France Travail',rule:'monthly',dom:28,from:t0,skip:[],est:10,kind:'task',channel:'c-admin'},
-  {id:'rc4',title:'Changer les draps',rule:'after',n:7,last:day(-3),from:t0,skip:[],est:15,kind:'task',channel:'c-menage'}];
+  {id:'rc4',title:'Changer les draps',rule:'after',n:7,last:day(-3),from:t0,skip:[],est:15,kind:'task',channel:'c-menage'},
+  {id:'rc5',title:'Étirements du soir',rule:'daily',from:day(1),skip:[],est:10,kind:'task',channel:'c-callisthenie',cx:1}];
  const projects=[
   {id:'pj-spec',name:'Spectacle Villette',end:day(3),done:false,channel:'c-villette'},
   {id:'pj-vj',name:'Set VJ',end:day(20),done:false,channel:'c-vj'},
-  {id:'pj-salon',name:'Aménager le salon',end:day(40),done:false,channel:'c-deco'}];
+  {id:'pj-salon',name:'Aménager le salon',end:day(40),done:false,channel:'c-deco'},
+  {id:'pj-anniv',name:'Anniversaire de Léa',end:day(12),done:false,channel:'c-organisation',cx:1}];
+ const chat=[{role:'assistant',text:'Arrivé depuis Claude (plan d’attaque de la répétition et de l’anniversaire) :\n• Tâche : Réserver la salle de répétition (15 min)\n• Tâche : Commander les gélatines bleues (10 min)\n• Projet : Anniversaire de Léa · 2 tâches\n• Routine : Étirements du soir (chaque jour)\nDéjà dans ta journée, avec un contour étincelle : garde ou retire chaque élément en haut de ce volet.',at:Date.now()-20*60e3,from:'claude'}];
  const days={[t0]:{planned:true,intent:'Boucler le plan de feu avant la régie'},[y]:{planned:true,shutdown:true}};
- localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,days,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects,recurring,unavail:[{id:'ua1',label:'Cours de piano',days:['1','3'],s:'12:00',e:'13:00'}]}));
+ localStorage.setItem(KEY,JSON.stringify({seeded:true,habits,tasks,days,settings:{dayStart:7,dayEnd:21,workStart:9,workEnd:18,aiKey:'',aiAuto:false},channels:[],projects,recurring,chat,unavail:[{id:'ua1',label:'Cours de piano',days:['1','3'],s:'12:00',e:'13:00'}]}));
  // journée entamée : le rituel du matin est déjà fait, il ne s'ouvre pas tout seul
  localStorage.setItem('diem.sync.hide',t0);localStorage.setItem('diem.ritauto',t0);localStorage.removeItem('diem.rit');
  localStorage.setItem('diem.demo',VER);

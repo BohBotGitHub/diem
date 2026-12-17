@@ -2355,7 +2355,7 @@ def _(c):
     t = st(pg, "S.tasks.find(t=>t.title==='Appeler le notaire')"); assert t and t['est'] == 15 and datetime.date.fromisoformat(t['day']).weekday() == 0, t
     assert st(pg, "S.recurring.some(r=>r.title==='Arroser les plantes'&&r.dow===6)")
     assert st(pg, "S.habits.some(h=>h.name==='Lire 10 pages'&&h.icon==='book')")
-    assert 'Ajouté depuis Claude' in st(pg, "S.chat.at(-1).text")
+    assert 'Arrivé depuis Claude' in st(pg, "S.chat.at(-1).text")
     # déjà vu : rien n'est ajouté deux fois
     n = st(pg, "S.tasks.length"); pg.evaluate("async()=>{await inboxPoll()}"); pg.wait_for_timeout(150)
     assert st(pg, "S.tasks.length") == n and set(st(pg, "S.settings.inboxSeen")) >= {'fileAAAAAAAA1', 'fileTESTTTTT2'}
@@ -4266,6 +4266,47 @@ def _(c):
     assert st(pa, same) == st(pb, same), (st(pa, same), st(pb, same))
     assert st(pa, "T('q1').title") == 'Deux bis' and st(pa, "T('q1').subtasks.length") == 1, 'une des deux modifications est perdue'
     assert not ea and not eb, (ea, eb); a.close(); b_.close()
+
+@test('3.9.13 : arrivées de Claude — contour étincelle, liste dans le volet du Génie, garder / retirer / tout garder, annulable')
+def _(c):
+    g = Google()
+    tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.readonly'")
+    ctx, pg, errs = new_page(c['b'], google=g, storage=tok + "localStorage.setItem('diem.g.inbox','1');")
+    pg.evaluate("()=>{window.diem.state.projects=[];}")
+    g.inbox['fileARRIVEE1'] = {'diem': 1, 'kind': 'add', 'note': 'test', 'items': [
+        {'type': 'task', 'title': 'Arrivée A', 'est': 15, 'day': 'today'},
+        {'type': 'task', 'title': 'Arrivée B', 'est': 10, 'day': 'today'},
+        {'type': 'project', 'name': 'Projet arrivé', 'tasks': ['Étape un 20m', 'Étape deux 10m']},
+        {'type': 'routine', 'title': 'Routine arrivée', 'rule': 'daily', 'est': 10},
+        {'type': 'habit', 'name': 'Habitude arrivée', 'freq': 'daily'}]}
+    pg.evaluate("async()=>{await inboxPoll()}"); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks.filter(t=>t.cx).length") == 4 and st(pg, "S.projects.find(p=>p.name==='Projet arrivé').cx") == 1
+    assert st(pg, "S.recurring.find(r=>r.title==='Routine arrivée').cx") == 1 and st(pg, "S.habits.find(h=>h.name==='Habitude arrivée').cx") == 1
+    # aujourd'hui : contour étincelle + pastille ✓ ✕ sur les tuiles arrivées
+    pg.evaluate("()=>{go('today')}"); pg.wait_for_timeout(200)
+    assert pg.locator('#main .card.cxnew').count() == 2, pg.locator('#main .card.cxnew').count()
+    # volet du Génie : 5 arrivées (le projet compte pour ses tâches), même sans clé du Génie
+    pg.click('.stabs [data-side="ai"]'); pg.wait_for_timeout(200)
+    assert pg.locator('#side .cxpanel .cxrow').count() == 5, pg.inner_text('#side')
+    # garder depuis la tuile
+    pg.locator('#main .card.cxnew', has_text='Arrivée A').locator('[data-act="cxok"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.tasks.find(t=>t.title==='Arrivée A').cx") and pg.locator('#side .cxpanel .cxrow').count() == 4
+    # retirer depuis le volet, puis annuler
+    pg.locator('#side .cxrow', has_text='Arrivée B').locator('[data-act="cxno"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.tasks.some(t=>t.title==='Arrivée B')")
+    pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks.find(t=>t.title==='Arrivée B').cx") == 1
+    # retirer le projet = ses tâches arrivées avec lui
+    pg.locator('#side .cxrow', has_text='Projet arrivé').locator('[data-act="cxno"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.projects.some(p=>p.name==='Projet arrivé')") and not st(pg, "S.tasks.some(t=>/^Étape/.test(t.title))")
+    # tout garder : plus rien de marqué, le panneau disparaît, rien n'est supprimé
+    pg.click('#side [data-act="cxall"]'); pg.wait_for_timeout(150)
+    assert st(pg, "S.tasks.filter(t=>t.cx).length+S.recurring.filter(r=>r.cx).length+S.habits.filter(h=>h.cx).length") == 0
+    assert pg.locator('#side .cxpanel').count() == 0 and st(pg, "S.recurring.some(r=>r.title==='Routine arrivée')")
+    # une tâche cochée n'est plus listée (gardée d'office)
+    pg.evaluate("()=>{const t=newTask({title:'Arrivée C',day:today()});t.cx=1;S.tasks.push(t);t.done=true;save();renderSide()}")
+    assert pg.locator('#side .cxpanel').count() == 0
+    assert not errs, errs; ctx.close()
 
 def main():
     srv = serve()

@@ -2306,3 +2306,36 @@ body.side-open #phonebar [data-t=cal]{color:var(--ink)}
 .stabs .closeside{display:none}
 body.side-open .stabs{padding-right:46px}
 }
+
+/* ---------- 3.9.13 · Arrivées de Claude : contour étincelle, pastille ✦ Claude ✓ ✕, liste en haut du volet du Génie ---------- */
+@property --cxa{syntax:'<angle>';inherits:false;initial-value:0deg}
+.cxnew{--cxg:conic-gradient(from var(--cxa),#e9b949,#fff1c4 10%,#d9a1f0 30%,#8fb8f5 50%,#f3c86b 70%,#fff1c4 85%,#e9b949);
+ background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--cxg) border-box!important;border-color:transparent!important;animation:cxspin 5s linear infinite}
+.proj.cxnew{border-left-color:var(--pc,var(--acc))!important}
+.cxnew.flash{animation:projflash 1.2s ease,cxspin 5s linear infinite}
+@keyframes cxspin{to{--cxa:360deg}}
+.cxsug{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:0 0 0 7px;font-size:12px;font-weight:600;color:color-mix(in srgb,#b98a1e 75%,var(--ink));background:color-mix(in srgb,#f3c86b 22%,var(--panel));border:1px solid color-mix(in srgb,#e9b949 45%,transparent);white-space:nowrap;vertical-align:middle}
+.cxsug svg{width:12px;height:12px;margin-right:2px;animation:cxtw 2.4s ease-in-out infinite}
+.cxsug button{min-height:22px;height:22px;padding:0 7px;border:0;background:transparent;font-size:12px;color:inherit;border-radius:999px}
+.cxsug button:hover{background:color-mix(in srgb,#e9b949 25%,transparent)}
+@keyframes cxtw{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(1.25) rotate(20deg);opacity:.7}}
+.cxpanel{margin:10px 12px 6px;padding:10px 12px;border-radius:14px;border:1.5px solid transparent;--cxg:conic-gradient(from var(--cxa),#e9b949,#fff1c4 10%,#d9a1f0 30%,#8fb8f5 50%,#f3c86b 70%,#fff1c4 85%,#e9b949);background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--cxg) border-box;animation:cxspin 5s linear infinite}
+.cxhead{display:flex;align-items:center;gap:8px;font-size:14px}
+.cxhead svg{width:16px;height:16px;color:#d4a22c}
+.cxhead .sp{flex:1}
+.cxlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cxrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.cxrow .cxk{display:inline-flex;color:var(--mute)}.cxrow .cxk svg{width:16px;height:16px}
+.cxrow .cxt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:none;border:0;padding:2px 0;min-height:0;color:var(--ink);cursor:pointer}
+.cxrow .cxt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.cxrow .cxt small{color:var(--mute);font-size:12px}
+.cxrow .sm.ghost svg{width:15px;height:15px}
+.recrow.flash,.hbcard.flash{animation:projflash 1.2s ease}
+.recrow .cxsug{margin-left:auto}
+@media (prefers-reduced-motion:reduce){.cxnew,.cxpanel,.cxsug svg{animation:none!important}}
+.cxrow .cxt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.cxrow .sm{padding:4px 10px}
+.cxhead b,.cxhead .mute,.cxhead button{white-space:nowrap}
+.cxhead{flex-wrap:wrap}
+.cxrow .cxb{width:34px;height:34px;min-height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex:none}
+.cxrow .cxb svg{width:16px;height:16px}
