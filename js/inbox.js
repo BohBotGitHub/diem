@@ -141,3 +141,6 @@ function cxGo(k,id){const flash=sel=>setTimeout(()=>{const x=document.querySelec
  const t=T(id);if(!t)return;
  if(t.day){if(view!=='today')go('today');pickDay(t.day,t.id);render()}else if(t.proj&&proj(t.proj))go('projects');else go('backlog');
  flash(`#main .card[data-id="${CSS.escape(id)}"]`)}
+// surprise de la 3.9.13 : gardée, l'étincelle se pose : un reflet doré traverse l'élément, puis il redevient comme les autres
+function cxLand(L){if(!lvMotion())return;requestAnimationFrame(()=>L.forEach(({k,id})=>{const q=CSS.escape(id),sel=k==='task'?`.card[data-id="${q}"]`:k==='proj'?`#proj-${q}`:k==='rec'?`.recrow[data-sid="${q}"]`:`.hbcard[data-hb="${q}"]`;
+ document.querySelectorAll(sel).forEach(x=>{x.classList.remove('cxland');void x.offsetWidth;x.classList.add('cxland');setTimeout(()=>x.classList.remove('cxland'),1200)})}))}
