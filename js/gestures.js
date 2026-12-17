@@ -183,7 +183,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
   const col=hs.firstElementChild,step=col?col.getBoundingClientRect().width+(parseFloat(getComputedStyle(hs).columnGap)||0):r.width*.8;
   hs.scrollBy({left:dir*step,behavior:lvMotion()?'smooth':'auto'})}
  const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;if(t.on&&!t.mouse)gestAt=Date.now();clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
-  if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
+  if(t.ghost){try{window.__ghostTop=t.ghost.getBoundingClientRect().top}catch(err){}t.ghost.remove()}document.body.classList.remove('touchdrag');
   const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
   fire(t.src.isConnected?t.src:document.body,'dragend',e.clientX,e.clientY,t.dt);
   // le clic qui suit le relâcher ne doit pas ouvrir l'élément

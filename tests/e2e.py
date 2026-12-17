@@ -2387,12 +2387,12 @@ def _(c):
     pg.mouse.move(src['x'] + 60, src['y'] + 12); pg.mouse.down()
     pg.mouse.move(src['x'] + 60, src['y'] - 20, steps=3)
     pg.mouse.move(dst['x'] + 30, dst['y'] + 6, steps=8); pg.wait_for_timeout(250); pg.mouse.move(dst['x'] + 31, dst['y'] + 7); pg.wait_for_timeout(80)
-    live = pg.evaluate("()=>({live:!!document.querySelector('#main .list.lvlive'),moved:[...document.querySelectorAll('#main .list .card[data-id]')].filter(k=>k.style.transform.includes('translateY')).length,col:!!document.querySelector('.card.lvcol'),mark:document.querySelector('.card.dropbefore')&&document.querySelector('.card.dropbefore').dataset.id})")
+    live = pg.evaluate("()=>({live:!!document.querySelector('#main .list.lvlive'),moved:[...document.querySelectorAll('#main .list .card[data-id]')].filter(k=>k.style.transform.includes('translateY')).length,col:!!document.querySelector('.card.lvhole'),mark:document.querySelector('.card.dropbefore')&&document.querySelector('.card.dropbefore').dataset.id})")
     assert live['live'] and live['moved'] >= 1 and live['col'], live
     pg.mouse.up(); tick(pg, 300)
     order = st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.title)")
     assert order[0] == titles[2] and order[1] == titles[0], (titles, order)
-    assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvcol')")
+    assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvhole,.lvsrc')")
     # Semaine : la colonne s'écarte aussi
     pg.evaluate("()=>setMulti(true)"); tick(pg, 200)
     col = pg.locator('#main .wcol').filter(has=pg.locator('.card[data-id]')).first

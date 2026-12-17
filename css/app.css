@@ -1605,7 +1605,6 @@ details.mmore .grid2{margin-top:8px}
 .wcol .card.done .chk{background:var(--cc,var(--acc));border-color:var(--cc,var(--acc));color:#fff}
 /* v2.6 · glisser-déposer vivant : la liste s'écarte, le trait au milieu de l'espace ouvert */
 .list.lvlive .card[data-id]{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
-.card.lvcol{height:0!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;margin:0!important;border-width:0!important;opacity:0!important;overflow:hidden!important}
 .list.lvlive .card.dropbefore::before{top:calc(var(--lvh,12px)/-2 - 1px)}
 .list.lvlive .card.dropbefore::after{top:calc(var(--lvh,12px)/-2 - 4px)}
 .list.lvlive .card.dropafter::before{bottom:calc(var(--lvh,12px)/-2 - 1px)}
@@ -2339,3 +2338,13 @@ body.side-open .stabs{padding-right:46px}
 .cxhead{flex-wrap:wrap}
 .cxrow .cxb{width:34px;height:34px;min-height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex:none}
 .cxrow .cxb svg{width:16px;height:16px}
+
+/* ---------- 3.9.14 · glisser des tâches aussi fluide que les routines : la place d'origine voyage dans la liste ---------- */
+.list.lvsrc .card[data-id]{transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .15s}
+.card.lvhole,.card.lvhole.dragging{opacity:1;outline:0;background:color-mix(in srgb,var(--acc) 6%,transparent)!important;box-shadow:none!important;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line))!important}
+.card.lvhole>*{visibility:hidden}
+.card.lvhole.lvaway{opacity:0!important}
+.list.lvsrc .card.dropbefore::before,.list.lvsrc .card.dropbefore::after,.list.lvsrc .card.dropafter::before,.list.lvsrc .card.dropafter::after{display:none}
+.touchghost{transform-origin:center;transition:box-shadow .15s}
+@media (prefers-reduced-motion:reduce){.list.lvsrc .card[data-id]{transition:none}}
+.list.lvlive.lvsrc{padding-bottom:0}

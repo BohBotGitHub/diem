@@ -397,40 +397,60 @@ document.addEventListener('dragend',()=>{lvEnd();document.querySelectorAll('.dra
    au dépôt, chaque tuile glisse vers sa nouvelle position (FLIP). La logique de dépôt reste celle des marqueurs dropbefore / dropafter / dropsub. */
 let LV=null;
 const lvMotion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 3.9.14 : aussi fluide que les routines. Dans sa propre liste, la tuile ne disparaît plus : sa place reste ouverte (contour en pointillés)
+   et voyage entre les autres tuiles, qui s'écartent en glissant ; la liste ne saute plus au début du geste. Ailleurs, la place
+   s'ouvre sous le doigt comme avant, et la liste d'origine se referme doucement. Les positions sont lues sans les décalages en cours. */
+const lvY=k=>k.__lvy||0;
+function lvSet(k,y){if((k.__lvy||0)===y)return;k.__lvy=y;k.style.transform=y?`translateY(${y}px)`:''}
 function lvStart(c){LV=null;if(!drag||!lvMotion())return;const id=drag.split('|')[1];if(msel.size>1&&msel.has(id))return;
  const r=c.getBoundingClientRect(),src=c.matches('.list .card')?c.closest('.list'):null;
  LV={h:Math.max(36,r.height),src,el:src?c:null,list:null,items:[],idx:-1};
- if(src)requestAnimationFrame(()=>{if(LV&&LV.el){c.classList.add('lvcol')}})}
-function lvReset(list,anim){if(!list)return;list.classList.remove('lvlive');list.querySelectorAll('.card').forEach(k=>{if(!anim)k.style.transition='none';k.style.transform='';if(!anim)requestAnimationFrame(()=>k.style.transition='')})}
-function lvLeave(){if(LV&&LV.list){lvReset(LV.list,true);LV.list.querySelectorAll('.dropbefore,.dropafter,.dropsub').forEach(x=>x.classList.remove('dropbefore','dropafter','dropsub'));LV.list=null;LV.idx=-1}}
+ if(src){const gap=parseFloat(getComputedStyle(src).rowGap)||6,zr=src.getBoundingClientRect(),top=r.top-zr.top-lvY(c);
+  LV.step=LV.h+gap;
+  LV.sitems=[...src.querySelectorAll('.card[data-id]')].filter(k=>k!==c&&k.offsetParent&&!k.closest('.donegrp')).map(k=>{const q=k.getBoundingClientRect(),t=q.top-zr.top-lvY(k);return{el:k,top:t,bottom:t+q.height,mid:t+q.height/2,h:q.height+gap}});
+  LV.hi=LV.sitems.filter(it=>it.top<top).length;src.classList.add('lvsrc');
+  requestAnimationFrame(()=>{if(LV&&LV.el){c.classList.add('lvhole')}})}}
+// la liste d'origine, place d'arrivée à l'indice idx (null = le pointeur est ailleurs : elle se referme)
+function lvSrcAt(idx){if(!LV||!LV.src)return;const S_=LV.sitems,hi=LV.hi,st=LV.step;
+ if(idx==null){S_.forEach((it,i)=>lvSet(it.el,i>=hi?-st:0));if(LV.el)LV.el.classList.add('lvaway');return}
+ if(LV.el)LV.el.classList.remove('lvaway');
+ let hy=0;S_.forEach((it,i)=>{let y=0;if(i>=hi&&i<idx){y=-st;hy+=it.h}else if(i>=idx&&i<hi){y=st;hy-=it.h}lvSet(it.el,y)});
+ if(LV.el)lvSet(LV.el,hy)}
+function lvReset(list,anim){if(!list)return;list.classList.remove('lvlive','lvsrc');list.querySelectorAll('.card').forEach(k=>{if(!anim)k.style.transition='none';k.__lvy=0;k.style.transform='';if(!anim)requestAnimationFrame(()=>k.style.transition='')})}
+function lvLeave(){if(LV&&LV.list){const z=LV.list;z.querySelectorAll('.dropbefore,.dropafter,.dropsub').forEach(x=>x.classList.remove('dropbefore','dropafter','dropsub'));
+  if(z===LV.src){z.classList.remove('lvlive');lvSrcAt(null)}else lvReset(z,true);LV.list=null;LV.idx=-1}}
 function lvEnter(z){lvLeave();LV.list=z;z.classList.add('lvlive');
+ if(z===LV.src){LV.items=LV.sitems;return}
+ if(LV.src)lvSrcAt(null);
  const gap=parseFloat(getComputedStyle(z).rowGap)||6,zr=z.getBoundingClientRect();
- LV.items=[...z.querySelectorAll('.card[data-id]')].filter(k=>!k.classList.contains('lvcol')&&k.offsetParent&&!k.closest('.donegrp')).map(k=>{const r=k.getBoundingClientRect();return{el:k,top:r.top-zr.top,bottom:r.bottom-zr.top,mid:(r.top+r.bottom)/2-zr.top}});
- LV.sh=LV.h+(z===LV.src?0:gap);z.style.setProperty('--lvh',LV.sh+'px')}
+ LV.items=[...z.querySelectorAll('.card[data-id]')].filter(k=>!k.classList.contains('lvhole')&&k.offsetParent&&!k.closest('.donegrp')).map(k=>{const r=k.getBoundingClientRect(),t=r.top-zr.top-lvY(k);return{el:k,top:t,bottom:t+r.height,mid:t+r.height/2}});
+ LV.sh=LV.h+gap;z.style.setProperty('--lvh',LV.sh+'px')}
 function lvOver(z,e){
  if(!LV)return false;
  if(!z.matches(LISTZ)){lvLeave();return false}
  if(LV.list!==z)lvEnter(z);
- const zr=z.getBoundingClientRect(),y=e.clientY-zr.top;
+ const zr=z.getBoundingClientRect(),y=e.clientY-zr.top,own=z===LV.src;
  // sous-tâche : sur la tuile visée (moitié droite, milieu), la liste ne bouge pas
  // la tuile visée se lit sur les positions d'avant l'écartement (la liste bouge pendant le geste)
- const hitIt=LV.items.find(it=>y>=it.top&&y<=it.bottom),card=hitIt?hitIt.el:null,subOk=card&&!card.classList.contains('lvcol')&&(drag.startsWith('task|')||drag.startsWith('sub|')&&card.dataset.id!==drag.split('|')[1]);
+ const hitIt=LV.items.find(it=>y>=it.top&&y<=it.bottom),card=hitIt?hitIt.el:null,subOk=card&&!card.classList.contains('lvhole')&&(drag.startsWith('task|')||drag.startsWith('sub|')&&card.dataset.id!==drag.split('|')[1]);
  if(subOk){const r=card.getBoundingClientRect(),fy=(y-hitIt.top)/(hitIt.bottom-hitIt.top);if(e.clientX>r.left+r.width*.55&&fy>.2&&fy<.8){z.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));z.querySelectorAll('.dropsub').forEach(x=>{if(x!==card)x.classList.remove('dropsub')});card.classList.add('dropsub');return true}}
  z.querySelectorAll('.dropsub').forEach(x=>x.classList.remove('dropsub'));
  const n=LV.items.length;let idx=LV.items.filter(it=>it.mid<y).length;
- if(idx!==LV.idx){LV.idx=idx;LV.items.forEach((it,i)=>{it.el.style.transform=i>=idx?`translateY(${LV.sh}px)`:'';it.el.classList.remove('dropbefore','dropafter')});
+ if(idx!==LV.idx){LV.idx=idx;
+  if(own)lvSrcAt(idx);else LV.items.forEach((it,i)=>lvSet(it.el,i>=idx?LV.sh:0));
+  LV.items.forEach(it=>it.el.classList.remove('dropbefore','dropafter'));
   if(n){if(idx<n)LV.items[idx].el.classList.add('dropbefore');else LV.items[n-1].el.classList.add('dropafter')}}
  return true}
-function lvEnd(){if(!LV)return;lvLeave();if(LV.el)LV.el.classList.remove('lvcol');LV=null}
+function lvEnd(){if(!LV)return;const L=LV;lvLeave();if(L.src)lvReset(L.src,false);if(L.el){L.el.classList.remove('lvhole','lvaway');L.el.__lvy=0;L.el.style.transform=''}LV=null}
 // défilement automatique quand on glisse près du bord
 function lvScroll(e){let sc=e.target instanceof Element?e.target:null;while(sc&&sc!==document.body&&sc!==document.documentElement){const o=getComputedStyle(sc).overflowY;if(/(auto|scroll)/.test(o)&&sc.scrollHeight>sc.clientHeight+2)break;sc=sc.parentElement}
  if(!sc||sc===document.body||sc===document.documentElement)sc=document.scrollingElement;
  const r=sc===document.scrollingElement?{top:0,bottom:innerHeight}:sc.getBoundingClientRect(),m=56;
  if(e.clientY<r.top+m)sc.scrollTop-=Math.ceil((r.top+m-e.clientY)/4);else if(e.clientY>r.bottom-m)sc.scrollTop+=Math.ceil((e.clientY-(r.bottom-m))/4);}
 // FLIP : après un dépôt, chaque tuile glisse de son ancienne place vers la nouvelle
-function lvSnap(e){const m=new Map();document.querySelectorAll('#main .card[data-id]').forEach(k=>{if(!k.classList.contains('lvcol'))m.set(k.dataset.id,k.getBoundingClientRect().top)});return{m,y:e&&e.clientY,id:drag&&drag.split('|')[1]}}
-function lvFlip(sn){if(!sn||!lvMotion())return;document.querySelectorAll('#main .card[data-id]').forEach(k=>{const id=k.dataset.id,nt=k.getBoundingClientRect().top;let ot=sn.m.get(id);
- if(ot==null&&id===sn.id&&sn.y!=null)ot=sn.y-k.offsetHeight/2;if(ot==null)return;const dy=ot-nt;if(Math.abs(dy)<1)return;
+function lvSnap(e){const m=new Map();document.querySelectorAll('#main .card[data-id]').forEach(k=>{if(!k.classList.contains('lvhole'))m.set(k.dataset.id,k.getBoundingClientRect().top)});const gt=window.__ghostTop;window.__ghostTop=null;return{m,y:e&&e.clientY,gt,id:drag&&drag.split('|')[1]}}
+function lvFlip(sn){if(!sn||!lvMotion())return;document.querySelectorAll('#main .card[data-id]').forEach(k=>{k.__lvy=0;const id=k.dataset.id,nt=k.getBoundingClientRect().top;let ot=sn.m.get(id);
+ if(ot==null&&id===sn.id)ot=sn.gt!=null?sn.gt:sn.y!=null?sn.y-k.offsetHeight/2:null;if(ot==null)return;const dy=ot-nt;if(Math.abs(dy)<1)return;
  k.style.transition='none';k.style.transform=`translateY(${dy}px)`;k.offsetHeight;k.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';k.style.transform='';k.addEventListener('transitionend',()=>{k.style.transition=''},{once:true})})}
 // zone de dépôt : aussi juste au-dessus d'une liste (pour placer en première position)
 const LISTZ='#main .list[data-drop^="day:"],#main .list[data-drop^="proj:"]';
@@ -471,7 +491,7 @@ document.addEventListener('drop',async e=>{
  if(dz==='backlog'){if(dragSched&&$('#main').contains(z)){dragSched=false;render();toast('Toujours planifiée : menu › Plus tard pour lui retirer sa date');return}if(t.day!==null){moveTask(t.id,'backlog');toast('Renvoyée dans Plus tard')}else render();return}
  if(dz.startsWith('proj:')){projDrop([t],z,dz.slice(5),e);return}
  if(dz.startsWith('day:')){
-  const day=dz.slice(4),hit=z.querySelector('.card.dropbefore,.card.dropafter')||e.target.closest('.card:not(.lvcol)')||((z.dataset.drop||'').startsWith('day:')&&(nearCard(z,e.clientY)||{}).c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&!e.target.closest('.card')&&!hit.classList.contains('dropbefore')&&nearCard(z,e.clientY)&&nearCard(z,e.clientY).cls==='dropafter')),before=hit;document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
+  const day=dz.slice(4),hit=z.querySelector('.card.dropbefore,.card.dropafter')||e.target.closest('.card:not(.lvhole)')||((z.dataset.drop||'').startsWith('day:')&&(nearCard(z,e.clientY)||{}).c)||null,after=hit&&(hit.classList.contains('dropafter')||(!hit.classList.contains('dropbefore')&&!e.target.closest('.card')&&!hit.classList.contains('dropbefore')&&nearCard(z,e.clientY)&&nearCard(z,e.clientY).cls==='dropafter')),before=hit;document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>x.classList.remove('dropbefore','dropafter'));
   if(t.day!==day)moveTask(t.id,day,true);
   if(src[0]==='blk'&&t.block){if(flowOn()){t.pinned=false;toast('Créneau libéré : la tâche suit l’ordre de la liste')}else{clearBlock(t,true);toast('Retiré de l’agenda')}}
   if(before&&before.dataset.id!==t.id){const b=T(before.dataset.id);if(b&&b.day===day){t.order=b.order+(after?.5:-.5);renorm(day)}}
