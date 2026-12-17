@@ -4,6 +4,10 @@
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
  const ITEMS=[
+  ['17/12 · Arrivées de Claude : la liste','Ce que Claude dépose depuis une conversation (« ajoute ça dans Diem ») arrive tout de suite, et se valide en haut du volet du Génie : ✓ pour garder, corbeille pour retirer, « Tout garder », et un toucher sur le nom t’emmène à l’élément. Fonctionne aussi sans clé du Génie.','cxpanel'],
+  ['17/12 · Arrivées de Claude : le contour étincelle','Sur la tuile, le projet, la routine ou l’habitude arrivés : un contour qui scintille et une pastille « ✦ Claude ✓ ✕ ». Garder enlève le contour ; retirer supprime (⌘/Ctrl Z pour annuler). Une tâche cochée est gardée d’office. Ici : 2 tâches, le projet « Anniversaire de Léa », la routine « Étirements du soir ».','cxcard'],
+  ['17/12 · Glisser des tâches, aussi fluide que les routines','Attrape une tâche et déplace-la dans la liste : sa place reste ouverte en pointillés et voyage entre les autres tuiles, qui s’écartent en glissant (plus de saut au début du geste). Vers un autre jour ou un projet, la liste d’origine se referme doucement. À essayer aussi au doigt (appui long) et dans un projet.','today'],
+  ['17/12 · Surprise visuelle','Garde une arrivée de Claude (✓ sur sa pastille) et regarde l’élément.','cxcard'],
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -35,6 +39,8 @@
   if(k==='review')document.querySelector('#nav [data-view="review"]').click();
   if(k==='mail'){sideTab='mail';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
   if(k==='cal'){document.querySelector('#nav [data-view="today"]').click();sideTab='cal';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
+  if(k==='cxpanel'){sideTab='ai';if(window.innerWidth<760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide()}
+  if(k==='cxcard'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const x=document.querySelector('#main .card.cxnew');if(x){x.scrollIntoView({block:'center',behavior:'smooth'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1400)}},150)}
   if(k==='recat'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>showModal(recatListHtml()),120)}
   if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
   if(k==='fiche'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t)openTask(t.id)},150)}
