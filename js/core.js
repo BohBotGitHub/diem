@@ -8,13 +8,16 @@ const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).sli
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+// petites fonctions sans effet de bord, appelées des milliers de fois par affichage : le résultat est gardé (même entrée = même sortie)
+// (la clé vaut null quand les entrées n'ont pas le type attendu : dans ce cas on calcule comme avant, sans rien garder)
+const memo=(f,key,max=5000)=>{const m=new Map();return (...a)=>{const k=key(...a);if(k===null)return f(...a);let v=m.get(k);if(v===undefined){if(m.size>=max)m.clear();v=f(...a);m.set(k,v)}return v}};
+const addDays=memo((s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)},(s,n)=>typeof s==='string'&&typeof n==='number'?s+'|'+n:null);
 // « fin de journée » : avant cette heure (réglage, 4 h par défaut), on est encore la veille — les tâches se reportent et la vue passe au lendemain à cette heure-là
 const dayCut=()=>{const v=typeof S!=='undefined'&&S&&S.settings?S.settings.dayCut:undefined;return typeof v==='number'?Math.max(0,Math.min(8,v)):4};
 const today=()=>ymd(new Date(Date.now()-dayCut()*3600e3));
 const monday=s=>{const d=parseYmd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
 const fmtMin=m=>{m=Math.round(m||0);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+pad(r):'')};
-const fmtDay=(s,o)=>parseYmd(s).toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'});
+const fmtDay=memo((s,o)=>parseYmd(s).toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'}),(s,o)=>typeof s==='string'?s+'|'+(o?JSON.stringify(o):''):null);
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const clock=sec=>{sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+':'+pad(m):m)+':'+pad(s)};
@@ -203,7 +206,7 @@ const emit=(type,detail)=>{try{bus.dispatchEvent(new CustomEvent(type,{detail}))
 window.diem={bus,get state(){return S},save:()=>save(),render:()=>render(),get fn(){return {dayTasks,today,addDays,loadInfo,pushBlock,monday,hasTree,nodeLabel,findNode,applyTree,pathOf,nodeCal,taskCal}}};
 
 /* ---------- tâches ---------- */
-const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const norm=memo(x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),x=>typeof x==='string'?x:null,20000);
 function dateWord(w){
  const t0=today(),WD=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];w=norm(w).trim();let m;
  if(/^(aujourd'?hui|aujourd’hui|auj)$/.test(w))return t0;

@@ -42,7 +42,7 @@ function render(){applyLook();
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}
  document.body.classList.toggle('wideview',view==='tree');document.body.classList.toggle('treemap',view==='tree'&&hasTree()&&(treeMode||'map')==='map');
  const m=$('#main'),st=m.scrollTop,bc0=document.querySelector('.bigcal'),bst=bc0?bc0.scrollTop:null;
- patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday());
+ sugOn=true;sugMemo=null;try{patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday())}finally{sugOn=false;sugMemo=null}
  m.scrollTop=st;
  // Plusieurs jours : s'ouvre sur le jour choisi ; garde sa place quand on agrandit la fenêtre (défilement infini)
  if(multiOn()){const w=document.querySelector('#main .week'),col=d=>w.querySelector(`.wcol[data-day="${d}"]`);if(w){const an=window.__mAnc;window.__mAnc=null;w.__mb=true;

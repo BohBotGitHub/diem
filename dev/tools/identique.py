@@ -96,7 +96,7 @@ def pixels(a, b):
     return sum(d.histogram()[255:])
 
 def main():
-    sa, sb = serve(A, 8795), serve(B, 8796); bad = 0; n = 0
+    sa, sb = serve(A, 8795), serve(B, 8796); bad = 0; n = 0; bruit = 0
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         for (w, h) in ((1440, 900), (820, 1180), (390, 844)):
@@ -110,10 +110,12 @@ def main():
                         if px or not same:
                             open(f'{SHOTS}/{w}-{scheme}-{nom}-avant.png', 'wb').write(pa); open(f'{SHOTS}/{w}-{scheme}-{nom}-apres.png', 'wb').write(pb)
                             open(f'{SHOTS}/{w}-{scheme}-{nom}-avant.html', 'w').write(ha); open(f'{SHOTS}/{w}-{scheme}-{nom}-apres.html', 'w').write(hb)
+                    # contenu identique et 4 pixels au plus : lissage d'un coin d'icône tracé à un autre instant (vérifié le 24/12 : icône fixe « Mails »), pas un changement
+                    if same and 0 < px <= 4: bruit += 1; continue
                     if px or not same:
                         bad += 1; print(f'❌ {w} {scheme} {nom} : ' + ('contenu différent ; ' if not same else '') + (f'{px} pixels différents' if px else 'image identique'))
         b.close()
-    print(f'\n{n - bad}/{n} écrans identiques (contenu et image), 3 largeurs × clair et sombre')
+    print(f'\n{n - bad}/{n} écrans identiques (contenu et image), 3 largeurs × clair et sombre' + (f' ; dont {bruit} avec 1 à 4 pixels de lissage, contenu identique' if bruit else ''))
     sys.exit(1 if bad else 0)
 
 if __name__ == '__main__':

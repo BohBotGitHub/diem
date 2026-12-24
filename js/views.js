@@ -792,7 +792,10 @@ const gnBtn=()=>`<button class="genie gnow" data-act="gnow" title="Que faire mai
 
 /* ---------- suggestions de routines, habitudes et projets (v3.0.2) : d'après ton historique, sur l'appareil ---------- */
 const STOPW=new Set(['avec','pour','dans','faire','acheter','appeler','envoyer','prendre','preparer','ranger','chez','apres','avant','entre','toutes','tous','cette','votre','notre','leurs','quelque']);
-function structSugs(){
+// pendant la fabrication d'une page (render), la liste est calculée une seule fois au lieu d'une fois par zone ; hors de là, toujours recalculée
+let sugOn=false,sugMemo=null;
+function structSugs(){if(!sugOn)return structSugs0();return sugMemo||(sugMemo=structSugs0())}
+function structSugs0(){
  const no=new Set(S.settings.structNo||[]),out=[],t0=today(),known=new Set([...(S.recurring||[]).map(r=>norm(r.title).trim()),...(S.habits||[]).map(h=>norm(h.name).trim())]);
  const ms=(S.days[t0]||{}).mailSug;if(ms&&!T('gmail-'+t0)&&!no.has('mail:'+t0))out.push({k:'mail:'+t0,kind:'mail',title:'Lire mes mails',est:15,why:ms+' mails non lus'});
  // historique des tâches faites : archive + tâches cochées (hors routines et habitudes)
