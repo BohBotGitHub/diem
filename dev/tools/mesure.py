@@ -1,7 +1,7 @@
 # Mesure la vitesse et le poids de Diem sur un jeu de données chargé (fictif), pour comparer avant / après une optimisation.
 # Usage : python3 dev/tools/mesure.py [--json sortie.json] [--lent 4] [--racine autre_copie]   (depuis la racine du dépôt)
 #   --lent N : ralentit le processeur N fois (4 = un téléphone moyen)
-# Données : celles de la démo, gonflées (environ 600 tâches, 35 aujourd'hui, 4 000 lignes d'historique). Rien ne sort de la machine.
+# Données : celles de la démo, gonflées (environ 520 tâches, une quarantaine aujourd'hui, 4 000 lignes d'historique). Rien ne sort de la machine.
 import functools, gzip, http.server, json, os, re, statistics, sys, threading
 from playwright.sync_api import sync_playwright
 
