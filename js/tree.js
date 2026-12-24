@@ -28,7 +28,6 @@ const domainOf=id=>pathOf(id)[1]||null;
 function nodeLabelHtml(id){const p=pathOf(id);if(p.length<3)return esc(nodeLabel(id));return `<span class="clab"><span class="cpar">${esc(p[1].name)}</span><span class="csep"> › </span><span class="cleaf">${esc(p[p.length-1].name)}</span></span>`}
 function nodeLabel(id){const p=pathOf(id);if(!p.length)return '';if(p.length>=3)return p[1].name+' › '+p[p.length-1].name;return p[p.length-1].name}
 // couleurs : le pilier donne la teinte, chaque domaine une nuance, la catégorie hérite de son domaine
-const shadeHex=(hex,k)=>{const n=parseInt(String(hex||'#888888').slice(1),16),cl=v=>Math.max(0,Math.min(255,v+k));return '#'+[n>>16,(n>>8)&255,n&255].map(v=>cl(v).toString(16).padStart(2,'0')).join('')};
 // chaque domaine a sa propre teinte, voisine de celle de son pilier (rotation de teinte + léger écart de clarté)
 function hueHex(hex,dh,dl,ds){let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,l=(mx+mn)/2;
  if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}
@@ -51,10 +50,6 @@ function nodeByName(n){if(!n)return null;const s=String(n);if(s.includes('›'))
 // agenda Google : catégorie, sinon domaine, sinon pilier, sinon agenda par défaut
 function nodeCal(id){for(const n of pathOf(id).reverse())if(n.cal)return n.cal;return null}
 function catPaths(){const out=[];for(const p of pillars())for(const d of kids(p.id)){out.push(p.name+' / '+d.name);for(const c of kids(d.id))out.push(d.name+' › '+c.name)}return out}
-function treeOptions(sel,emptyLabel){
- if(!hasTree())return `<option value="">${emptyLabel||'Aucune'}</option>`+S.channels.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join('');
- return `<option value="">${emptyLabel||'Aucune'}</option>`+pillars().map(p=>`<optgroup label="${esc(p.name)}">${kids(p.id).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?'selected':''}>${esc(d.name)} (tout le domaine)</option>${kids(d.id).map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>   ${esc(c.name)}</option>`).join('')}`).join('')}</optgroup>`).join('');
-}
 /* ---------- construction et migration ---------- */
 function buildTree(){
  const out=[];TREE.forEach(([pk,pn,pc,ds],pi)=>{out.push({id:'p-'+pk,name:pn,color:pc,lvl:0,parent:null,o:pi});
@@ -234,7 +229,6 @@ const projCmp=(a,b)=>(a.po??1e9)-(b.po??1e9)||(a.created||0)-(b.created||0);
 const projTasks=(id,open=true)=>S.tasks.filter(t=>t.proj===id&&(!open||!t.done)).sort(projCmp);
 const projColor=p=>{const c=p&&p.channel&&typeof ch==='function'&&ch(p.channel);return c?c.color:'var(--acc)'};
 const PROJ_MARK='<span class="pmark" aria-hidden="true">◆</span>';
-function projRenorm(id){projTasks(id,false).forEach((t,i)=>t.po=i)}
 function projMove(t,how){const xs=projTasks(t.proj).filter(x=>x!==t);let i=projTasks(t.proj).indexOf(t);i=how==='top'?0:how==='bottom'?xs.length:Math.max(0,Math.min(xs.length,i+(how==='up'?-1:1)));xs.splice(i,0,t);xs.forEach((x,k)=>x.po=k)}
 function taskToProject(t){S.projects=S.projects||[];const p={id:uid(),name:t.title,end:t.due||null,done:false,channel:t.channel||null,order:-1};S.projects.push(p);
  // la première sous-tâche encore à faire reste dans le jour, à la place de la tâche ; les autres vont dans le projet, en Plus tard
@@ -258,13 +252,6 @@ function nodeAdd(parentId){
  const p=node(parentId);if(!p||p.lvl>=2)return;
  const n={id:uid(),name:p.lvl===0?'Nouveau domaine':'Nouvelle catégorie',lvl:p.lvl+1,parent:p.id,o:kids(p.id).length};
  if(n.lvl===2)n.key='';S.channels.push(n);treeColors();save();return n;
-}
-function nodeDel(id){
- const n=node(id);if(!n||!n.lvl)return;S.fixes=S.fixes||{};S.fixes['del-'+id]=1;
- const ids=new Set([id,...S.channels.filter(c=>c.parent===id).map(c=>c.id)]);
- S.tasks.forEach(t=>{if(ids.has(t.channel)){t.channel=n.parent;if(t.block)pushBlock(t)}});(S.archive||[]).forEach(a=>{if(ids.has(a.c))a.c=n.parent});
- (S.recurring||[]).forEach(r=>{if(ids.has(r.channel))r.channel=n.parent});
- S.channels=S.channels.filter(c=>!ids.has(c.id));treeColors();save();
 }
 function nodeShift(id,dir){const n=node(id);if(!n)return;const sib=kids(n.parent);const i=sib.indexOf(n),j=i+dir;if(j<0||j>=sib.length)return;[sib[i],sib[j]]=[sib[j],sib[i]];sib.forEach((x,k)=>x.o=k);treeColors();save()}
 function nodeMove(id,to){const n=node(id),p=node(to);if(!n||!p||p.lvl!==n.lvl-1)return;n.parent=to;n.o=kids(to).length;treeColors();save();relocateBlocks()}

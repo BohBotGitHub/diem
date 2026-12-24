@@ -252,7 +252,6 @@ function syncOrder(d){
  const bl=ts.filter(t=>t.block).sort((a,b)=>new Date(a.block.start)-new Date(b.block.start)),arr=ts.slice();
  slots.forEach((pos,k)=>arr[pos]=bl[k]);arr.forEach((t,i)=>t.order=i+1);dayTasks(d).filter(t=>t.done).forEach((t,i)=>t.order=arr.length+i+1);
 }
-function overlaps(d){const b=dayTasks(d).filter(t=>!t.done&&t.block).map(t=>[new Date(t.block.start)-0,new Date(t.block.end)-0]).sort((x,y)=>x[0]-y[0]);for(let i=1;i<b.length;i++)if(b[i][0]<b[i-1][1])return true;return false}
 // durées des sous-tâches : leur somme fixe le temps estimé (silent : sans enregistrer ni redessiner, l'appelant s'en charge)
 function subsSync(t,silent){if(!t||!hasSubEst(t))return;const s=subsSum(t);if(t.est===s)return;
  t.est=s;if(t.recurId){const r=(S.recurring||[]).find(x=>x.id===t.recurId);if(r&&!tplSubsSum(r))r.est=s}

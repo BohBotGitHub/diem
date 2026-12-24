@@ -605,7 +605,6 @@ function palItems(q){
  }
  return out;
 }
-function openPal(){pal={q:'',sel:0};let el=$('#pal');if(!el){el=document.createElement('div');el.id='pal';document.body.appendChild(el)}el.innerHTML=`<div class="palbox" role="dialog" aria-label="Palette de commandes"><input id="palq" placeholder="Rechercher, créer une tâche, aller à un jour…" autocomplete="off" aria-label="Commande ou recherche"><div id="pallist"></div><div class="palfoot"><span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span><span><kbd>Entrée</kbd> valider</span><span><kbd>Échap</kbd> fermer</span></div></div>`;el.classList.remove('hidden');const i=$('#palq');i.focus();renderPal()}
 function closePal(){pal=null;const el=$('#pal');if(el)el.classList.add('hidden')}
 function renderPal(){if(!pal)return;const items=palItems(pal.q);pal.items=items;pal.sel=Math.min(pal.sel,Math.max(0,items.length-1));let g='';
  $('#pallist').innerHTML=items.map((it,i)=>{const h=it.grp!==g?`<div class="palgrp">${esc(it.grp)}</div>`:'';g=it.grp;return h+`<div class="palit${i===pal.sel?' on':''}" data-pal="${i}"><span>${esc(it.label)}</span>${it.hint?`<small>${esc(it.hint)}</small>`:''}</div>`}).join('')||'<div class="palgrp">Aucun résultat</div>';

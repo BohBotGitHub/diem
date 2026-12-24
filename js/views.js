@@ -327,12 +327,6 @@ function editTpl(id){
  <label class="full">Une tâche par ligne · « 15m », « #catégorie » compris · une ligne qui commence par « - » devient une sous-tâche de la précédente<textarea data-tpltext rows="10" placeholder="Vaisselle 15m #ménage&#10;Lessive 10m&#10;Préparer le sac 10m&#10;- Gourde&#10;- Affaires de sport">${esc(tplText(tp))}</textarea></label>
  <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button><button class="ghost" data-act="selmany" data-k="tpl" data-id="${esc(id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
 }
-function tplHtml(){
- const tps=S.templates||[],sug=tplSuggestions();
- return `<div class="tpls"><div class="row" style="margin-bottom:8px"><h2 class="sech">Modèles de liste</h2><span class="sp"></span><button class="sm" data-act="tplfromday">Depuis aujourd’hui</button><button class="sm pri" data-act="tplnew">+ Nouveau modèle</button></div>
- ${tps.length?`<div class="tplgrid" data-sort="tpl">${tps.map(tp=>`<div class="tpl" data-sid="${tp.id}"><div class="row">${SGRIP}<b>${esc(tp.name)}</b><span class="sp"></span><button class="sm ghost" data-act="tpledit" data-id="${tp.id}">Modifier</button></div><small class="mute">${tp.items.length} tâche${tp.items.length>1?'s':''} · ${fmtMin(tp.items.reduce((a,i)=>a+(i.est||0),0))}</small><div class="tplitems">${tp.items.slice(0,5).map(i=>esc(i.title)).join(' · ')}${tp.items.length>5?' …':''}</div><div class="row"><button class="sm pri" data-act="tplapply" data-id="${tp.id}" data-day="${today()}">Aujourd’hui</button><button class="sm" data-act="tplapply" data-id="${tp.id}" data-day="${addDays(today(),1)}">Demain</button></div></div>`).join('')}</div>`:'<p class="mute">Crée des listes réutilisables (routine du matin, ménage, préparation de voyage) et ajoute-les à un jour en un clic. Aussi depuis la palette Cmd+K.</p>'}
- ${sug.length?`<div class="tplsug"><small class="mute">Suggestions d’après ton historique :</small>${sug.map(x=>`<div class="pitem"><div><b>Modèle ${esc(ch(x.c).name)}</b><small class="mute">${x.items.map(i=>esc(i.title)+' ('+fmtMin(i.est)+')').join(' · ')}</small></div><button class="sm" data-act="tplsug" data-c="${esc(x.c)}">Créer</button></div>`).join('')}</div>`:''}</div>`;
-}
 
 /* ---------- vue Backlog ---------- */
 let blFilter='';
@@ -652,12 +646,6 @@ function viewProjects(){
 let nowCur=null;
 function nowPick(d){const ts=dayTasks(d).filter(t=>!t.done);if(!ts.length)return null;const now=Date.now(),r=runningTask(),inWin=t=>t.block&&+new Date(t.block.start)<=now&&+new Date(t.block.end)>now;return (r&&r.day===d?r:ts.find(inWin)||ts[0]).id}
 function nowNext(d){nowCur=nowPick(d);return ''}
-function nowNextOld(d){
- const ts=dayTasks(d).filter(t=>!t.done);if(!ts.length)return '';const now=Date.now(),r=runningTask();
- const inWin=t=>t.block&&+new Date(t.block.start)<=now&&+new Date(t.block.end)>now;
- const cur=r&&r.day===d?r:ts.find(inWin)||ts[0],nx=ts.filter(t=>t!==cur).sort((a,b)=>(a.block?+new Date(a.block.start):9e15)-(b.block?+new Date(b.block.start):9e15))[0];
- const run=r===cur,end=cur.block?hm(new Date(cur.block.end)):null;
- return `<div class="nownext"><div class="nowc${run?' run':''}"><small>${run?'En cours':'Maintenant'}</small><button class="nowt" data-act="open" data-id="${cur.id}">${esc(cur.title)}</button><span class="mute">${end?'jusqu’à '+end:cur.est?fmtMin(cur.est):''}</span><button class="nowplay" data-act="${run?'timer':'play'}" data-id="${cur.id}" aria-label="${run?'Pause':'Lancer le focus'}" title="${run?'Pause':'Lancer le focus'}">${ico(run?'pause':'play')}</button></div></div>`}
 
 /* ---------- fenêtre d'ajout d'une tâche ---------- */
 let ad=null;

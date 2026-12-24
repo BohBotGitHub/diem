@@ -73,12 +73,6 @@ function genHabitTasks(){
 /* ---------- vue ---------- */
 const hbIcon=(k,cls='')=>`<span class="hbi ${cls}">${ico('hb-'+(k||'spark'))}</span>`;
 const hbColor=h=>{const c=h.channel&&ch(h.channel);return c?c.color:'var(--acc)'};
-function hbMonthGrid(h,m0){
- const first=m0||today().slice(0,8)+'01',f=parseYmd(first),y=f.getFullYear(),mo=f.getMonth(),nd=new Date(y,mo+1,0).getDate(),lead=(f.getDay()+6)%7,t0=today();
- let cells='';for(let i=0;i<lead;i++)cells+='<i class="hbc pad"></i>';
- for(let k=1;k<=nd;k++){const d=ymd(new Date(y,mo,k)),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0;
-  cells+=`<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${k}">${k}</button>`}
- return `<div class="hbgrid">${['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('')}${cells}</div>`}
 // une semaine type : du lundi au dimanche de la semaine en cours, avec le jour en clair
 function hbWeekGrid(h){const w=monday(today()),t0=today();
  return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0,j=parseYmd(d).getDate();

@@ -75,9 +75,8 @@ function renderMini(){let el=$('#minifocus');if(!el){el=document.createElement('
  el.innerHTML=`<button class="chk mfchk" data-act="toggle" data-id="${t.id}" aria-label="Cocher : terminée" title="Cocher : terminée"></button><button class="mfexp" data-act="focusmax" data-id="${t.id}" title="Agrandir le focus">${ico('maximize')}<span class="mft">${esc(t.title)}</span><span class="mfc" data-live="mini">${clock(actualSec(t))}</span></button><button class="mfplay" data-act="timer" data-id="${t.id}" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${run?ico('pause'):ico('play')}</button>`}
 function renderRun(){
  renderMini();
- const r=S.running,t=r&&T(r.taskId);
  // une seule pastille « en cours » : celle du bas (minuteur, pause, agrandir) ; le volet de gauche n'en affiche plus de seconde
- $('#runchip').innerHTML=false&&t?`<div class="runbox" data-act="openfocus" data-id="${t.id}"><button class="chk runchk" data-act="toggle" data-id="${t.id}" aria-label="Cocher : terminée" title="Cocher : terminée"></button><span>En cours</span><b>${esc(t.title)}</b><span class="t" data-live="run">${clock(actualSec(t))}</span></div>`:'';
+ $('#runchip').innerHTML='';
 }
 function go(v){
  if(v&&v.startsWith('rit-')){const d=cur<today()?today():cur,w=new Date().getDay();if(innerWidth<=760)document.body.classList.remove('side-open');if(v==='rit-plan')startRitual('plan',d);else if(v==='rit-shutdown')startRitual('shutdown',d>today()?today():d);else startRitual(w===0||w>=5?'weekreview':'weekplan',d);return}
@@ -205,7 +204,6 @@ const nextMon=d=>addDays(d,((8-new Date(d+'T12:00:00').getDay())%7)||7);
 const RIT={plan:['Choisir','Ce qui peut attendre','Organiser','Prêt'],shutdown:['Bilan','Demain'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
 function startRitual(type,day){modalTask=null;const sv=savedRit();ritual=sv&&sv.type===type&&sv.day===(day||cur)?Object.assign(sv,{step:0}):{type,step:0,day:day||cur,picked:{},ai:{}};if(type==='plan'&&todo.listId&&msOn())loadTodoTasks(todo.listId);renderRitual()}
 function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps${st.length<2?' one':''}">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
-const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
 function renderRitual(){
  // l'écran se redessine (cocher, réordonner) : on garde la place où tu étais dans la liste, tant que l'étape ne change pas
  const rb=document.querySelector('#sheet .ritbody'),keep=rb&&ritual&&window.__ritAt===ritual.type+ritual.step?rb.scrollTop:0;
