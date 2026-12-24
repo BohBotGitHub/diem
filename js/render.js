@@ -3,7 +3,11 @@
    Au lieu de tout redessiner, on compare le nouvel écran à l'ancien et on ne touche qu'à ce qui change :
    le champ en cours de saisie garde la main, le défilement ne saute pas, les tuiles ne clignotent plus. */
 const pkey=n=>n.nodeType===1?(n.id||n.getAttribute('data-id')||n.getAttribute('data-sid')||n.getAttribute('data-hb')||n.getAttribute('data-drag')||n.getAttribute('data-cd')||null):null;
-function patch(el,html){const tp=document.createElement('template');tp.innerHTML=html;morphKids(el,tp.content)}
+// #main : les icônes sont posées sur le nouvel écran AVANT la comparaison (dans une copie vide de #main, pour que les sélecteurs « #main … » s'appliquent) ;
+// sinon chaque affichage retirait puis remettait l'icône de chaque bouton, même quand rien n'avait changé
+function patch(el,html){const tp=document.createElement('template');tp.innerHTML=html;
+ if(el.id==='main'&&typeof iconize==='function'){const w=el.cloneNode(false);w.appendChild(tp.content);iconize(w);morphKids(el,w)}
+ else morphKids(el,tp.content)}
 function morphKids(a,b){
  const olds=[...a.childNodes],keyed=new Map(),used=new Set();let ui=0,ref=a.firstChild;
  for(const o of olds){const k=pkey(o);if(k){const kk=o.nodeName+'#'+k;if(!keyed.has(kk))keyed.set(kk,[]);keyed.get(kk).push(o)}}
@@ -18,8 +22,11 @@ function morphKids(a,b){
  // retirer un champ qui a la main déclenche son « blur », qui peut lui-même redessiner : on ne retire que ce qui est encore là
  for(const o of olds)if(!used.has(o)&&o.parentNode===a)try{a.removeChild(o)}catch(e){}
 }
+const MORPH_LIVE=/^(INPUT|TEXTAREA|SELECT)$/;
 function morphNode(o,n){
  if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+ // morceau identique et sans champ de saisie (dont la valeur en cours ne se lit pas dans le HTML) : rien à faire, on ne le parcourt pas
+ if(o.isEqualNode(n)&&!MORPH_LIVE.test(o.nodeName)&&!o.querySelector('input,textarea,select'))return;
  for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);
  for(const at of n.attributes)if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value);
  const tag=o.nodeName,live=o===document.activeElement;
