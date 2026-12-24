@@ -100,8 +100,8 @@ Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des an
 
 ## État, plan et règles de travail : ailleurs (12/12)
 
-- État (en ligne, sur dev, en validation) et plan : doc de référence, `/mnt/project-files/diem/reference/diem-reference.md` (§1 état, §3 plan, §6 historique). Ce fichier ne contient plus ni état ni plan.
-- Règles tokens et modèles : `/mnt/project-files/diem/economie/economie-tokens.md`.
+- État (en ligne, sur dev, en validation) et plan : doc de référence, `reference/diem-reference.md` dans le dépôt **privé** `BohBotGitHub/diem-documents` (depuis le 24/12 ; y lire aussi `CLAUDE.md` et `PREMIERE-TACHE.md`). Ne jamais recopier son contenu ici : ce dépôt-ci est public (§1 état, §3 plan, §6 historique). Ce fichier ne contient plus ni état ni plan.
+- Règles tokens et modèles : `economie/economie-tokens.md` dans `diem-documents`.
 - Démo (artefact claude.ai `84115e89-78a6-4c2e-9d05-c338e78aa9c2` (https://claude.ai/artifact/HJt8E3ygyEPmjmhqrvXs1T ; recréée le 12/12 après suppression de l’ancienne ; db déclarée pour la validation ; republier avec publish_files mode replace depuis une copie sous /home/user, puis re-déclarer db si besoin`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
 - Ancienne section « Où en est le plan (4/12) » et billets du 1–4/12 : `dev/archive/CLAUDE-plan-2026-12-04.md`.
 
