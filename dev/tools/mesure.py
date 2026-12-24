@@ -1,14 +1,14 @@
 # Mesure la vitesse et le poids de Diem sur un jeu de données chargé (fictif), pour comparer avant / après une optimisation.
-# Usage : python3 dev/tools/mesure.py [--json sortie.json] [--lent 4]   (depuis la racine du dépôt)
+# Usage : python3 dev/tools/mesure.py [--json sortie.json] [--lent 4] [--racine autre_copie]   (depuis la racine du dépôt)
 #   --lent N : ralentit le processeur N fois (4 = un téléphone moyen)
 # Données : celles de la démo, gonflées (environ 600 tâches, 35 aujourd'hui, 4 000 lignes d'historique). Rien ne sort de la machine.
 import functools, gzip, http.server, json, os, re, statistics, sys, threading
 from playwright.sync_api import sync_playwright
 
-R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+arg = lambda k, d=None: (sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d)
+R = os.path.abspath(arg('--racine') or os.path.join(os.path.dirname(__file__), '..', '..'))   # --racine : mesurer une autre copie du code (par exemple l'ancienne)
 PORT = 8793
 CHROME = '/usr/bin/google-chrome'
-arg = lambda k, d=None: (sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d)
 SLOW = float(arg('--lent', 1))
 
 GONFLE = """()=>{
@@ -63,7 +63,7 @@ def page(b, w, h):
     pg.on('pageerror', lambda e: errs.append(str(e)))
     for u in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**', 'https://www.googleapis.com/**', 'https://accounts.google.com/**', 'https://api.anthropic.com/**'):
         pg.route(u, lambda r: r.abort())
-    pg.add_init_script(open(f'{R}/dev/demo/demo-data.js', encoding='utf-8').read())
+    pg.add_init_script(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'demo', 'demo-data.js'), encoding='utf-8').read())
     pg.goto(f'http://localhost:{PORT}/'); pg.wait_for_timeout(600)
     n = pg.evaluate(GONFLE)
     if SLOW > 1:
