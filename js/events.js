@@ -558,7 +558,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(!rz)return;const nh=Math.max(PX/4,rz.h+(e.clientY-rz.y));const m=Math.max(15,Math.round(nh/PX*60/15)*15);rz.blk.style.height=(m/60*PX)+'px';rz.m=m;const sm=rz.blk.querySelector('small');if(sm){const end=new Date(rz.start.getTime()+m*60000);sm.textContent=hm(rz.start)+'–'+hm(end)+' · '+fmtMin(m)}});
 document.addEventListener('pointerup',()=>{if(!rz)return;const {t,m}=rz;rz=null;if(m&&m!==t.est){setEst(t,m);toast('Durée : '+fmtMin(m))}else render()});
 // rafraîchissement régulier de l'agenda Google
-setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;multiOn()?ensureRange(mFrom,mTo,true):ensureRange(cur,cur,true)}},5*60*1000);
+setInterval(()=>{if(!document.hidden&&gTok()&&$('#modal').classList.contains('hidden')){const a=document.activeElement;if(a&&a.matches('input,textarea'))return;gRefresh()}},5*60*1000);
 
 setInterval(liveTick,30000);setTimeout(liveTick,3000);
 setInterval(gSilent,60000);setTimeout(gSilent,2000);

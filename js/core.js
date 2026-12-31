@@ -21,6 +21,10 @@ const fmtDay=memo((s,o)=>parseYmd(s).toLocaleDateString('fr-FR',o||{weekday:'lon
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const clock=sec=>{sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+':'+pad(m):m)+':'+pad(s)};
+// un appel réseau sans réponse (mise en veille, changement de réseau) est abandonné : sinon la synchro resterait « en cours » pour toujours
+function fetchT(url,opts,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||20000);
+ return fetch(url,Object.assign({},opts,{signal:c.signal})).then(async r=>{const b=r.status===204?null:await r.arrayBuffer();return new Response(b,{status:r.status,headers:r.headers})})
+  .catch(e=>{throw c.signal.aborted?new Error('pas de réponse du réseau'):e}).finally(()=>clearTimeout(t))}
 const strip=h=>{try{return new DOMParser().parseFromString(h||'','text/html').body.textContent.trim()}catch(e){return ''}};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
@@ -162,9 +166,13 @@ function mergeState(L,R,base){
  // la clé Claude n'est jamais effacée par un appareil qui ne l'a pas encore
  out.settings=Object.assign({},out.settings||{});if(!(out.settings.aiKey||'').trim())out.settings.aiKey=((L.settings||{}).aiKey||(R.settings||{}).aiKey||'');
  {const sn=Object.assign({},R.seen||{});for(const [k,v] of Object.entries(L.seen||{}))sn[k]=Math.max(sn[k]||0,v);out.seen=sn}
+ // marques simples (date de passage à l'Arbre…) : la même valeur sur tous les appareils, la plus récente
+ for(const k of Object.keys(R)){if(COLL.includes(k)||MAPS.includes(k)||SCAL.includes(k)||/^(su|seen|deleted|delAuto|syncedAt|updatedAt|archive)$/.test(k))continue;if(L[k]===undefined||typeof R[k]==='number'&&typeof L[k]==='number'&&R[k]>L[k])out[k]=R[k]}
  out.deleted=del;if(Object.keys(da).length)out.delAuto=da;else delete out.delAuto;out.seeded=true;return out;
 }
-const dataJson=x=>{const {running,syncedAt,updatedAt,archive,seen,...r}=x;return JSON.stringify(r)};
+// contenu comparable de deux états : l'ordre dans lequel les réglages sont rangés ne compte pas (sinon deux appareils se renvoient le même fichier sans fin)
+const sortKeys=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v;
+const dataJson=x=>{const {running,syncedAt,updatedAt,archive,seen,...r}=x;return JSON.stringify(r,sortKeys)};
 const save=auto=>{S.updatedAt=Date.now();stamp(auto===true||(typeof inFlow!=='undefined'&&inFlow));persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
 // LA porte d'entrée de toute nouvelle tâche (règle de Jonathan, 5/12 : jamais de tâche sans catégorie ni durée proposées).

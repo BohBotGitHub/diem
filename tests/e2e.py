@@ -4543,6 +4543,76 @@ def _(c):
     assert acts - cases - {'openday'} == set(), acts - cases
     assert not errs, errs; ctx.close()
 
+# ---------- 31/12 : « rate limit exceeded » et synchro qui s'arrêtait (signalés par Jonathan) ----------
+def _jour(n, extra=''):
+    ts = ','.join("{id:'t%d',title:'Tache %d',est:15,day:'%s',order:%d,done:false,subtasks:[],actual:0,notes:''}" % (i, i, d(), i) for i in range(n))
+    return TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({tasks:[%s],settings:{dayStart:7,dayEnd:23},days:{'%s':{planned:true}}%s}));" % (ts, d(), extra)
+def _avance(pages, sec, pas=5):
+    for _ in range(0, sec, pas):
+        for q in pages: q.clock.run_for(pas * 1000)
+        for q in pages: q.wait_for_timeout(40)
+def _ecrit(g): return [c for c in g.calls if c[0] in ('POST', 'PATCH') and '/calendars/' in c[1]]
+
+@test('Synchro : une demande restée sans réponse (veille, réseau) ne bloque plus les suivantes')
+def _(c):
+    g = Google(); ctx, pg, errs = new_page(c['b'], google=g, clock=at(10, 1), storage=_jour(2))
+    _avance([pg], 10); held = []
+    pg.route('https://www.googleapis.com/drive/v3/files?**', lambda r: held.append(r) if not held else r.fallback())
+    _avance([pg], 20); assert held, 'aucune demande retenue'
+    g.drive['tasks'].append({'id': 'autre', 'title': 'Venue du téléphone', 'day': d(), 'est': 15, 'order': 9, 'subtasks': [], 'u': 9e12, 'uu': 9e12}); g.ver += 1
+    _avance([pg], 60); assert st(pg, "S.tasks.some(t=>t.id==='autre')"), 'la synchro est restée bloquée'
+    assert not errs, errs; ctx.close()
+
+@test('Google Agenda : « rate limit exceeded » est réessayé tout seul, sans message, une écriture à la fois')
+def _(c):
+    g = Google(); n = {'refus': 0, 'en cours': 0, 'max': 0}
+    def lim(r):
+        if r.request.method == 'GET': return r.fallback()
+        if n['refus'] < 3:
+            n['refus'] += 1
+            return r.fulfill(status=403, content_type='application/json', body=json.dumps({'error': {'code': 403, 'message': 'Rate Limit Exceeded', 'errors': [{'reason': 'rateLimitExceeded'}]}}))
+        r.fallback()
+    ctx, pg, errs = new_page(c['b'], google=g, clock=at(10, 1), storage=_jour(5))
+    pg.route('https://www.googleapis.com/calendar/v3/**', lim)
+    pg.evaluate("()=>{window.__toasts=[];new MutationObserver(()=>window.__toasts.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'),{childList:true,subtree:true,characterData:true});S.tasks.forEach(t=>{t.est=20});save()}")
+    _avance([pg], 40, 1)
+    assert n['refus'] == 3, n
+    assert st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"), 'un créneau n’est pas parti'
+    assert not [x for x in pg.evaluate('()=>window.__toasts') if 'Google' in x], pg.evaluate('()=>window.__toasts')
+    assert not errs, errs; ctx.close()
+
+@test('Google Agenda : le temps qui passe ne renvoie plus toute la journée toutes les 5 minutes')
+def _(c):
+    g = Google(); ctx, pg, errs = new_page(c['b'], google=g, clock=at(10, 1), storage=_jour(12))
+    _avance([pg], 60, 1); g.calls.clear(); b0 = st(pg, "S.tasks.find(t=>t.id==='t0').block.start")
+    _avance([pg], 8 * 60, 15)
+    assert st(pg, "S.tasks.find(t=>t.id==='t0').block.start") != b0, 'la journée doit continuer à se décaler dans Diem'
+    assert len(_ecrit(g)) == 0, _ecrit(g)
+    _avance([pg], 6 * 60, 15); assert 0 < len(_ecrit(g)) <= 13, len(_ecrit(g))   # un seul envoi groupé
+    # un geste de Jonathan, lui, part tout de suite
+    g.calls.clear(); pg.evaluate("()=>{const t=T('t0');setBlock(t,new Date(Date.now()+4*36e5))}"); _avance([pg], 5, 1); assert _ecrit(g), 'geste pas envoyé'
+    assert not errs, errs; ctx.close()
+
+@test('Synchro : deux appareils ouverts ne se renvoient plus le même fichier sans fin')
+def _(c):
+    g = Google(); ctx, A, e1 = new_page(c['b'], google=g, clock=at(10, 1), storage=_jour(3, ',treeAt:1000'))
+    _avance([A], 20)
+    ctx2, B, e2 = new_page(c['b'], google=g, clock=at(10, 1), storage=TOKEN + "localStorage.setItem('diem.v1',JSON.stringify({settings:{travel:60,dayEnd:23,dayStart:7},treeAt:2000}));")
+    _avance([A, B], 30); B.evaluate("()=>{T('t2').title='Changée sur B';save()}"); _avance([A, B], 60); v = g.ver; _avance([A, B], 120, 15)
+    assert g.ver - v <= 1, f'{g.ver - v} envois en 2 minutes sans aucune modification'
+    assert len(g.drive.get('seen', {})) == 2, g.drive.get('seen')   # chaque appareil sait ce que l'autre a vu
+    A.evaluate("()=>{T('t1').title='Changée sur A';save()}"); _avance([A, B], 25)
+    assert B.evaluate("()=>T('t1').title") == 'Changée sur A'
+    assert not e1 and not e2, (e1, e2); ctx.close(); ctx2.close()
+
+@test('Ouverture : les tâches attendent les rendez-vous de Google avant de se placer')
+def _(c):
+    g = Google(); g.add('primary', 'Point', at(10, 5), at(11)); ctx, pg, errs = new_page(c['b'], google=g, clock=at(10, 1), storage=_jour(3))
+    _avance([pg], 60)
+    ms = st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).map(t=>+new Date(t.block.start))"); assert min(ms) >= at(11).timestamp() * 1000, ms
+    assert not [x for x in _ecrit(g) if x[0] == 'PATCH'], _ecrit(g)   # envoyées une fois, à la bonne place
+    assert not errs, errs; ctx.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')

@@ -3,7 +3,7 @@
 let syncBusy=false,syncState='',remoteMod=null,syncAgain=false;
 async function dfetch(url,opts={}){
  const t=gTok();if(!t)throw new Error('Google non connecté');
- const r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+t,...(opts.headers||{})}});
+ const r=await fetchT(url,{...opts,headers:{Authorization:'Bearer '+t,...(opts.headers||{})}},opts.method||/alt=media/.test(url)?60000:20000);
  if(r.status===401){lsDel('diem.g');throw new Error('session expirée')}
  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.error&&j.error.message)||('erreur '+r.status))}
  return r;
@@ -32,7 +32,7 @@ async function driveSync(light){
     // focus lancé ou arrêté sur un autre appareil
     {const run1=S.running&&S.running.taskId;if(run1!==run0){if(run1&&T(run1))toast('Focus en cours sur un autre appareil : '+T(run1).title);else if(run0&&typeof focusOn!=='undefined'&&focusOn===run0&&typeof renderFocus==='function')renderFocus()}}
     if(hasTree())treeColors();genRecurring();stamp(true);render()}
-   else S.archive=merged.archive; // un ancien appareil peut encore envoyer l'historique dans le fichier principal
+   else{S.archive=merged.archive;S.seen=merged.seen} // seen : ce que le fichier a vu des autres appareils ne doit pas se perdre ; un ancien appareil peut encore envoyer l'historique dans le fichier principal
    S.syncedAt=Date.now();persist();
    if(dataJson(S)!==dataJson(Object.assign(defaults(),remote))){const up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:local()})).json().catch(()=>({}));sent();if(up.modifiedTime)remoteMod=up.modifiedTime}
    else agreed();

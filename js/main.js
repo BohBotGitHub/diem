@@ -21,7 +21,7 @@ function ritAutoCheck(){const d0=today(),i0=S.days[d0]||{},h0=new Date().getHour
  if(lsGet('diem.ritauto')===d0||h0<4||h0>=S.settings.workEnd||savedRit()||navigator.webdriver)return;
  lsSet('diem.ritauto',d0);if(!ritual&&$('#modal').classList.contains('hidden'))startRitual('plan',d0)}
 {let waited=0;const w=setInterval(()=>{waited+=500;if(syncTried||waited>=12000){clearInterval(w);setTimeout(ritAutoCheck,300)}},500)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){setTimeout(gSilent,800);liveTick();driveSync();if(msOn())syncTodo();if(gTok()){gEvents={};render()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){setTimeout(gSilent,800);liveTick();driveSync();if(msOn())syncTodo();gRefresh()}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
 // volet de droite : largeur réglable à la souris, gardée sur cet appareil

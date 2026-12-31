@@ -27,7 +27,7 @@ async function msAccess(){
 }
 async function graph(path,opts={}){
  const t=await msAccess();if(!t)throw new Error('Microsoft non connecté');
- const r=await fetch('https://graph.microsoft.com/v1.0'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
+ const r=await fetchT('https://graph.microsoft.com/v1.0'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
  if(r.status===204)return null;const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error((j.error&&j.error.message)||('erreur '+r.status));return j;
 }

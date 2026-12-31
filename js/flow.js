@@ -35,7 +35,7 @@ function cascade(d){
  return n;
 }
 function flowOn(){return S.settings.liveShift!==false}
-var flowQ=null,inFlow=false,flowBreaks={};
+var flowQ=null,inFlow=false,flowTick=false,flowBreaks={};
 // les tâches non faites des jours passés reviennent aujourd'hui, sans bruit ; on compte seulement les reports
 // « fin de journée » rétroactive : si l'heure de fin recule la journée (ex. passée de minuit à 4 h), les tâches reportées trop tôt reviennent
 function unrollOver(){const t0=today(),cut=dayCut()*3600e3;let n=0;
@@ -104,6 +104,8 @@ function simFlow(d){
 function planFlow(d){
  // agenda vivant : chaque tâche du jour a un créneau, dans l'ordre de la liste, à partir de maintenant ; les créneaux épinglés et les rendez-vous occupés sont contournés
  const t0=today();if(d<t0)return 0;
+ // rendez-vous pas encore reçus de Google : on attend, sinon tout serait placé dessus puis replacé (et renvoyé à Google) deux fois
+ if(gTok()&&!gEvents[d]){ensureRange(d,d);return 0}
  const now=Date.now(),r=runningTask(),frozen=(S.days[d]||{}).frozen;
  if(!frozen)for(const t of dayTasks(d))if(t.pinned&&!t.done&&t.block&&!t.evId&&+new Date(t.block.end)<=now&&t!==r)t.pinned=false;
  let n=0;
@@ -198,7 +200,7 @@ function notifyTick(){
 }
 function liveTick(){
  notifyTick();
- if(flowOn()){const r=runningTask(),now=Date.now();if(r&&r.block&&r.day===today()&&+new Date(r.block.end)<now+60000){inFlow=true;setRange(r,new Date(r.block.start),new Date(ceil5(now)+M5),true);inFlow=false}runFlow();return}
+ if(flowOn()){const r=runningTask(),now=Date.now();if(r&&r.block&&r.day===today()&&+new Date(r.block.end)<now+60000){inFlow=true;setRange(r,new Date(r.block.start),new Date(ceil5(now)+M5),true);inFlow=false}flowTick=true;try{runFlow()}finally{flowTick=false}return}
  const d=today(),now=Date.now();let ch=false;const r=runningTask();
  if(r&&r.day===d){if(!r.block){activate(r);return}if(+new Date(r.block.end)<now+60000){setRange(r,new Date(r.block.start),new Date(ceil5(now)+M5),true);ch=true}}
  if(cascade(d))ch=true;
