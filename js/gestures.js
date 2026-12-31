@@ -30,7 +30,6 @@ function itemMenu(it){
  if(it.kind==='task')taskSheet(it.id);
  else if(it.kind==='rec')recSheet(it.id);
  else if(it.kind==='hab')hbSheet(it.id);
- else if(it.kind==='tpl')editTpl(it.id);
  else if(it.kind==='proj')projSheet(it.id);
  else if(it.kind==='sub')subSheet(it.tid,it.id);
  return true;
@@ -42,7 +41,6 @@ function sortApply(k,ids){
  if(k==='proj')ids.forEach((id,i)=>{const p=(S.projects||[]).find(x=>x.id===id);if(p)p.order=i});
  else if(k==='hab')ids.forEach((id,i)=>{const h=(S.habits||[]).find(x=>x.id===id);if(h)h.order=i+1});
  else if(k==='rec')ids.forEach((id,i)=>{const r=(S.recurring||[]).find(x=>x.id===id);if(r)r.order=i+1}) // 12/12 : un champ « order » (comme habitudes et projets) : la position dans le tableau ne survivait pas à la synchro entre appareils
- else if(k==='tpl'){const m=new Map((S.templates||[]).map(t=>[t.id,t]));S.templates=[...ids.map(id=>m.get(id)).filter(Boolean),...(S.templates||[]).filter(t=>!ids.includes(t.id))]}
 }
 // monter / descendre depuis un menu : mêmes boutons que pour une tâche
 function sortMove(k,id,how){const ids=sortIds(k,id),i=ids.indexOf(id);if(i<0)return false;const xs=ids.filter(x=>x!==id);
@@ -183,7 +181,7 @@ function swallowClick(mouse){const stop=ev=>{ev.stopPropagation();ev.preventDefa
   const col=hs.firstElementChild,step=col?col.getBoundingClientRect().width+(parseFloat(getComputedStyle(hs).columnGap)||0):r.width*.8;
   hs.scrollBy({left:dir*step,behavior:lvMotion()?'smooth':'auto'})}
  const end=(e,cancel)=>{if(!G||e.pointerId!==G.id)return;const t=G;G=null;if(t.on&&!t.mouse)gestAt=Date.now();clearTimeout(t.ti);if(!t.on)return;e.preventDefault();
-  if(t.ghost)t.ghost.remove();document.body.classList.remove('touchdrag');
+  if(t.ghost){try{window.__ghostTop=t.ghost.getBoundingClientRect().top}catch(err){}t.ghost.remove()}document.body.classList.remove('touchdrag');
   const el=cancel?null:document.elementFromPoint(e.clientX,e.clientY);if(el)fire(el,'drop',e.clientX,e.clientY,t.dt);
   fire(t.src.isConnected?t.src:document.body,'dragend',e.clientX,e.clientY,t.dt);
   // le clic qui suit le relâcher ne doit pas ouvrir l'élément
@@ -229,7 +227,7 @@ let SRT=null;
 (function(){let W=null;
  const SWIPE_SKIP='input,textarea,select,[contenteditable],[data-tgrip],[data-sgrip],[data-rz],[data-adrz],.sidegrip';
  const sideScroll=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
- document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'||view==='objectives'))return;
+ document.addEventListener('touchstart',e=>{W=null;if(e.touches.length!==1||!(view==='today'))return;
   const t=e.touches[0],el=e.target;
   if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn)return;
   if(t.clientX<24||t.clientX>innerWidth-24||sideScroll(el))return;
@@ -244,7 +242,7 @@ let SRT=null;
  document.addEventListener('touchcancel',()=>{W=null});
  // Mac : deux doigts vers la gauche / la droite sur le pavé tactile = jour suivant / précédent (un seul pas par geste : on attend la fin de l'inertie)
  let wx=0,wAt=0,wLock=0,wPrev=0,wStep=0;
- document.addEventListener('wheel',e=>{if(!(view==='today'||view==='objectives')||e.ctrlKey||multiOn())return;
+ document.addEventListener('wheel',e=>{if(!(view==='today')||e.ctrlKey||multiOn())return;
   const el=e.target;if(!el.closest||!el.closest('#main')||el.closest(SWIPE_SKIP)||!$('#modal').classList.contains('hidden')||focusOn||sideScroll(el))return;
   if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.5)return;
   const now=Date.now(),dx=Math.abs(e.deltaX),gap=now-wAt;wAt=now;

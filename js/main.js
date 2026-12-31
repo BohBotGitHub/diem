@@ -12,7 +12,6 @@ if(S.running&&T(S.running.taskId))renderRun();
 if(msOn()&&S.settings.msClientId)setTimeout(syncTodo,1500);
 setTimeout(()=>{if(!gTok())gSilent();driveSync()},300);
 setTimeout(()=>{if(!syncTried){syncTried=true;queueFlow()}},12000); // filet : hors ligne, le report se fait quand même
-setTimeout(aiMorning,1500);
 // migration vers l'arbre : après la première synchro (un autre appareil l'a peut-être déjà faite)
 if(treePending)setTimeout(()=>{if(ensureTree()&&$('#modal').classList.contains('hidden'))showModal(treeMigrationHtml());else{render()}},gTok()?3500:500);
 // rituel du matin proposé une fois par jour, seulement APRÈS la synchro (s'il a été fait sur un autre appareil, on le sait)

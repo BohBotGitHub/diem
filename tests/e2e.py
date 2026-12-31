@@ -4,7 +4,7 @@ Lance un serveur local, simule Google (Agenda, Drive), Anthropic et l'horloge,
 puis exerce chaque fonction dans un vrai Chrome. Usage :
     python3 tests/e2e.py [chemin_export_sunsama.csv]
 """
-import datetime, glob, json, os, re, sys, threading, http.server, functools, traceback, urllib.parse
+import datetime, glob, json, os, re, sys, tempfile, threading, http.server, functools, traceback, urllib.parse
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1885,7 +1885,6 @@ def _(c):
 @test('v1.8 : doublon Cuisine / Alimentation saine gardé (aucune proposition de fusion)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
-    assert st(pg, "dupCands().length") == 0
     pg.evaluate("()=>{view='tree';render()}"); tick(pg, 200)
     assert pg.locator('[data-act="dupkeep"],[data-act^="dup"]').count() == 0
     assert not errs, errs; ctx.close()
@@ -2074,7 +2073,9 @@ def _(c):
         # au-dessus de la première tuile, dans l'espace libre
         ids = o; mv = ids[1]; b0 = cards.nth(0).bounding_box()
         cards.nth(1).hover(); tick(pg, 100); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] + 8, steps=3); tick(pg, 100)
-        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100); pg.mouse.up(); tick(pg, 400)
+        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100)
+        pg.mouse.move(b0['x'] + 41, b0['y'] - 5); pg.wait_for_timeout(60)  # un dernier mouvement traité avant de lâcher (machine chargée)
+        pg.mouse.up(); tick(pg, 400)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, ('au-dessus', ids, o)
         assert not errs, errs; ctx.close()
@@ -2097,9 +2098,9 @@ def _(c):
     assert not st(pg, "subOpen.has('p1')")
     pg.evaluate("()=>{const t=T('p1');t.subtasks.push({id:uid(),t:'x',d:false});subShow('p1');render()}"); tick(pg, 100)
     assert st(pg, "subOpen.has('p1')")
-    pg.evaluate("()=>{S.tasks.push(mk({id:'h1',title:'Lessive',channel:S.channels.find(c=>c.lvl===2)?.id||S.channels[0].id,day:addDays(today(),-3),done:true}));S.templates=[{id:'tp1',name:'Routine',items:[{title:'Lessive',est:15},{title:'Douche',est:10}]}];save();applyTpl('tp1',today())}"); tick(pg, 100)
-    r = st(pg, "dayTasks(today()).filter(t=>t.title==='Lessive'||t.title==='Douche').map(t=>[t.title,!!t.channel])")
-    assert all(x[1] for x in r), r
+    pg.evaluate("()=>{S.tasks.push(mk({id:'h1',title:'Lessive',channel:S.channels.find(c=>c.lvl===2)?.id||S.channels[0].id,day:addDays(today(),-3),done:true}));S.templates=[{id:'tp1',name:'Routine',items:[{title:'Lessive',est:15},{title:'Douche',est:10}]}];tplToRoutines();save()}"); tick(pg, 100)
+    # anciens « modèles » (vieux appareil) : repris en routines à la demande
+    assert st(pg, "[S.templates.length,S.recurring.find(r=>r.title==='Routine').subs.join()]") == [0, 'Lessive,Douche']
     assert not errs, errs; ctx.close()
 
 @test('v1.9.3 : flèches des jours immobiles, menu Aujourd’hui ramène à aujourd’hui, croix sur toutes les fenêtres')
@@ -2355,7 +2356,7 @@ def _(c):
     t = st(pg, "S.tasks.find(t=>t.title==='Appeler le notaire')"); assert t and t['est'] == 15 and datetime.date.fromisoformat(t['day']).weekday() == 0, t
     assert st(pg, "S.recurring.some(r=>r.title==='Arroser les plantes'&&r.dow===6)")
     assert st(pg, "S.habits.some(h=>h.name==='Lire 10 pages'&&h.icon==='book')")
-    assert 'Ajouté depuis Claude' in st(pg, "S.chat.at(-1).text")
+    assert 'Arrivé depuis Claude' in st(pg, "S.chat.at(-1).text")
     # déjà vu : rien n'est ajouté deux fois
     n = st(pg, "S.tasks.length"); pg.evaluate("async()=>{await inboxPoll()}"); pg.wait_for_timeout(150)
     assert st(pg, "S.tasks.length") == n and set(st(pg, "S.settings.inboxSeen")) >= {'fileAAAAAAAA1', 'fileTESTTTTT2'}
@@ -2387,12 +2388,12 @@ def _(c):
     pg.mouse.move(src['x'] + 60, src['y'] + 12); pg.mouse.down()
     pg.mouse.move(src['x'] + 60, src['y'] - 20, steps=3)
     pg.mouse.move(dst['x'] + 30, dst['y'] + 6, steps=8); pg.wait_for_timeout(250); pg.mouse.move(dst['x'] + 31, dst['y'] + 7); pg.wait_for_timeout(80)
-    live = pg.evaluate("()=>({live:!!document.querySelector('#main .list.lvlive'),moved:[...document.querySelectorAll('#main .list .card[data-id]')].filter(k=>k.style.transform.includes('translateY')).length,col:!!document.querySelector('.card.lvcol'),mark:document.querySelector('.card.dropbefore')&&document.querySelector('.card.dropbefore').dataset.id})")
+    live = pg.evaluate("()=>({live:!!document.querySelector('#main .list.lvlive'),moved:[...document.querySelectorAll('#main .list .card[data-id]')].filter(k=>k.style.transform.includes('translateY')).length,col:!!document.querySelector('.card.lvhole'),mark:document.querySelector('.card.dropbefore')&&document.querySelector('.card.dropbefore').dataset.id})")
     assert live['live'] and live['moved'] >= 1 and live['col'], live
     pg.mouse.up(); tick(pg, 300)
     order = st(pg, "dayTasks(today()).filter(t=>!t.done).map(t=>t.title)")
     assert order[0] == titles[2] and order[1] == titles[0], (titles, order)
-    assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvcol')")
+    assert not pg.evaluate("()=>!!document.querySelector('.lvlive,.lvhole,.lvsrc')")
     # Semaine : la colonne s'écarte aussi
     pg.evaluate("()=>setMulti(true)"); tick(pg, 200)
     col = pg.locator('#main .wcol').filter(has=pg.locator('.card[data-id]')).first
@@ -2977,7 +2978,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
-      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'?viewStats():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
       iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
     for v in ['today', 'multi', 'backlog', 'habits', 'projects', 'settings', 'today']:
         pg.evaluate(f"()=>{{setMulti(false);go('{v}')}}" if v != 'multi' else "()=>setMulti(true)"); tick(pg, 150)
@@ -4057,7 +4058,7 @@ def _(c):
         got = pg.evaluate("()=>gnPick(new Set()).t.title")
         assert got == want, (h, got)
         # par la touche M, un seul chemin avec le bouton de la journée
-        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200)
+        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200); pg.wait_for_selector('#sheet .pitem')
         assert want in pg.inner_text('#sheet'), pg.inner_text('#sheet')
         assert pg.locator('#sheet .pitem').count() == 3, pg.inner_text('#sheet')
         assert pg.locator('#sheet .pitem b').first.inner_text() == want
@@ -4266,6 +4267,281 @@ def _(c):
     assert st(pa, same) == st(pb, same), (st(pa, same), st(pb, same))
     assert st(pa, "T('q1').title") == 'Deux bis' and st(pa, "T('q1').subtasks.length") == 1, 'une des deux modifications est perdue'
     assert not ea and not eb, (ea, eb); a.close(); b_.close()
+
+@test('3.9.13 : arrivées de Claude — contour étincelle, liste dans le volet du Génie, garder / retirer / tout garder, annulable')
+def _(c):
+    g = Google()
+    tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.readonly'")
+    ctx, pg, errs = new_page(c['b'], google=g, storage=tok + "localStorage.setItem('diem.g.inbox','1');")
+    pg.evaluate("()=>{window.diem.state.projects=[];}")
+    g.inbox['fileARRIVEE1'] = {'diem': 1, 'kind': 'add', 'note': 'test', 'items': [
+        {'type': 'task', 'title': 'Arrivée A', 'est': 15, 'day': 'today'},
+        {'type': 'task', 'title': 'Arrivée B', 'est': 10, 'day': 'today'},
+        {'type': 'project', 'name': 'Projet arrivé', 'tasks': ['Étape un 20m', 'Étape deux 10m']},
+        {'type': 'routine', 'title': 'Routine arrivée', 'rule': 'daily', 'est': 10},
+        {'type': 'habit', 'name': 'Habitude arrivée', 'freq': 'daily'}]}
+    pg.evaluate("async()=>{await inboxPoll()}"); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks.filter(t=>t.cx).length") == 4 and st(pg, "S.projects.find(p=>p.name==='Projet arrivé').cx") == 1
+    assert st(pg, "S.recurring.find(r=>r.title==='Routine arrivée').cx") == 1 and st(pg, "S.habits.find(h=>h.name==='Habitude arrivée').cx") == 1
+    # aujourd'hui : contour étincelle + pastille ✓ ✕ sur les tuiles arrivées
+    pg.evaluate("()=>{go('today')}"); pg.wait_for_timeout(200)
+    assert pg.locator('#main .card.cxnew').count() == 2, pg.locator('#main .card.cxnew').count()
+    # volet du Génie : 5 arrivées (le projet compte pour ses tâches), même sans clé du Génie
+    pg.click('.stabs [data-side="ai"]'); pg.wait_for_timeout(200)
+    assert pg.locator('#side .cxpanel .cxrow').count() == 5, pg.inner_text('#side')
+    # garder depuis la tuile
+    pg.locator('#main .card.cxnew', has_text='Arrivée A').locator('[data-act="cxok"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.tasks.find(t=>t.title==='Arrivée A').cx") and pg.locator('#side .cxpanel .cxrow').count() == 4
+    # retirer depuis le volet, puis annuler
+    pg.locator('#side .cxrow', has_text='Arrivée B').locator('[data-act="cxno"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.tasks.some(t=>t.title==='Arrivée B')")
+    pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks.find(t=>t.title==='Arrivée B').cx") == 1
+    # retirer le projet = ses tâches arrivées avec lui
+    pg.locator('#side .cxrow', has_text='Projet arrivé').locator('[data-act="cxno"]').click(); pg.wait_for_timeout(150)
+    assert not st(pg, "S.projects.some(p=>p.name==='Projet arrivé')") and not st(pg, "S.tasks.some(t=>/^Étape/.test(t.title))")
+    # tout garder : plus rien de marqué, le panneau disparaît, rien n'est supprimé
+    pg.click('#side [data-act="cxall"]'); pg.wait_for_timeout(150)
+    assert st(pg, "S.tasks.filter(t=>t.cx).length+S.recurring.filter(r=>r.cx).length+S.habits.filter(h=>h.cx).length") == 0
+    assert pg.locator('#side .cxpanel').count() == 0 and st(pg, "S.recurring.some(r=>r.title==='Routine arrivée')")
+    # une tâche cochée n'est plus listée (gardée d'office)
+    pg.evaluate("()=>{const t=newTask({title:'Arrivée C',day:today()});t.cx=1;S.tasks.push(t);t.done=true;save();renderSide()}")
+    assert pg.locator('#side .cxpanel').count() == 0
+    assert not errs, errs; ctx.close()
+
+# ---------------------------------------------------------------- audit complet du 31/12 : un test par anomalie corrigée
+@test('Audit 31/12 : un envoi Drive raté laisse la modification en attente et repart tout seul')
+def _(c):
+    g = Google(); fail = {'on': False}; real = g.route
+    def route(r):
+        if fail['on'] and '/upload/drive/v3/files/f1' in r.request.url: return r.abort()
+        return real(r)
+    g.route = route
+    ctx, pg, errs = new_page(c['b'], google=g, storage=TOKEN); pg.wait_for_timeout(1200)
+    pg.evaluate("()=>driveSync()"); pg.wait_for_timeout(500); pg.clock.set_fixed_time(at(10, 1))
+    fail['on'] = True
+    pg.evaluate("async()=>{S.tasks.push(newTask({id:'perdu1',title:'Ne pas perdre',day:today()}));save();clearTimeout(pushT);while(syncBusy)await new Promise(r=>setTimeout(r,20));await driveSync()}")
+    assert pg.evaluate("()=>syncPending()"), 'croit avoir tout envoyé'
+    fail['on'] = False
+    pg.evaluate("async()=>{while(syncBusy)await new Promise(r=>setTimeout(r,20));await driveSync(true)}"); pg.wait_for_timeout(300)
+    assert any(t['id'] == 'perdu1' for t in g.drive['tasks'])
+    assert not pg.evaluate("()=>syncPending()")
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : une demande Claude illisible (réseau) est relue plus tard ; une arrivée supprimée ne revient pas')
+def _(c):
+    g = Google(); g.inbox['fichier-aaaaaaaa'] = {'diem': 1, 'kind': 'add', 'items': [{'title': 'Demande fragile', 'day': 'today'}]}
+    fail = {'on': True}; real = g.route
+    def route(r):
+        if fail['on'] and '/files/fichier-aaaaaaaa' in r.request.url: return r.abort()
+        return real(r)
+    g.route = route
+    ctx, pg, errs = new_page(c['b'], google=g, storage=TOKEN.replace('drive.appdata', 'drive.appdata https://www.googleapis.com/auth/drive.readonly')); pg.wait_for_timeout(800)
+    poll = "async()=>{while(inboxBusy)await new Promise(r=>setTimeout(r,20));await inboxPoll()}"
+    pg.evaluate(poll); assert not st(pg, "S.tasks.some(t=>t.title==='Demande fragile')")
+    fail['on'] = False; pg.evaluate(poll)
+    assert st(pg, "S.tasks.filter(t=>t.title==='Demande fragile').length") == 1
+    # supprimée ici ; un appareil qui n'avait pas encore lu le fichier ne la recrée pas
+    pg.evaluate("()=>{deleteTask(S.tasks.find(t=>t.title==='Demande fragile').id);save();S.settings.inboxSeen=[]}")
+    pg.evaluate(poll); assert st(pg, "S.tasks.filter(t=>t.title==='Demande fragile').length") == 0
+    # plus aucun enregistrement quand rien n'est nouveau, même avec beaucoup de fichiers déjà lus
+    pg.evaluate("()=>{S.settings.inboxSeen=[...Array(420)].map((_,i)=>'v'+i).concat('fichier-aaaaaaaa');window.__sv=S.updatedAt}")
+    pg.evaluate("async()=>{S.updatedAt=5;while(inboxBusy)await new Promise(r=>setTimeout(r,20));await inboxPoll()}")
+    assert st(pg, "S.updatedAt") == 5
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : historique reclassé après suppression d’une catégorie : gardé au rechargement et entre appareils')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{const cs=S.channels.filter(c=>c.lvl===2),a=cs[0].id,b=cs[1].id;
+      S.archive=[{id:'h1',t:'Vieille',d:addDays(today(),-40),c:a}];S.projects=[{id:'pp',name:'P',channel:a,done:false}];S.habits=[{id:'hh',name:'H',kind:'build',freq:'daily',days:[],channel:a,log:{},skip:[]}];save();
+      nodeDelAsk(a);pickChoose(b);const f=document.querySelector('[data-act="pkok"]');if(f)f.click();return [a,b]}"""); pg.wait_for_timeout(200)
+    a, b = r
+    assert pg.evaluate("()=>JSON.parse(localStorage.getItem('diem.archive'))[0].c") == b
+    assert st(pg, "[S.projects[0].channel,S.habits[0].channel]") == [b, b]
+    # un autre appareil garde encore l'ancienne catégorie : la bonne l'emporte, dans les deux sens
+    assert pg.evaluate("([a,b])=>[archUnion([{id:'h1',c:a}],[{id:'h1',c:b}])[0].c,archUnion([{id:'h1',c:b}],[{id:'h1',c:a}])[0].c]", [a, b]) == [b, b]
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : annuler ne défait que la dernière action, jamais ce qui est arrivé d’un autre appareil')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("()=>{S.tasks=[newTask({id:'u1',title:'Une',day:today(),order:1}),newTask({id:'u2',title:'Deux',day:today(),order:2})];save();render()}")
+    pg.locator('#main .card[data-id="u1"] .chk').click(); pg.wait_for_timeout(200)
+    pg.evaluate("()=>{S.tasks.push(newTask({id:'venu',title:'Arrivée du téléphone',day:today()}));T('u2').title='Deux, renommée ailleurs';save();render()}")
+    pg.evaluate("()=>undoPop()"); pg.wait_for_timeout(100)
+    assert st(pg, "[S.tasks.find(t=>t.id==='u1').done,S.tasks.some(t=>t.id==='venu'),S.tasks.find(t=>t.id==='u2').title]") == [False, True, 'Deux, renommée ailleurs']
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : annuler rend aussi la routine ou l’habitude supprimée, et la coche de l’habitude')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("()=>{S.recurring=[{id:'r1',title:'Ma routine',kind:'task',rule:'daily',from:today(),skip:[],est:10,subs:[]}];S.habits=[{id:'hb1',name:'Piano',kind:'build',freq:'daily',days:[],n:1,icon:'spark',est:10,toDay:true,paused:false,log:{},skip:[],order:1}];S.tasks=[];genRecurring();save();go('habits')}"); pg.wait_for_timeout(150)
+    # routine supprimée depuis la sélection multiple
+    pg.evaluate("()=>{mselReset('rec');msel.add('r1');document.querySelector('#mselbar')||renderMsel();renderMsel()}")
+    pg.click('#mselbar [data-v="del"]'); pg.wait_for_timeout(150); assert st(pg, "S.recurring.length") == 0
+    pg.evaluate("()=>undoPop()"); assert st(pg, "S.recurring.map(r=>r.title)") == ['Ma routine']
+    # habitude supprimée depuis sa fiche
+    pg.evaluate("()=>{hbEdit('hb1');hbDelete()}"); assert st(pg, "S.habits.length") == 0
+    pg.evaluate("()=>undoPop()"); assert st(pg, "S.habits.map(h=>h.name)") == ['Piano']
+    # restaurée pour de bon : la synchro ne la retire pas une seconde fois
+    assert pg.evaluate("()=>mergeState(S,JSON.parse(JSON.stringify(S))).habits.length") == 1
+    # cocher la tâche de l'habitude puis annuler : l'habitude n'est plus cochée
+    pg.evaluate("()=>go('today')"); pg.wait_for_timeout(100)
+    pg.locator('#main .card.fromhab .chk').first.click(); pg.wait_for_timeout(200); assert st(pg, "!!S.habits[0].log[today()]")
+    pg.evaluate("()=>undoPop()"); assert not st(pg, "!!S.habits[0].log[today()]")
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : cocher plusieurs tâches d’un coup fait la même chose que les cocher une par une')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("""()=>{S.habits=[{id:'hb1',name:'Piano',kind:'build',freq:'daily',days:[],n:1,icon:'spark',est:10,toDay:true,paused:false,log:{},skip:[],order:1}];
+      S.recurring=[{id:'ra',title:'Arroser',kind:'task',rule:'after',n:3,from:today(),skip:[],est:5,subs:[]}];S.tasks=[];genRecurring();save();render();startTimer(S.tasks.find(t=>t.habitId).id);
+      mselReset('task');S.tasks.filter(t=>t.day===today()).forEach(t=>msel.add(t.id));renderMsel()}"""); pg.wait_for_timeout(100)
+    pg.click('#mselbar [data-v="done"]'); pg.wait_for_timeout(300)
+    assert st(pg, "!!S.habits[0].log[today()]"), 'habitude pas cochée'
+    assert st(pg, "S.recurring[0].last===today()"), 'le rythme « N jours après » ne repart pas'
+    assert st(pg, "S.running") is None, 'le minuteur tourne encore'
+    # coche d'une habitude depuis sa page : le minuteur s'arrête aussi
+    pg.evaluate("()=>{const t=S.tasks.find(t=>t.habitId);t.done=false;S.habits[0].log={};startTimer(t.id);hbToggle('hb1',today())}")
+    assert st(pg, "S.running") is None
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : une tâche créée par Diem n’écrase pas la même tâche déjà modifiée sur l’autre appareil')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{S.recurring=[{id:'r1',title:'Ménage',kind:'task',rule:'daily',from:today(),skip:[],est:10,subs:[]}];S.tasks=[];genRecurring();stamp(true);
+      const id='gr-r1-'+addDays(today(),2),mine=T(id),other=JSON.parse(JSON.stringify(mine));
+      other.subtasks=[{id:'s1',t:'Vitres',d:false}];other.u=other.uu=(mine.u||0)-5000;
+      const a=Object.assign({},S),b=Object.assign({},S,{tasks:[other]});
+      return [mine.uu||0,mergeState(a,b).tasks.find(t=>t.id===id).subtasks.length,mergeState(b,a).tasks.find(t=>t.id===id).subtasks.length]}""")
+    assert r == [0, 1, 1], r
+    # changer le rythme retire les jours à venir restés tels quels, garde celui que Jonathan a touché
+    r = pg.evaluate("""()=>{const k=addDays(today(),3),t=T('gr-r1-'+k);t.subtasks.push({id:'x',t:'À la main',d:false});save();
+      recSheet('r1');const s=document.querySelector('#modal [data-rf="rule"]');s.value='monthly';s.dispatchEvent(new Event('change',{bubbles:true}));
+      const r=S.recurring[0];return S.tasks.filter(t=>t.recurId==='r1'&&t.day>today()&&!matches(r,t.day)).map(t=>t.day===k)}""")
+    assert r == [True], r
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : reporter une tâche à demain quand demain est plein, message juste et sans erreur')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("()=>{const d1=addDays(today(),1);S.tasks=[newTask({id:'z1',title:'Souvent',day:today(),est:60,roll:5})];for(let i=0;i<12;i++)S.tasks.push(newTask({title:'Plein '+i,day:d1,est:60}));save();render();rollMenu('z1')}"); pg.wait_for_timeout(150)
+    pg.click('#modal [data-act="rolltomorrow"]'); pg.wait_for_timeout(200)
+    assert st(pg, "S.tasks.find(t=>t.id==='z1').day>addDays(today(),1)")
+    assert 'Demain est plein' in pg.inner_text('#toast')
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : le Génie ne peut pas donner une date impossible à une tâche')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], claude=True, storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k'}}));")
+    r = pg.evaluate("""()=>{S.tasks=[newTask({id:'g1',title:'Tâche',day:today()})];
+      const m={prop:{updates:[{id:'g1',day:'lundi prochain',due:'bientôt',est:20}],new_tasks:[{title:'N1',day:'vendredi',due:'2026-13-45'}]}};
+      const lab=propItems(m.prop).map(x=>x.label).join('|');applyItem(m,'u0');applyItem(m,'n0');
+      const n=S.tasks.find(t=>t.title==='N1');return [lab,T('g1').day===today(),T('g1').due,T('g1').est,n.day===cur,n.due]}""")
+    assert 'Invalid' not in r[0] and 'lundi prochain' not in r[0], r
+    assert r[1:] == [True, None, 20, True, None], r
+    # la force d'une habitude envoyée au Génie reste entre 0 et 100 %
+    pg.evaluate("()=>{const log={};for(let i=0;i<60;i++)log[addDays(today(),-i)]=1;S.habits=[{id:'h',name:'Piano',kind:'build',freq:'daily',days:[],n:1,log,skip:[],created:Date.now()-90*864e5}]}")
+    f = pg.evaluate("()=>+/force (\\d+) %/.exec(GENIE_CTX.habits())[1]"); assert 0 < f <= 100, f
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : une tâche tirée d’un mail arrive avec son échéance, et la date du mail est la bonne')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'k'}}));")
+    body = {}
+    def ai(route):
+        body['q'] = json.loads(route.request.post_data)['messages'][0]['content']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'tool_use', 'name': 'proposer', 'id': 't', 'input': {'message': 'ok', 'new_items': [{'type': 'task', 'title': 'Payer la facture', 'est': 10, 'day': d(1), 'due': d(3)}]}}], 'usage': {}}))
+    pg.route('https://api.anthropic.com/**', ai)
+    pg.evaluate("async()=>{mailList=[{src:'Gmail',id:'m1',from:'EDF',subject:'Facture',date:'',snippet:'à payer'}];await mailAdd(0)}"); pg.wait_for_timeout(200)
+    assert 'new_items' in body['q'] and 'new_tasks' not in body['q']
+    assert pg.input_value('[data-adtitle]') == 'Payer la facture'
+    pg.click('#modal [data-act="adok"]'); pg.wait_for_timeout(200)
+    assert st(pg, "(t=>[t.day,t.due,t.est])(S.tasks.find(t=>t.title==='Payer la facture'))") == [d(1), d(3), 10]
+    assert pg.evaluate("()=>{const x=new Date();x.setHours(0,20,0,0);return mailAgo(x.toString())===fmtDay(ymd(x),{day:'numeric',month:'short'})}")
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : un lien piégé ne peut pas relier Diem au compte Google d’un autre')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.goto(BASE + '#access_token=pirate&expires_in=3600&scope=x&state=g|today|'); pg.reload(); pg.wait_for_timeout(500)
+    assert pg.evaluate("()=>localStorage.getItem('diem.g')") is None
+    # la vraie connexion, demandée depuis Diem, marche (et une seule fois)
+    tok = pg.evaluate("()=>oauthState('g')")
+    go = lambda: (pg.goto('about:blank'), pg.goto(BASE + '#access_token=bon&expires_in=3600&scope=x&state=' + urllib.parse.quote(tok)), pg.wait_for_timeout(500))
+    go(); assert 'bon' in (pg.evaluate("()=>localStorage.getItem('diem.g')") or '')
+    pg.evaluate("()=>['diem.g','diem.g.on'].forEach(k=>localStorage.removeItem(k))"); go()
+    assert pg.evaluate("()=>localStorage.getItem('diem.g')") is None
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : connexion Microsoft acceptée seulement si elle a été demandée ici')
+def _(c):
+    ctx, pg, errs = new_page(c['b']); n = []
+    pg.route('https://login.microsoftonline.com/**', lambda r: (n.append(1), r.fulfill(status=200, content_type='application/json', body='{"access_token":"ms","expires_in":3600}')))
+    pg.route('https://graph.microsoft.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body='{"value":[]}'))
+    pg.goto(BASE + '?code=pirate&state=m'); pg.wait_for_timeout(500)
+    assert not n and pg.evaluate("()=>localStorage.getItem('diem.m')") is None
+    tok = pg.evaluate("()=>oauthState('m')")
+    pg.goto(BASE + '?code=bon&state=' + urllib.parse.quote(tok)); pg.wait_for_timeout(600)
+    assert len(n) == 1 and 'ms' in pg.evaluate("()=>localStorage.getItem('diem.m')")
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : mémoire de l’appareil pleine : un message, jamais une perte silencieuse')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    pg.evaluate("()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='diem.v1')throw new DOMException('plein','QuotaExceededError');return o.call(this,k,v)};S.tasks.push(newTask({title:'X'}));save()}"); pg.wait_for_timeout(200)
+    assert 'mémoire' in pg.inner_text('#toast').lower()
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : enregistrer une habitude garde ce qui a été coché pendant que la fiche était ouverte')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""()=>{S.habits=[{id:'hb1',name:'Piano',kind:'build',freq:'daily',days:[],n:1,icon:'spark',est:10,toDay:false,paused:false,log:{},skip:[],order:1}];save();
+      hbEdit('hb1');S.habits[0].log={[today()]:1};S.habits[0].skip=['2026-01-01'];S.habits[0].order=4;hbDraft.name='Piano doux';hbSave();const h=S.habits[0];return [h.name,!!h.log[today()],h.skip.length,h.order]}""")
+    assert r == ['Piano doux', True, 1, 4], r
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : importer une sauvegarde garde la clé du Génie ; « Enregistrer comme routine » crée la routine tout de suite')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], storage="localStorage.setItem('diem.v1',JSON.stringify({settings:{aiKey:'ma-cle'}}));")
+    pg.evaluate("()=>{S.tasks=[newTask({title:'Un',day:today(),est:10}),newTask({title:'Deux',day:today(),est:20})];S.recurring=[];save();render();dayMenu()}"); pg.wait_for_timeout(100)
+    pg.click('#modal [data-act="tplfromday"]'); pg.wait_for_timeout(200)
+    assert st(pg, "S.recurring.map(r=>[r.rule,r.subs.join()])") == [['manual', 'Un,Deux']]
+    pg.keyboard.press('Escape'); pg.evaluate("()=>{advOpen=true;go('settings')}"); pg.wait_for_timeout(150)
+    f = os.path.join(tempfile.mkdtemp(), 's.json'); open(f, 'w').write(json.dumps({'tasks': [], 'seeded': True, 'settings': {'aiKey': ''}}))
+    pg.set_input_files('[data-import]', f); pg.wait_for_timeout(300)
+    assert st(pg, "S.settings.aiKey") == 'ma-cle' and st(pg, "S.tasks.length") == 0
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : hors ligne, une page d’erreur du serveur ne remplace jamais la copie gardée')
+def _(c):
+    src = open(os.path.join(ROOT, 'sw.js')).read()
+    ctx, pg, errs = new_page(c['b'])
+    r = pg.evaluate("""async src=>{const h={},store={},key=x=>typeof x==='string'?x:x.url;let next;
+      const caches={open:async()=>({addAll:async()=>{},put:async(k,v)=>{store[key(k)]=await v.text()}}),keys:async()=>[],match:async k=>store[key(k)]===undefined?undefined:new Response(store[key(k)])};
+      const self={addEventListener:(t,f)=>h[t]=f,skipWaiting(){},clients:{claim(){}},registration:{scope:location.origin}};
+      new Function('self','caches','fetch','location',src)(self,caches,async()=>next(),location);
+      const call=async(url,mode)=>{let p;h.fetch({request:{url:location.origin+url,mode,method:'GET'},respondWith:x=>p=x});const r=await p.catch(()=>null);await new Promise(r=>setTimeout(r,10));return r&&r.type!=='error'?await r.text():null};
+      const out=[];next=()=>new Response('bon');await call('/a.js','cors');await call('/?code=secret','navigate');
+      next=()=>new Response('panne',{status:500});await call('/a.js','cors');await call('/','navigate');
+      next=()=>{throw new Error('hors ligne')};out.push(await call('/a.js','cors'),await call('/?x=1','navigate'),await call('/absent.js','cors'),Object.keys(store).some(k=>/secret/.test(k)));return out}""", src)
+    assert r == ['bon', 'bon', None, False], r
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : les raccourcis écrits dans l’appli sont ceux qui marchent ; aucun bouton sans action')
+def _(c):
+    ctx, pg, errs = new_page(c['b'])
+    assert 'touche J' in pg.locator('#main .layoutbtn').get_attribute('aria-label')
+    pg.evaluate("()=>dayMenu()"); pg.wait_for_timeout(100)
+    assert pg.locator('#modal [data-act="shutdown"] kbd').inner_text() == 'O'
+    pg.keyboard.press('Escape'); pg.evaluate("()=>{advOpen=true;go('settings')}"); pg.wait_for_timeout(100)
+    k = pg.locator('.set .keys kbd').all_inner_texts(); assert 'J' in k and 'O' in k and 'W' in k and len(k) > 20
+    m = pg.evaluate("()=>VOCAB.map(x=>x[0])"); assert len(m) == len(set(m)), m
+    js = '\n'.join(open(os.path.join(ROOT, 'js', f)).read() for f in sorted(os.listdir(os.path.join(ROOT, 'js'))))
+    acts = set(re.findall(r'data-act="([a-z][\w-]*)"', js)); cases = set(re.findall(r"case\s*'([\w-]+)'", js))
+    assert acts - cases - {'openday'} == set(), acts - cases
+    assert not errs, errs; ctx.close()
 
 def main():
     srv = serve()

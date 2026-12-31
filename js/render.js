@@ -3,7 +3,11 @@
    Au lieu de tout redessiner, on compare le nouvel écran à l'ancien et on ne touche qu'à ce qui change :
    le champ en cours de saisie garde la main, le défilement ne saute pas, les tuiles ne clignotent plus. */
 const pkey=n=>n.nodeType===1?(n.id||n.getAttribute('data-id')||n.getAttribute('data-sid')||n.getAttribute('data-hb')||n.getAttribute('data-drag')||n.getAttribute('data-cd')||null):null;
-function patch(el,html){const tp=document.createElement('template');tp.innerHTML=html;morphKids(el,tp.content)}
+// #main : les icônes sont posées sur le nouvel écran AVANT la comparaison (dans une copie vide de #main, pour que les sélecteurs « #main … » s'appliquent) ;
+// sinon chaque affichage retirait puis remettait l'icône de chaque bouton, même quand rien n'avait changé
+function patch(el,html){const tp=document.createElement('template');tp.innerHTML=html;
+ if(el.id==='main'&&typeof iconize==='function'){const w=el.cloneNode(false);w.appendChild(tp.content);iconize(w);morphKids(el,w)}
+ else morphKids(el,tp.content)}
 function morphKids(a,b){
  const olds=[...a.childNodes],keyed=new Map(),used=new Set();let ui=0,ref=a.firstChild;
  for(const o of olds){const k=pkey(o);if(k){const kk=o.nodeName+'#'+k;if(!keyed.has(kk))keyed.set(kk,[]);keyed.get(kk).push(o)}}
@@ -18,8 +22,11 @@ function morphKids(a,b){
  // retirer un champ qui a la main déclenche son « blur », qui peut lui-même redessiner : on ne retire que ce qui est encore là
  for(const o of olds)if(!used.has(o)&&o.parentNode===a)try{a.removeChild(o)}catch(e){}
 }
+const MORPH_LIVE=/^(INPUT|TEXTAREA|SELECT)$/;
 function morphNode(o,n){
  if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+ // morceau identique et sans champ de saisie (dont la valeur en cours ne se lit pas dans le HTML) : rien à faire, on ne le parcourt pas
+ if(o.isEqualNode(n)&&!MORPH_LIVE.test(o.nodeName)&&!o.querySelector('input,textarea,select'))return;
  for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);
  for(const at of n.attributes)if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value);
  const tag=o.nodeName,live=o===document.activeElement;
@@ -31,11 +38,11 @@ function morphNode(o,n){
 /* ---------- rendu principal ---------- */
 function render(){applyLook();
  const a=document.activeElement,keep=a&&a.dataset&&a.dataset.keep,val=keep?a.value:null;
- document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view||(b.dataset.view==='review'&&(view==='objectives'||view==='stats'))));
+ document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}
  document.body.classList.toggle('wideview',view==='tree');document.body.classList.toggle('treemap',view==='tree'&&hasTree()&&(treeMode||'map')==='map');
  const m=$('#main'),st=m.scrollTop,bc0=document.querySelector('.bigcal'),bst=bc0?bc0.scrollTop:null;
- patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday());
+ sugOn=true;sugMemo=null;try{patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'?viewStats():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday())}finally{sugOn=false;sugMemo=null}
  m.scrollTop=st;
  // Plusieurs jours : s'ouvre sur le jour choisi ; garde sa place quand on agrandit la fenêtre (défilement infini)
  if(multiOn()){const w=document.querySelector('#main .week'),col=d=>w.querySelector(`.wcol[data-day="${d}"]`);if(w){const an=window.__mAnc;window.__mAnc=null;w.__mb=true;
@@ -46,8 +53,8 @@ function render(){applyLook();
  {const sv=m.querySelector('.tvsvg');if(sv){try{const bb=sv.getBBox(),p=14;sv.setAttribute('viewBox',`${bb.x-p} ${bb.y-p} ${bb.width+2*p} ${bb.height+2*p}`)}catch(e){}}}
  renderSide();renderRun();renderSyncBar();iconize($('#main'));if(typeof kbShow==='function'&&kbSel)kbShow();if(typeof renderMsel==='function'&&msel.size)renderMsel();if(view==='tree'&&typeof fitTree==='function')fitTree();tvPrevView=view;if(view==='backlog'&&blFilter)blApply();
  if(keep){const n=document.querySelector(`[data-keep="${keep}"]`);if(n){n.focus();if(val&&!n.value)n.value=val}}
- if(layout==='cal'&&view==='today'){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(multiOn()){ensureRange(mFrom,mTo)}else if(view==='stats'||view==='objectives'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
- {const bc=document.querySelector('.bigcal');if(bc){if(!scrolledBig||bst===null){scrolledBig=true;const n=new Date();bc.scrollTop=calFocus(bc,cur===today()||bigDays().includes(today()))}else bc.scrollTop=bst}}
+ if(layout==='cal'&&view==='today'){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(multiOn()){ensureRange(mFrom,mTo)}else if(view==='stats'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
+ {const bc=document.querySelector('.bigcal');if(bc){if(!scrolledBig||bst===null){scrolledBig=true;bc.scrollTop=calFocus(bc,cur===today()||bigDays().includes(today()))}else bc.scrollTop=bst}}
 }
 function renderSide(){
  document.querySelectorAll('.stabs [data-side]').forEach(b=>b.classList.toggle('on',b.dataset.side===sideTab));
@@ -56,7 +63,7 @@ function renderSide(){
  patch(sb,sideTab==='todo'?viewTodo():sideTab==='mail'?viewMail():sideTab==='ai'?viewAI():bigOn?viewSideTasks():viewCal());
  const tb=document.querySelector('.stabs [data-side="cal"]');if(tb){const tl=tb.querySelector('.stl');if(tl)tl.textContent=bigOn?'Tâches':'Agenda';tb.title=bigOn?'Tâches':'Agenda'}
  if(sideTab==='ai'){aiUnread=0;renderBadge();}
- if(sideTab==='ai'){sb.scrollTop=sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&(scrolledCal!==cur||sideFocusId)){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today());
+ if(sideTab==='ai'){sb.scrollTop=sb.querySelector('.cxpanel')?0:sb.scrollHeight}else if(sideTab==='cal'&&!bigOn&&(scrolledCal!==cur||sideFocusId)){scrolledCal=cur;sideQuiet=Date.now();const sec=sb.querySelector(`.calday[data-cd="${cur}"]`),off=sec?sec.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop:0;sb.scrollTop=off+calFocus(sb,cur===today());
   // une tâche touchée : l'agenda va précisément à son créneau
   const blk=sideFocusId&&sec&&[...sec.querySelectorAll('.blk[data-id]')].find(x=>x.dataset.id===sideFocusId);if(blk)sb.scrollTop=Math.max(0,blk.getBoundingClientRect().top-sb.getBoundingClientRect().top+sb.scrollTop-sb.clientHeight/3);sideFocusId=null}else sb.scrollTop=st+(sideShift||0);sideShift=0;
 }
@@ -68,9 +75,8 @@ function renderMini(){let el=$('#minifocus');if(!el){el=document.createElement('
  el.innerHTML=`<button class="chk mfchk" data-act="toggle" data-id="${t.id}" aria-label="Cocher : terminée" title="Cocher : terminée"></button><button class="mfexp" data-act="focusmax" data-id="${t.id}" title="Agrandir le focus">${ico('maximize')}<span class="mft">${esc(t.title)}</span><span class="mfc" data-live="mini">${clock(actualSec(t))}</span></button><button class="mfplay" data-act="timer" data-id="${t.id}" aria-label="${run?'Pause':'Reprendre'}" title="${run?'Pause':'Reprendre'}">${run?ico('pause'):ico('play')}</button>`}
 function renderRun(){
  renderMini();
- const r=S.running,t=r&&T(r.taskId);
  // une seule pastille « en cours » : celle du bas (minuteur, pause, agrandir) ; le volet de gauche n'en affiche plus de seconde
- $('#runchip').innerHTML=false&&t?`<div class="runbox" data-act="openfocus" data-id="${t.id}"><button class="chk runchk" data-act="toggle" data-id="${t.id}" aria-label="Cocher : terminée" title="Cocher : terminée"></button><span>En cours</span><b>${esc(t.title)}</b><span class="t" data-live="run">${clock(actualSec(t))}</span></div>`:'';
+ $('#runchip').innerHTML='';
 }
 function go(v){
  if(v&&v.startsWith('rit-')){const d=cur<today()?today():cur,w=new Date().getDay();if(innerWidth<=760)document.body.classList.remove('side-open');if(v==='rit-plan')startRitual('plan',d);else if(v==='rit-shutdown')startRitual('shutdown',d>today()?today():d);else startRitual(w===0||w>=5?'weekreview':'weekplan',d);return}
@@ -198,7 +204,6 @@ const nextMon=d=>addDays(d,((8-new Date(d+'T12:00:00').getDay())%7)||7);
 const RIT={plan:['Choisir','Ce qui peut attendre','Organiser','Prêt'],shutdown:['Bilan','Demain'],weekplan:['Boulot','Projets','Aperçu'],weekreview:['Chiffres','Habitudes','Réflexion']};
 function startRitual(type,day){modalTask=null;const sv=savedRit();ritual=sv&&sv.type===type&&sv.day===(day||cur)?Object.assign(sv,{step:0}):{type,step:0,day:day||cur,picked:{},ai:{}};if(type==='plan'&&todo.listId&&msOn())loadTodoTasks(todo.listId);renderRitual()}
 function shell(body,next){const st=RIT[ritual.type],i=ritual.step;return `<div class="rit"><div class="rsteps${st.length<2?' one':''}">${st.map((s,k)=>`<button type="button" class="rtab ${k===i?'on':k<i?'past':''}" data-act="ritgo" data-i="${k}" ${k===i?'aria-current="step"':''}>${esc(s)}</button>`).join('')}<span class="sp" style="background:none"></span></div><div class="ritbody">${body}${aiBox()}</div><div class="mfoot">${i>0?'<button class="ghost" data-act="ritback">Retour</button>':''}<button class="ghost" data-act="close">Plus tard</button><span class="sp"></span><button class="pri" data-act="ritnext">${next||'Continuer'}</button></div></div>`}
-const durBtns=t=>`<div class="durs">${durSelect(t)}</div>`;
 function renderRitual(){
  // l'écran se redessine (cocher, réordonner) : on garde la place où tu étais dans la liste, tant que l'étape ne change pas
  const rb=document.querySelector('#sheet .ritbody'),keep=rb&&ritual&&window.__ritAt===ritual.type+ritual.step?rb.scrollTop:0;
@@ -232,7 +237,7 @@ function renderRitual0(){
    <div class="rlist">${ts.map(t=>`<div class="rrow sel"><div class="rgrow"><b>${esc(t.title)}</b>${(t.roll||0)>=1?`<small><span class="rollm">↻ ${t.roll}</span></small>`:''}</div><div class="durs">${durSelect(t)}</div><span class="rpush"><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}" title="Reporter à demain">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,2)}" title="Reporter dans deux jours">Dans 2 jours</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${nextMon(d)}" title="Reporter à lundi prochain">Semaine prochaine</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog" title="Remettre dans Plus tard">Plus tard</button></span></div>`).join('')||'<p class="mute">Rien de prévu : journée libre.</p>'}</div>`,'Suivant');
   }else if(i===2){
    // Sunsama « Organiser » : l'ordre de la journée et les créneaux (liste ordonnée ou blocs dans l'agenda)
-   const ts=dayTasks(d).filter(t=>!t.done),L=loadInfo(d),srt=[...ts].sort((a,b)=>(a.block?a.block.start:'9')<(b.block?b.block.start:'9')?-1:(a.block?a.block.start:'9')>(b.block?b.block.start:'9')?1:a.order-b.order);
+   const ts=dayTasks(d).filter(t=>!t.done),srt=[...ts].sort((a,b)=>(a.block?a.block.start:'9')<(b.block?b.block.start:'9')?-1:(a.block?a.block.start:'9')>(b.block?b.block.start:'9')?1:a.order-b.order);
    h=shell(`<h2>Organiser</h2><p class="lead">Mets tes tâches dans l’ordre où tu veux les faire : Diem les place dans tes créneaux libres, autour des rendez-vous. Tu peux aussi changer une heure.</p>${loadBar(d)}
    <div class="rlist">${srt.map((t,k)=>`<div class="rrow${t.block?' sel':''}">${mvRowHtml(k,srt.length,`data-id="${t.id}"`,{top:'ritmvtop',up:'ritmvup',down:'ritmvdown',bottom:'ritmvbottom'},{top:'Tout en haut',up:'Monter d’un cran',bottom:'Tout en bas'})}<div class="rgrow"><b>${esc(t.title)}</b><small>${t.block?hm(new Date(t.block.start))+'–'+hm(new Date(t.block.end)):'Pas de créneau'}${t.est?' · '+fmtMin(t.est):''}</small></div><input class="rtime" type="time" step="900" data-ritime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" aria-label="Heure de début"></div>`).join('')||'<p class="mute">Aucune tâche : journée libre.</p>'}</div>
    ${srt.some(t=>!t.block)?`<button class="sm rowgap" data-act="ritauto">Placer le reste dans mes créneaux libres</button>`:''}`,'Suivant');
@@ -264,7 +269,7 @@ function renderRitual0(){
    ${quoteHtml(pickQuote('soir',d))}`,'Préparer demain');
   }
  }else if(ritual.type==='weekplan'){
-  const w=monday(d),pw=addDays(w,-7),pos=weekObjs(pw),os=weekObjs(w);
+  const w=monday(d);
   if(i===0)h=shell(`<h2>Tes journées de boulot</h2><p class="lead">Pour chaque jour : libre, boulot sans pause ou boulot en veille. Les tâches se placent en conséquence.</p><div class="jobweek">${[...Array(7)].map((_,k)=>{const x=addDays(w,k);return `<div class="jobday"><b>${cap1(fmtDay(x,{weekday:'long',day:'numeric'}))}</b>${jobPicker(x,true)}</div>`}).join('')}</div>`);
   else if(i===1)h=shell(`<h2>Tes projets</h2><p class="lead">Ceux qui se terminent cette semaine sont mis en avant. Rattache-leur des tâches avec <code>+projet</code>.</p>${projListHtml(w)}<div class="row" style="margin-top:10px"><button class="sm" data-act="go" data-v="settings">Gérer les projets</button></div>`);
   else h=shell(`<h2>Ta semaine</h2><p class="lead">La charge prévue jour par jour. Rééquilibre depuis la vue Plusieurs jours (touche N) si un jour déborde.</p>
@@ -278,7 +283,6 @@ function renderRitual0(){
    <textarea data-review rows="7">${esc((S.weeks[w]||{}).review||'')}</textarea>`,'Terminer la revue');
  }
  showModal(h);saveRit();
- const R=RIT_AI[ritual.type+ritual.step];
  // plus d'appel automatique du Génie dans les rituels : un bouton ✦ au début suffit
 }
 // garde ce qui a été saisi sur l'étape en cours (heures, note, revue) ; false si c'est invalide

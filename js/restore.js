@@ -27,7 +27,7 @@ function restApply(c,id){const it=rest.items.find(i=>i.c===c&&i.x.id===id);if(!i
  if(S.deleted)delete S.deleted[c+':'+id];
  const i=S[c].findIndex(y=>y.id===id);if(i>=0)S[c][i]=x;else S[c].push(x);
  rest.items=rest.items.filter(y=>y!==it);save();render();restRender();toast('« '+restTitle(c,x)+' » récupérée')}
-function restRender(){if(!$('#sheet .restsheet')&&$('#modal').classList.contains('hidden')===false&&!rest.keep){}
+function restRender(){
  const q=norm(rest.q||'');
  const revs=rest.revs?`<div class="restrevs">${rest.revs.slice(0,60).map(r=>{const d=new Date(r.modifiedTime);return `<button class="sm${rest.cur===r.id?' pri':''}" data-act="restpick" data-rid="${esc(r.id)}">${esc(fmtDay(ymd(d),{weekday:'short',day:'numeric',month:'short'}))} ${hm(d)}</button>`}).join('')}</div>`:'';
  const its=rest.items.filter(i=>!q||norm(restTitle(i.c,i.x)).includes(q));

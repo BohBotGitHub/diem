@@ -82,14 +82,14 @@ function closeBtn(act='close',o={}){const t=o.t||'Fermer'+(act==='close'?' (Éch
 function icoFor(b){
  const a=b.dataset.act,to=b.dataset.to;
  if(['sheetmv','mv'].includes(a))return to==='backlog'?'tray':'next';
- return ({play:'play',focusnext:'play',tobacklog:'tray',rolltomorrow:'next',mvday:'next',mvall:'next',rm:'trash',rmsheet:'trash',del:'trash',rolldrop:'trash',nodedelask:'trash',nodedelgo:'trash',open:'open',
-  plan:'sunrise',toproj:'folder',splitday:'list',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',keep:'pin',phare:'star',ritback:'left',ritnext:'right',ritauto:'lamp',gnow:'clock',ritunblock:'x',
+ return ({play:'play',focusnext:'play',tobacklog:'tray',rolltomorrow:'next',rm:'trash',rmsheet:'trash',del:'trash',rolldrop:'trash',nodedelask:'trash',nodedelgo:'trash',open:'open',
+  plan:'sunrise',toproj:'folder',splitday:'list',weekplan:'calendar',weekreview:'chart',shutdown:'moon',freeze:'snow',tplfromday:'copy',palopen:'search',ritdone:'check',phare:'star',ritback:'left',ritnext:'right',ritauto:'lamp',gnow:'clock',
   pushtodo:'send',refine:'lamp',aisplit:'lamp',ritai:'lamp',nodeadd:'plus',projadd:'plus',tvaddpil:'plus',nodemove:'move',nodeup:'up',nodedown:'down',tvfocus:'zoom',gin:'link',export:'download',notifon:'bell',notiftest:'bell',
-  tplnew:'plus',tplapply:'copy',hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',hoursreset:'clock',aiok:'check',
-  projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',tpldel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',toproj:'folder',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',hbopen:'edit',hbdelq:'trash',dictate:'mic',addictate:'mic',dumpai:'lamp',dumptasks:'check',tpledit:'edit',recsheet:'edit'})[a]||'';
+  hardrefresh:'',refineok:'check',treego:'check',dumpapplyall:'check',ritapplyall:'check',aiapplyall:'check',modalapplyall:'check',aiok:'check',
+  projfold:'fold',projcat:'tree',pickcat:'tree',projdone:'check',subt:'check',selmany:'select',sheetsel:'select',projdel:'trash',projdelgo:'trash',hbdel:'trash',recdel:'trash',uadel:'trash',focussub:'play',subtotask:'up',hbpause:'pause',hbpz:'pause',express:'bolt',setproj:'folder',goproj:'folder',projpick:'folder',totoday:'today',rectoday:'today',hbedit:'edit',hbopen:'edit',hbdelq:'trash',dictate:'mic',addictate:'mic',dumpai:'lamp',dumptasks:'check',recsheet:'edit'})[a]||'';
 }
 // charte : actions dont l'icône suffit ; le libellé passe en info-bulle (et reste lu par les lecteurs d'écran)
-const ICON_ONLY={recnew:'plus',hbedit:'edit',tpledit:'edit',totoday:'today',inbox:'today',tplapply:'today'};
+const ICON_ONLY={recnew:'plus',hbedit:'edit',totoday:'today',inbox:'today'};
 function iconOnly(root){
  (root||document).querySelectorAll('button[data-act]:not(.ionly)').forEach(b=>{const n=ICON_ONLY[b.dataset.act];if(!n||b.querySelector('svg'))return;if(b.dataset.act==='inbox'&&b.dataset.to!==today())return;
   const t=b.textContent.trim();b.title=b.title||t;b.setAttribute('aria-label',t);b.innerHTML=ico(n);b.classList.add('ionly')});

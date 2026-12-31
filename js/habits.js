@@ -37,7 +37,7 @@ const hbForce=h=>{const s=hbForceSeries(h);return s.length?s[s.length-1][1]:0};
 
 // cocher / décocher une habitude un jour donné (et la tâche liée, s'il y en a une)
 function hbSet(h,d,v){h.log=Object.assign({},h.log||{});if(v)h.log[d]=1;else delete h.log[d];
- for(const t of S.tasks)if(t.day===d&&t.done!==!!v&&habitOfTask(t)===h){t.done=!!v;t.doneAt=v?Date.now():null}}
+ for(const t of S.tasks)if(t.day===d&&t.done!==!!v&&habitOfTask(t)===h){if(v&&S.running&&S.running.taskId===t.id)stopTimer();t.done=!!v;t.doneAt=v?Date.now():null}}
 function hbToggle(id,d){const h=H(id);if(!h)return;const v=!hbDone(h,d);hbSet(h,d,v);save();render();if(v){chime(784);emit('habit:done',{habit:h,day:d})}}
 
 // clic sur une pastille sous « Ajouter » : l'habitude devient une tâche de ce jour (déjà faite : la décocher)
@@ -73,21 +73,15 @@ function genHabitTasks(){
 /* ---------- vue ---------- */
 const hbIcon=(k,cls='')=>`<span class="hbi ${cls}">${ico('hb-'+(k||'spark'))}</span>`;
 const hbColor=h=>{const c=h.channel&&ch(h.channel);return c?c.color:'var(--acc)'};
-function hbMonthGrid(h,m0){
- const first=m0||today().slice(0,8)+'01',f=parseYmd(first),y=f.getFullYear(),mo=f.getMonth(),nd=new Date(y,mo+1,0).getDate(),lead=(f.getDay()+6)%7,t0=today();
- let cells='';for(let i=0;i<lead;i++)cells+='<i class="hbc pad"></i>';
- for(let k=1;k<=nd;k++){const d=ymd(new Date(y,mo,k)),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0;
-  cells+=`<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${k}">${k}</button>`}
- return `<div class="hbgrid">${['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('')}${cells}</div>`}
 // une semaine type : du lundi au dimanche de la semaine en cours, avec le jour en clair
 function hbWeekGrid(h){const w=monday(today()),t0=today();
- return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0,j=parseYmd(d).getDate();
+ return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0;
   return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b></button>`}).join('')}</div>`}
 function hbCard(h){
  const f=hbForce(h),wk=h.freq==='week'?`<span class="hbwk">${hbWeekCount(h,today())}/${h.n||1} cette semaine</span>`:'';
- return `<div class="hbcard${h.paused?' paused':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
+ return `<div class="hbcard${h.paused?' paused':''}${h.cx?' cxnew':''}" style="--hc:${esc(hbColor(h))}" data-hb="${h.id}" data-sid="${h.id}">${SGRIP}
   <div class="hbtop">${hbIcon(h.icon)}<div class="hbname"><b>${esc(h.name)}</b><small>${h.kind==='quit'?'À arrêter · ':''}${hbFreqLabel(h)}${h.channel?' · '+esc(nodeLabel(h.channel)):''}${h.toDay&&h.est?' · '+fmtMin(h.est)+' dans ta journée':''}${h.paused?' · en pause':''}</small></div>
-  <button class="sm ghost" data-act="hbedit" data-h="${h.id}">Modifier</button></div>
+  ${h.cx?cxChip('hab',h.id):''}<button class="sm ghost" data-act="hbedit" data-h="${h.id}">Modifier</button></div>
   <div class="hbstats"><span><b>${hbStreakLabel(h)}</b> de série</span><span class="hbforce"><b>${f} %</b> de force<i style="--f:${f}%"></i></span>${wk}</div>
   ${hbWeekGrid(h)}</div>`}
 function viewHabits(){
@@ -98,7 +92,7 @@ function viewHabits(){
  ${hs.filter(h=>!h.paused).length>HB_MAX_PILLS?`<p class="mute" style="margin-top:14px">Seules les ${HB_MAX_PILLS} premières s’affichent en haut d’Aujourd’hui.</p>`:''}
  ${recListHtml()}`}
 // routines (tâches qui reviennent) : liste, avec leur rythme et leur place dans la journée
-function recRowHtml(r){return `<div class="recrow" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span></div>`}
+function recRowHtml(r){return `<div class="recrow${r.cx?' cxnew':''}" data-sid="${r.id}" data-act="recsheet" data-id="${r.id}" role="button" tabindex="0" title="Modifier la tâche récurrente">${SGRIP}<b>${esc(r.title)}</b>${(r.subs||[]).length?`<span class="mute recn">${r.subs.length} élément${r.subs.length>1?'s':''}</span>`:''}<span class="mute">${esc(recLabel(r))}${r.est?' · '+fmtMin(r.est):''} · ${esc((RECPOS[r.pos||'bottom']||'').split(' :')[0].toLowerCase())}</span>${r.cx?cxChip('rec',r.id):''}</div>`}
 // 10/12 : routines et tâches récurrentes fusionnées en UNE « tâche récurrente » (avec ou sans sous-tâches)
 // les routines dans l'ordre que tu as choisi (champ order, comme les habitudes) ; sans ordre : l'ordre de création
 function recSorted(){return (S.recurring||[]).map((r,i)=>[r,i]).sort((a,b)=>((a[0].order??1e9)-(b[0].order??1e9))||a[1]-b[1]).map(x=>x[0])}
@@ -145,7 +139,7 @@ function hbSave(){
  if(h.toDay&&!(h.est>0))h.est=15;
  S.habits=S.habits||[];
  let old=null,cur=h;
- if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0){old=S.habits[i];cur=S.habits[i]=Object.assign({},old,h)}}
+ if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0){old=S.habits[i];cur=S.habits[i]=Object.assign({},old,h,{log:old.log||{},skip:old.skip||[],order:old.order})}} // coches, jours sautés et ordre : jamais ceux du brouillon
  else{h.id=uid();h.created=Date.now();h.log={};h.skip=[];h.order=Math.max(0,...S.habits.map(x=>x.order||0))+1;if(!h.channel&&typeof catGuess==='function')h.channel=catGuess(h.name);S.habits.push(h)}
  // la place choisie (haut, bas, Génie) vaut pour toutes ses tâches à venir, posées toutes seules ou ajoutées à la main
  if(old&&(old.pos||'bottom')!==(cur.pos||'bottom'))for(const t of S.tasks)if(t.habitId===cur.id&&!t.done&&t.day&&t.day>=today()){t.done=true;const o=recOrder(cur,t.day);t.done=false;t.order=o;renorm(t.day)}
@@ -207,6 +201,5 @@ function recToHabit(r){
  S.habits.push(h);const t0=today();
  S.tasks.filter(t=>t.recurId===r.id&&!t.done&&t.day&&t.day>=t0).forEach(t=>{t.recurId=null;t.habitId=h.id});
  S.tasks=S.tasks.filter(t=>!(t.habitId===h.id&&!t.done&&t.day>t0));
- S.recurring.filter(x=>x.habit===r.id).forEach(x=>delete x.habit);
  S.recurring=S.recurring.filter(x=>x!==r);genRecurring();return h;
 }
