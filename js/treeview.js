@@ -105,7 +105,7 @@ function nodeDelAsk(id){
  const doDel=to=>{
   S.fixes=S.fixes||{};sub.forEach(i=>{S.fixes['del-'+i]=1});
   S.tasks.forEach(t=>{if(sub.has(t.channel)){t.channel=to||null;if(t.block)pushBlock(t)}});(S.archive||[]).forEach(a=>{if(sub.has(a.c))a.c=to||null});
-  (S.recurring||[]).forEach(r=>{if(sub.has(r.channel))r.channel=to||null});(S.templates||[]).forEach(tp=>(tp.items||[]).forEach(i=>{if(sub.has(i.channel))i.channel=to||null}));
+  [...(S.recurring||[]),...(S.projects||[]),...(S.habits||[])].forEach(r=>{if(sub.has(r.channel))r.channel=to||null});(S.templates||[]).forEach(tp=>(tp.items||[]).forEach(i=>{if(sub.has(i.channel))i.channel=to||null}));
   S.channels=S.channels.filter(c=>!sub.has(c.id));if(sub.has(treeSel))treeSel=null;if(sub.has(treeFocus))treeFocus=null;treeColors();save();closeModal();closePicker();render();
   toast(`« ${n.name} » supprimé${ts.length+ar.length?` · ${ts.length+ar.length} tâches déplacées${to?' vers '+nodeLabel(to):''}`:''}`);
  };

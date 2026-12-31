@@ -9,7 +9,7 @@ async function dfetch(url,opts={}){
  return r;
 }
 async function driveSync(light){
- if(!gTok()){if(!syncTried&&!gWas()){syncTried=true;queueFlow()}return}if(syncBusy){if(!light)syncAgain=true;return}syncBusy=true;
+ if(!gTok()){if(!syncTried&&!gWas()){syncTried=true;queueFlow()}return}if(syncBusy){if(!light)syncAgain=true;return}syncBusy=true;const was=S.syncedAt;
  try{
   const q=encodeURIComponent("name='journee.json'"); // nom gardé tel quel : tous les appareils partagent ce fichier
   const list=await (await dfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
@@ -43,7 +43,8 @@ async function driveSync(light){
    await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${local()}\r\n--${b}--`});
    S.syncedAt=Date.now();sent();syncState='Synchronisé';
   }
- }catch(e){syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
+ }catch(e){S.syncedAt=was;remoteMod=null;persist(); // rien n'est parti : la modification reste en attente et le fichier Drive sera relu
+  syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
  finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
 }
 
@@ -57,7 +58,7 @@ async function archSync(){
   const f=list.files&&list.files[0];let remote=null;
   if(f&&f.modifiedTime!==archMod){remote=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json().catch(()=>null);if(!Array.isArray(remote))remote=[];
    const n0=archSigOf(S.archive);S.archive=archUnion(S.archive,remote);if(archSigOf(S.archive)!==n0)persist();archMod=f.modifiedTime}
-  const sg=archSigOf(S.archive),need=f?(remote?(remote.length<S.archive.length||remote.filter(x=>x.c).length<S.archive.filter(x=>x.c).length):sg!==archUp):S.archive&&S.archive.length;
+  const sg=archSigOf(S.archive),rk=archRank(),rm=remote&&new Map(remote.map(x=>[x.id,x])),need=f?(remote?S.archive.some(x=>!rm.has(x.id)||rk(rm.get(x.id))<rk(x)):sg!==archUp):S.archive&&S.archive.length;
   if(need){const body=JSON.stringify(S.archive||[]);let up;
    if(f)up=await (await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`,{method:'PATCH',headers:{'Content-Type':'application/json'},body})).json().catch(()=>({}));
    else{const b='diem'+Date.now(),meta=JSON.stringify({name:'diem-archive.json',parents:['appDataFolder']});up=await (await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json().catch(()=>({}))}

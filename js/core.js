@@ -23,7 +23,7 @@ const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const clock=sec=>{sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+':'+pad(m):m)+':'+pad(s)};
 const strip=h=>{try{return new DOMParser().parseFromString(h||'','text/html').body.textContent.trim()}catch(e){return ''}};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 // v105 : Journée devient Diem. Reprise unique des anciennes clés « journee.* » en « diem.* » (les anciennes restent, en secours).
 try{if(!localStorage.getItem('diem.renamed')){Object.keys(localStorage).filter(k=>k.startsWith('journee.')).forEach(k=>{const n='diem.'+k.slice(8);if(localStorage.getItem(n)===null)localStorage.setItem(n,localStorage.getItem(k))});localStorage.setItem('diem.renamed','1')}}catch(e){}
@@ -39,12 +39,21 @@ S.settings=Object.assign(defaults().settings,S.settings||{});
 (S.tasks||[]).forEach(t=>{if(t.prio==='urgent')t.prio='high'});
 // l'historique (tâches anciennes, import Sunsama) vit à part (v3.3) : il ne pèse plus sur chaque enregistrement ni sur le fichier de synchro
 const AKEY='diem.archive';let archSig='';
-const archSigOf=a=>(a||[]).length+':'+((a||[]).length?a[a.length-1].id:'')+':'+(a||[]).reduce((n,x)=>n+(x&&x.c?1:0),0); // le 3e nombre change quand des lignes sont classées
-// même id des deux côtés : on garde la ligne qui a une catégorie
-const archUnion=(a,b)=>{const out=[...(a||[])],ix=new Map(out.map((x,i)=>[x.id,i]));for(const x of b||[]){if(!x)continue;const i=ix.get(x.id);if(i===undefined){ix.set(x.id,out.length);out.push(x)}else if(!out[i].c&&x.c)out[i]=x}return out};
+// empreinte de l'historique : nombre de lignes et catégorie de chacune (une ligne reclassée doit être enregistrée et synchronisée)
+const archSigOf=a=>{let h=0;for(const x of a||[]){const s=(x&&x.c)||'-';for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;h=(h*31+7)|0}return (a||[]).length+':'+((a||[]).length?a[a.length-1].id:'')+':'+h};
+// même id des deux côtés : on garde la ligne qui a une catégorie, et de préférence une catégorie qui existe encore
+const archRank=()=>{const ids=new Set((S.channels||[]).map(n=>n.id));return x=>!x||!x.c?0:!ids.size||ids.has(x.c)?2:1};
+const archUnion=(a,b)=>{const rk=archRank(),out=[...(a||[])],ix=new Map(out.map((x,i)=>[x.id,i]));for(const x of b||[]){if(!x)continue;const i=ix.get(x.id);if(i===undefined){ix.set(x.id,out.length);out.push(x)}else if(rk(x)>rk(out[i]))out[i]=x}return out};
 try{const a=JSON.parse(lsGet(AKEY)||'null');if(Array.isArray(a))S.archive=archUnion(a,S.archive)}catch(e){}
 // enregistre l'état sur cet appareil : l'historique seulement s'il a changé
-function persist(){const {archive,...r}=S;lsSet(KEY,JSON.stringify(r));const sg=archSigOf(S.archive);if(sg!==archSig){lsSet(AKEY,JSON.stringify(S.archive||[]));archSig=sg}}
+let lsWarned=false;
+// mémoire de l'appareil pleine : on libère d'abord les vieilles copies « journee.* », sinon on le dit (jamais de perte silencieuse)
+function lsKeep(k,v){if(lsSet(k,v))return true;
+ try{Object.keys(localStorage).filter(x=>x.startsWith('journee.')).forEach(lsDel)}catch(e){}
+ if(lsSet(k,v))return true;
+ if(!lsWarned){lsWarned=true;setTimeout(()=>{if(typeof toast==='function')toast('La mémoire de cet appareil est pleine : tes changements n’y sont plus gardés. Exporte une sauvegarde (Réglages).')},50)}
+ return false}
+function persist(){const {archive,...r}=S;lsKeep(KEY,JSON.stringify(r));const sg=archSigOf(S.archive);if(sg!==archSig&&lsKeep(AKEY,JSON.stringify(S.archive||[])))archSig=sg}
 if(!S.settings.googleClientId)S.settings.googleClientId=CONFIG.googleClientId;
 if(!S.settings.msClientId)S.settings.msClientId=CONFIG.msClientId;
 let pushT=null,snap=null,syncTried=false;
@@ -64,6 +73,8 @@ function stamp(byDiem){
    // uu = dernier changement fait par toi (pas par le placement automatique) : c'est lui qui compte face à une suppression
    let auto=false;if(prev&&prev[k]!==undefined){try{const p=JSON.parse(prev[k]),strip=o=>{const c=Object.assign({},o);for(const f of AUTOF)delete c[f];return JSON.stringify(c)};auto=strip(p)===strip(r)}catch(e){}}
    if(x.rfAt&&now-x.rfAt<3000)auto=true; // report automatique du matin
+   // tâche de routine ou d'habitude que Diem vient de créer seule : ce n'est pas un geste de Jonathan (sauf si elle revient après une suppression annulée)
+   if((!prev||prev[k]===undefined)&&!x.uu&&!x.hbManual&&!S.deleted[k]&&/^tasks:g[rh]-/.test(k))auto=true;
    if(!auto)x.uu=now}};
  for(const c of COLL)for(const x of S[c]||[])mark(c+':'+x.id,x);
  for(const c of MAPS)for(const [key,v] of Object.entries(S[c]||{}))if(v&&typeof v==='object')mark(c+':'+key,v);
@@ -314,9 +325,9 @@ function addTask(text,day,opt){
  if(q.repeat){if(!t.day)t.day=today();setRecur(t,q.repeat,{n:q.rn,dom:q.rdom})}
  save();render();aiWatch(t);emit('task:add',{task:t});return t;
 }
-async function toggleDone(id){
- const t=T(id);if(!t)return;
- if(S.running&&S.running.taskId===id)stopTimer();
+// cocher / décocher : une seule règle (case, clavier, focus, sélection multiple) ; donePush prévient Google Agenda et To Do
+function doneCore(t){
+ if(S.running&&S.running.taskId===t.id)stopTimer();
  t.done=!t.done;t.doneAt=t.done?Date.now():null;if(t.done&&!t.day)t.day=today();
  {const h=habitOfTask(t);if(h&&t.day){h.log=Object.assign({},h.log||{});if(t.done)h.log[t.day]=1;else delete h.log[t.day]}}
  {const r=recOf(t);if(r&&r.rule==='after'){if(t.done){r.lastPrev=r.last||null;r.last=today()}else{r.last=r.lastPrev||null;S.tasks=S.tasks.filter(x=>!(x.recurId===r.id&&x!==t&&!x.done))}}
@@ -327,9 +338,15 @@ async function toggleDone(id){
    // plusieurs cases cochées d'affilée : chaque tâche faite s'enchaîne derrière les précédentes, sans les chevaucher
    for(let k=0;k<30;k++){const hit=S.tasks.filter(x=>x!==t&&x.done&&!x.evId&&x.block&&x.day===today()&&+new Date(x.block.start)<b&&+new Date(x.block.end)>a).sort((p,q)=>+new Date(q.block.end)-+new Date(p.block.end))[0];if(!hit)break;a=+new Date(hit.block.end);b=a+mins*60000}
    setRange(t,new Date(a),new Date(b),true)}else finishBlock(t)}
- save();render();if(t.done){chime(660)}emit(t.done?'task:done':'task:undone',{task:t});
+}
+async function toggleDone(id){
+ const t=T(id);if(!t)return;
+ doneCore(t);save();render();if(t.done){chime(660)}emit(t.done?'task:done':'task:undone',{task:t});
  // projet : la tâche suivante est proposée pour aujourd'hui
  if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+proj(t.proj).name+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
+ await donePush(t);
+}
+async function donePush(t){
  if(t.block&&t.block.gcalId&&gTok())gFetch(`/calendars/${blkCal(t)}/events/${encodeURIComponent(t.block.gcalId)}`,{method:'PATCH',body:JSON.stringify({summary:(t.done?'✓ ':'')+t.title})}).catch(()=>{});
  if(t.src&&msOn()){
   try{await graph(`/me/todo/lists/${encodeURIComponent(t.src.listId)}/tasks/${encodeURIComponent(t.src.taskId)}`,{method:'PATCH',body:JSON.stringify({status:t.done?'completed':'notStarted'})});delete todo.tasks[t.src.listId];renderSide()}

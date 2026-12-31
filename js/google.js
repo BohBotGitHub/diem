@@ -9,10 +9,17 @@ function taskCal(t){const c=ch(t.channel);if(c&&c.lvl!==undefined)return nodeCal
 const blkCal=t=>encodeURIComponent((t.block&&t.block.cal)||S.settings.calendarId||'primary');
 function gTok(){try{const o=JSON.parse(lsGet('diem.g')||'null');return o&&o.exp>Date.now()+30000?o.t:null}catch(e){return null}}
 const gWas=()=>!!lsGet('diem.g.on');
+// numéro à usage unique joint à chaque demande de connexion : au retour, un lien fabriqué par quelqu'un d'autre ne l'a pas et est ignoré
+function oauthState(kind){const n=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ let L=[];try{L=JSON.parse(lsGet('diem.oauth')||'[]')}catch(e){}
+ lsSet('diem.oauth',JSON.stringify([...L.filter(x=>Date.now()-x.at<36e5),{n,at:Date.now()}].slice(-5)));
+ return kind+'|'+view+'|'+cur+'|'+n}
+function oauthCheck(n){let L=[];try{L=JSON.parse(lsGet('diem.oauth')||'[]')}catch(e){}
+ const ok=!!n&&L.some(x=>x.n===n&&Date.now()-x.at<36e5);if(ok)lsSet('diem.oauth',JSON.stringify(L.filter(x=>x.n!==n)));return ok}
 function gLogin(silent){
  if(!S.settings.googleClientId){toast('Ajoute d’abord ton identifiant client Google dans Réglages');go('settings');return}
  const hint=lsGet('diem.g.email');
- const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('diem.g.mail')?(lsGet('diem.g.mailmod')?' https://www.googleapis.com/auth/gmail.modify':' https://www.googleapis.com/auth/gmail.readonly'):'')+(lsGet('diem.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':'')+(lsGet('diem.g.remarks')?' https://www.googleapis.com/auth/drive.file':''),include_granted_scopes:'true',state:(silent?'gs':'g')+'|'+view+'|'+cur,prompt:silent?'none':'consent'});
+ const p=new URLSearchParams({client_id:S.settings.googleClientId.trim(),redirect_uri:REDIRECT,response_type:'token',scope:'email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata'+(lsGet('diem.g.mail')?(lsGet('diem.g.mailmod')?' https://www.googleapis.com/auth/gmail.modify':' https://www.googleapis.com/auth/gmail.readonly'):'')+(lsGet('diem.g.inbox')?' https://www.googleapis.com/auth/drive.readonly':'')+(lsGet('diem.g.remarks')?' https://www.googleapis.com/auth/drive.file':''),include_granted_scopes:'true',state:oauthState(silent?'gs':'g'),prompt:silent?'none':'consent'});
  if(hint)p.set('login_hint',hint);
  if(silent)lsSet('diem.g.last',String(Date.now()));
  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
@@ -39,7 +46,7 @@ const gScope=()=>{try{return (JSON.parse(lsGet('diem.g')||'{}').scope)||''}catch
 async function loadCals(){
  if(gCals)return gCals;
  try{const j=await gFetch('/users/me/calendarList?minAccessRole=reader&maxResults=100');gCals=(j.items||[]).map(c=>({id:c.id,name:c.summaryOverride||c.summary,color:c.backgroundColor,primary:!!c.primary,selected:c.selected!==false,write:c.accessRole==='owner'||c.accessRole==='writer'}))}
- catch(e){gCals=[{id:S.settings.calendarId||'primary',name:'Agenda principal',primary:true,selected:true}]}
+ catch(e){return [{id:S.settings.calendarId||'primary',name:'Agenda principal',primary:true,selected:true}]} // panne passagère : pas retenue, la liste complète revient au prochain essai
  return gCals;
 }
 const calOn=c=>{const m=(S.settings.cals||{})[c.id];return m===undefined?c.selected:m};

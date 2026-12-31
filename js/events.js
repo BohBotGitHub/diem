@@ -181,7 +181,10 @@ document.addEventListener('click',async e=>{
   case'tplsave':{const name=($('[data-tplname]').value||'').trim()||'Modèle',items=tplFromText($('[data-tpltext]').value||'');if(!items.length){toast('Ajoute au moins une tâche');break}S.templates=S.templates||[];let tp=id&&S.templates.find(x=>x.id===id);if(tp){tp.name=name;tp.items=items}else S.templates.push({id:uid(),name,items});save();closeModal();toast('Modèle enregistré');break}
   case'tpldel':S.templates=(S.templates||[]).filter(x=>x.id!==id);save();closeModal();break;
   case'tplapply':applyTpl(id,b.dataset.day||null);break;
-  case'tplfromday':{const ts=dayTasks(cur).filter(t=>!t.recurId);if(!ts.length){toast('Aucune tâche ce jour-là');break}S.templates=S.templates||[];const tp={id:uid(),name:'Journée type du '+fmtDay(cur,{day:'numeric',month:'short'}),items:ts.map(t=>({title:t.title,est:t.est,channel:t.channel,subs:t.subtasks.map(x=>x.t)}))};S.templates.push(tp);save();editTpl(tp.id);break}
+  // les tâches du jour deviennent une routine à la demande (les anciens « modèles » sont des routines depuis la v3.2.2)
+  case'tplfromday':{const ts=dayTasks(cur).filter(t=>!t.recurId);if(!ts.length){toast('Aucune tâche ce jour-là');break}
+   const r={id:uid(),title:'Journée type du '+fmtDay(cur,{day:'numeric',month:'short'}),rule:'manual',kind:'pack',from:today(),skip:[],est:ts.reduce((a,t)=>a+(t.est||0),0),channel:(ts.find(t=>t.channel)||{}).channel||null,subs:ts.map(t=>t.title),pos:'bottom',notes:''};
+   S.recurring=S.recurring||[];S.recurring.push(r);save();closeModal();render();recSheet(r.id);toast('Routine créée : à ajouter quand tu veux');break}
   case'tplsug':{const x=tplSuggestions().find(z=>z.c===b.dataset.c);if(x){S.templates=S.templates||[];S.templates.push({id:uid(),name:'Routine '+ch(x.c).name,items:x.items});save();render();toast('Routine créée')}break}
   case'archcopy':{const a=(S.archive||[]).find(x=>x.id===id);if(a){S.tasks.push(newTask({title:a.t,channel:a.c,est:a.e||Math.round((a.a||0)/60)||0,day:today(),order:nextOrder(today())}));save();closeModal();go('today');toast('Ajoutée à aujourd’hui')}break}
   case'palopen':if(!$('#modal').classList.contains('hidden')&&!ritual)closeModal();openAdd(cur);break;
@@ -211,7 +214,7 @@ document.addEventListener('click',async e=>{
    location.reload();break}
   case'hoursreset':{const i=S.days[today()];if(i){delete i.hs;delete i.he}save();closeModal();render();break}
   case'rollmenu':rollMenu(id);break;
-  case'rolltomorrow':{const t=T(id);if(!t)break;t.roll=0;closeModal();const to=nextFreeDay(t);moveTask(id,to,true);putFront([id],T(id).day);save();render();toast(to===addDays(today(),1)?'Reportée à demain':asked===addDays(today(),1)?'Demain est plein : reportée au '+fmtDay(to,{weekday:'long',day:'numeric'}):'Déplacée au '+fmtDay(to,{weekday:'long',day:'numeric',month:'short'}));break}
+  case'rolltomorrow':{const t=T(id);if(!t)break;t.roll=0;closeModal();const to=nextFreeDay(t);moveTask(id,to,true);putFront([id],T(id).day);save();render();toast(to===addDays(today(),1)?'Reportée à demain':'Demain est plein : reportée au '+fmtDay(to,{weekday:'long',day:'numeric'}));break}
   case'rolldrop':deleteTask(id);closeModal();render();toast('Tâche supprimée');break;
   case'energy':{if(ritual&&ritual.type==='plan'&&!ritKeep())break;const dd=ritual?ritual.day:cur;S.days[dd]=Object.assign(S.days[dd]||{},{energy:b.dataset.v||''});save();if(ritual)renderRitual();break}
   case'setjob':{const dd=b.dataset.d;S.days[dd]=S.days[dd]||{};if(b.dataset.v==='auto'){delete S.days[dd].job;delete S.days[dd].js;delete S.days[dd].je}else{const j0=jobOf(dd);S.days[dd].job=b.dataset.v||'';if(b.dataset.v&&j0&&j0.auto){S.days[dd].js=j0.s;S.days[dd].je=j0.e}}save();render();queueFlow();if(ritual)renderRitual();break}
@@ -249,7 +252,7 @@ document.addEventListener('click',async e=>{
   case'splitday':{const t=T(id);closeModal();if(!t)break;const xs=splitTaskInDay(t);if(xs.length){save();render();toast(xs.length+' tâches dans la journée, à la place de « '+t.title+' » · ⌘/Ctrl Z pour annuler')}break}
   case'toproj':{const t=T(id);closeModal();if(!t)break;const p=taskToProject(t);save();go('projects');toast('Projet « '+p.name+' » créé · ⌘/Ctrl Z pour annuler');break}
   case'reckind':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);if(r){r.kind=recIsPack(r)?'task':'pack';save();render();recSheet(r.id);toast(r.kind==='pack'?'C’est maintenant une routine':'C’est maintenant une tâche récurrente')}break}
-  case'recnew':{S.recurring=S.recurring||[];const tk=true;const r={id:uid(),title:tk?'Nouvelle routine':'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom',kind:tk?'task':'pack'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
+  case'recnew':{S.recurring=S.recurring||[];const r={id:uid(),title:'Nouvelle routine',rule:'weekly',dow:parseYmd(today()).getDay(),from:today(),skip:[],est:15,pos:'bottom',kind:'task'};S.recurring.push(r);genRecurring();save();render();recSheet(r.id);setTimeout(()=>{const i=document.querySelector('#modal [data-rf="title"]');if(i){i.focus();i.select()}},50);break}
   case'rectoday':{const r=(S.recurring||[]).find(x=>x.id===b.dataset.id);closeModal();if(!r)break;routineToday(r);save();render();toast('« '+r.title+' » ajoutée à aujourd’hui · ⌘/Ctrl Z pour annuler');break}
   case'recsheet':if(!e.target.closest('[data-sgrip]'))recSheet(b.dataset.id);break;
   case'rectohab':{const r=S.recurring.find(x=>x.id===b.dataset.id);closeModal();if(!r)break;const h=recToHabit(r);save();render();toast('« '+h.name+' » est maintenant une habitude · ⌘/Ctrl Z pour annuler');break}
@@ -381,7 +384,7 @@ document.addEventListener('change',async e=>{
  if(el.dataset.chn){const c=ch(el.dataset.chn);if(c){c.name=el.value.trim()||c.name;save()}return}
  if(el.hasAttribute('data-todolist')){todo.listId=el.value;S.settings.todoList=el.value;save();renderSide();return}
  if(el.hasAttribute('data-sunsama')&&el.files[0]){try{const st=importSunsama(await el.files[0].text());showModal(`<div class="rit"><h2>Import Sunsama terminé</h2><div class="stat"><div><b>${st.tasks}</b><small>tâches actives ou récentes</small></div><div><b>${st.archive}</b><small>tâches dans l’historique</small></div><div><b>${st.channels}</b><small>catégories créées</small></div></div><p class="lead">${st.recurring} récurrence(s) active(s), ${st.skipped} rituels ignorés${st.dup?', '+st.dup+' déjà importées':''}.</p><div class="mfoot"><span class="sp"></span><button class="pri" data-act="close">Voir ma journée</button></div></div>`);view='today';cur=today();render()}catch(err){toast('Import impossible : '+err.message)}return}
- if(el.hasAttribute('data-import')&&el.files[0]){try{const j=JSON.parse(await el.files[0].text());if(!Array.isArray(j.tasks))throw new Error('format inconnu');S=Object.assign(defaults(),j);S.settings=Object.assign(defaults().settings,j.settings||{});save();render();toast('Sauvegarde importée')}catch(err){toast('Import impossible : '+err.message)}}
+ if(el.hasAttribute('data-import')&&el.files[0]){try{const j=JSON.parse(await el.files[0].text());if(!Array.isArray(j.tasks))throw new Error('format inconnu');const key=S.settings.aiKey;S=Object.assign(defaults(),j);S.settings=Object.assign(defaults().settings,j.settings||{});if(!S.settings.aiKey)S.settings.aiKey=key||'';/* la clé n'est jamais dans une sauvegarde : on garde celle d'ici */save();render();toast('Sauvegarde importée')}catch(err){toast('Import impossible : '+err.message)}}
 });
 
 /* ---------- glisser-déposer ---------- */
@@ -712,10 +715,29 @@ function keepUnder(b){
 // ---------- annuler partout : Ctrl/⌘ Z revient avant la dernière action sur les tâches ----------
 const UNDO_ACTS=new Set(['reckind','setproj','subtotask','splitday','rectoday','recnew','rectohab','recdel','projdelgo','toproj','projcat','mvtop','mvbottom','ssugadd','sugadd','dumptotasks','mselact','rmsheet','toggle','ritdone','rm','mv','sheetmv','rolltomorrow','rolldrop','tobacklog','setprio','setwhere','keep','phare','rollover','dur','setjob','focusdone','focussubdone','subt','subd','projadd','aiapply','aiapplyall','aiok','refineok']);
 let undoStack=[];
-const undoSnap=()=>JSON.stringify({tasks:S.tasks,days:S.days,projects:S.projects||[],unavail:S.unavail||[],uaDay:S.uaDay||{}});
-function undoCommit(pre,a){if(undoSnap()===pre)return;undoStack.push({s:pre,a});if(undoStack.length>30)undoStack.shift()}
+const UNDO_C=['tasks','projects','recurring','habits','unavail'],UNDO_M=['days','uaDay'];
+const undoSnap=()=>{const o={};for(const c of UNDO_C)o[c]=S[c]||[];for(const c of UNDO_M)o[c]=S[c]||{};return JSON.stringify(o)};
+function undoCommit(pre,a){const post=undoSnap();if(post===pre)return;undoStack.push({s:pre,p:post,a});if(undoStack.length>30)undoStack.shift()}
 const UNDO_LBL={subtotask:'sous-tâche devenue tâche',ua:'indisponibilité',kbmove:'déplacement',adjob:'journée entière',mselact:'sélection',toggle:'coche',ritdone:'coche',rm:'suppression',rolldrop:'suppression',mv:'déplacement',sheetmv:'déplacement',drop:'déplacement',rolltomorrow:'report',tobacklog:'backlog',setprio:'priorité',setwhere:'lieu',dur:'durée',setjob:'type de journée',focusdone:'tâche terminée',rollover:'report'};
-function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}const o=JSON.parse(u.s);S.tasks=o.tasks;S.days=o.days;S.projects=o.projects;if(o.unavail)S.unavail=o.unavail;if(o.uaDay)S.uaDay=o.uaDay;save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
+// Annuler ne défait que ce que l'action a changé : ce qui est arrivé entre-temps (synchro, autre action) reste en place
+function undoApply(pre,post){
+ const days=new Set(),ix=a=>new Map((a||[]).map(x=>[x.id,x]));recs=new Set(),place=(t,a)=>{for(const f of AUTOF){if(a[f]===undefined)delete t[f];else t[f]=a[f]}};
+ for(const c of UNDO_C){const A=ix(pre[c]),B=ix(post[c]),out=[...(S[c]||[])];
+  for(const [id,b] of B)if(!A.has(id)){const i=out.findIndex(x=>x.id===id);if(i>=0)out.splice(i,1);if(c==='tasks')days.add(b.day)} // ajouté par l'action
+  (pre[c]||[]).forEach((a,n)=>{const b=B.get(a.id);if(b&&jeq(bare(a),bare(b)))return;const i=out.findIndex(x=>x.id===a.id);
+   if(c==='tasks'){days.add(a.day);if(b)days.add(b.day)}if(c==='recurring')recs.add(a.id);
+   if(!b){if(i<0)out.splice(Math.min(n,out.length),0,a);return} // supprimé par l'action
+   if(i<0)return; // supprimé depuis : on n'y touche pas
+   const x=out[i]=Object.assign({},out[i]);for(const f of new Set([...Object.keys(a),...Object.keys(b)]))if(f!=='u'&&f!=='uu'&&f!=='ou'&&!jeq(a[f],b[f])){if(a[f]===undefined)delete x[f];else x[f]=a[f]}
+   if(c==='tasks')place(x,a)});
+  S[c]=out}
+ // les voisines du même jour reprennent leur heure et leur ordre, sans toucher à leur contenu
+ {const A=ix(pre.tasks);for(const t of S.tasks){const a=A.get(t.id);if(a&&a.day===t.day&&days.has(t.day)&&!t.done)place(t,a)}
+  // la suite créée toute seule par une coche annulée (« N jours après ») s'en va avec elle
+  if(recs.size)S.tasks=S.tasks.filter(t=>A.has(t.id)||!recs.has(t.recurId)||t.done||!recPristine(t))}
+ for(const c of UNDO_M){const o=S[c]=Object.assign({},S[c]||{}),A=pre[c]||{},B=post[c]||{};for(const k of new Set([...Object.keys(A),...Object.keys(B)]))if(!jeq(bare(A[k]),bare(B[k]))){if(A[k]===undefined)delete o[k];else o[k]=A[k]}}
+}
+function undoPop(){const u=undoStack.pop();if(!u){toast('Rien à annuler');return}undoApply(JSON.parse(u.s),JSON.parse(u.p));save();render();if(ritual)renderRitual();toast('Annulé ('+(UNDO_LBL[u.a]||'dernière action')+')')}
 // ---------- clavier sur la liste : ↑↓ pour choisir, X ou Espace pour cocher, Entrée pour ouvrir, F pour le focus ----------
 let kbSel=null;
 function kbCards(){return [...document.querySelectorAll('#main .list > .card[data-id], #main .donegrp[open] .card[data-id]')]}
@@ -734,7 +756,7 @@ function kbList(e){if(!['today','backlog','projects'].includes(view))return fals
  if(K==='d'&&!e.metaKey&&!e.ctrlKey)return act(()=>moveTask(t.id,addDays(t.day&&t.day>=today()?t.day:today(),1),true),'Reportée d’un jour : '+t.title);
  if(K==='z'&&!e.metaKey&&!e.ctrlKey)return act(()=>{moveTask(t.id,'backlog',true);if(e.shiftKey){const o=S.tasks.filter(x=>!x.day&&!x.done&&x!==t).map(x=>x.order||0);t.order=(o.length?Math.min(...o):1)-1}},'Plus tard : '+t.title);
  if(K==='x'&&(e.metaKey||e.ctrlKey))return act(()=>clearBlock(t,true),'Retirée de l’agenda');
- if(K==='x'){e.preventDefault();if(!t.day)moveTask(t.id,cur,true);const pre=undoSnap();t.pinned=false;const n=flowOn()?(reflow(t.day),1):autoBox(t.day);undoCommit(pre,'kb');save();render();toast(n?'Placée dans l’agenda':'Pas de créneau libre assez long');keepSel();return true}
+ if(K==='x'){e.preventDefault();const pre=undoSnap();if(!t.day)moveTask(t.id,cur,true);t.pinned=false;const n=flowOn()?(reflow(t.day),1):autoBox(t.day);undoCommit(pre,'kb');save();render();toast(n?'Placée dans l’agenda':'Pas de créneau libre assez long');keepSel();return true}
  if(K==='q'&&!e.shiftKey){e.preventDefault();const b=card.querySelector('[data-act="pickcat"]');if(b)b.click();return true}
  if(K==='q'&&e.shiftKey)return act(()=>{const c=catGuess(t.title)||(hasTree()?ruleFor(t.title):null);if(c)t.channel=c},'Catégorie suggérée');
  if(K==='w'){e.preventDefault();const b=card.querySelector('[data-act="estmenu"]');if(b)b.click();return true}
@@ -803,7 +825,7 @@ function mselAct(v){
  if(v==='cat'){openPicker({title:tfl('cat')+' de '+ids.length+' tâche'+(ids.length>1?'s':''),current:null,noneLabel:'Sans catégorie',onPick:to=>{const pre=undoSnap();ids.forEach(id=>{const t=T(id);if(t){catManual(t,to);t.aiCat=false;if(t.block)pushBlock(t)}});undoCommit(pre,'mselact');msel.clear();lpMode=false;save();render();renderMsel();toast(tfl('cat')+' changée · ⌘/Ctrl Z pour annuler')}});return}
  if(v==='proj'){projPick(ids);return}
  const n=ids.length;let msg='';
- if(v==='done'){ids.forEach(id=>{const t=T(id);if(!t.done){t.done=true;t.doneAt=Date.now()}});msg=n+' cochée'+(n>1?'s':'')}
+ if(v==='done'){const ts=ids.map(T).filter(t=>t&&!t.done);ts.forEach(doneCore);setTimeout(()=>ts.forEach(t=>{emit('task:done',{task:t});donePush(t)}),0);msg=n+' cochée'+(n>1?'s':'')}
  else if(v==='today'){ids.forEach(id=>moveTask(id,today(),true));msg='Pour aujourd’hui'}
  else if(v==='tomorrow'){ids.forEach(id=>moveTask(id,nextFreeDay(T(id)),true));const by={};ids.forEach(id=>{const t=T(id);if(t&&t.day)(by[t.day]=by[t.day]||[]).push(id)});Object.entries(by).forEach(([dd,xs])=>putFront(xs,dd));msg='Reportées'}
  else if(v==='d3'||v==='nextw'){const to=DAYMOVES().find(x=>x[1]===(v==='d3'?'Dans 2 jours':'Semaine prochaine'))[0];ids.forEach(id=>moveTask(id,to,true));msg=v==='d3'?'Dans 2 jours':'Semaine prochaine'}

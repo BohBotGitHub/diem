@@ -21,22 +21,26 @@ async function inboxPoll(){
    fid=l.files&&l.files[0]&&l.files[0].id;if(!fid){inboxState='Dossier pas encore créé : il le sera à ta première demande dans Claude.';return}
    S.settings.inboxFolder=fid}
   const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`);
-  const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime&pageSize=100&fields=files(id,name,createdTime)`)).json();
-  const seen=new Set(S.settings.inboxSeen||[]);let n=0;
-  for(const f of l.files||[]){if(seen.has(f.id))continue;
-   let j=null;try{j=JSON.parse(await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).text())}catch(e){j=null}
-   if(j&&j.diem&&j.kind!=='test')n+=inboxApply(j,f.id);
+  const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime%20desc&pageSize=100&fields=files(id,name,createdTime)`)).json();
+  const seen=new Set(S.settings.inboxSeen||[]),n0=seen.size;let n=0;
+  // les 100 plus récents, traités du plus ancien au plus récent
+  for(const f of (l.files||[]).sort((a,b)=>String(a.createdTime||'').localeCompare(String(b.createdTime||'')))){if(seen.has(f.id))continue;
+   let j=null,txt;try{txt=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).text()}catch(e){continue} // pas lu (réseau) : on réessaiera
+   try{j=JSON.parse(txt)}catch(e){j=null}
+   if(j&&j.diem&&j.kind!=='test')n+=inboxApply(j,f.id,Date.parse(f.createdTime)||Date.now());
    seen.add(f.id)}
   S.settings.inboxSeen=[...seen].slice(-400);
   inboxState='Vérifiée à '+hm(new Date());
   if(n){genRecurring();save();render();renderSide&&renderSide()}
-  else if(seen.size!==(S.settings.inboxSeen||[]).length)save();
+  else if(seen.size!==n0)save();
  }catch(e){inboxState='Erreur : '+e.message;if(/insufficient|scope|403/i.test(e.message))inboxState='Accès Drive manquant : clique « Autoriser » à nouveau.'}
  finally{inboxBusy=false;document.querySelectorAll('[data-live="inbox"]').forEach(x=>x.textContent=inboxState)}
 }
 
 /* ---------- lecture d'un fichier ---------- */
-const ixDay=d=>{if(!d)return undefined;if(d==='backlog')return null;if(d==='today'||d==='aujourd’hui'||d==='aujourd\'hui')return today();if(d==='tomorrow'||d==='demain')return addDays(today(),1);return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined};
+// une vraie date AAAA-MM-JJ (« 2026-13-45 » ou « vendredi » n'en sont pas)
+const isYmd=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&ymd(parseYmd(d))===d;
+const ixDay=d=>{if(!d)return undefined;if(d==='backlog')return null;if(d==='today'||d==='aujourd’hui'||d==='aujourd\'hui')return today();if(d==='tomorrow'||d==='demain')return addDays(today(),1);return isYmd(d)?d:undefined};
 const ixCat=n=>{if(!n)return null;const c=(typeof findNode==='function'&&findNode(n))||chByName(n);return c?c.id:null};
 const DOWS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function ixLabel(it){
@@ -63,11 +67,13 @@ function ixTask(it,proj,uidp){
  if(q.repeat&&t.day&&!it.noRepeat)setRecur(t,q.repeat,{n:q.rn,dom:q.rdom});
  return t}
 function ixApplyOne(it,key){
- const ty=it.type||'task';
+ const ty=it.type||'task',gone=S.deleted||{};
+ // déjà arrivé puis supprimé (ici ou sur un autre appareil) : il ne revient pas
+ if(gone[({project:'projects:',routine:'recurring:',habit:'habits:'}[ty]||'tasks:')+key])return 0;
  if(ty==='project'){
   const name=(it.name||it.title||'').trim();if(!name)return 0;
   if((S.projects||[]).some(p=>p.id===key))return 0;
-  S.projects=S.projects||[];const pj={id:key,name,end:/^\d{4}-\d{2}-\d{2}$/.test(it.end||'')?it.end:null,done:false,notes:it.notes||'',cx:1};S.projects.push(pj);
+  S.projects=S.projects||[];const pj={id:key,name,end:isYmd(it.end)?it.end:null,done:false,notes:it.notes||'',cx:1};S.projects.push(pj);
   (it.tasks||[]).forEach((x,i)=>ixTask(typeof x==='string'?{quick:x}:x,pj,key+'-'+i));return 1}
  if(ty==='routine'){
   const title=(it.title||it.name||'').trim();if(!title||S.recurring.some(r=>r.id===key))return 0;
@@ -81,15 +87,16 @@ function ixApplyOne(it,key){
    channel:ixCat(it.cat),icon:HB_ICONS.some(x=>x[0]===it.icon)?it.icon:'spark',est:+it.est||0,toDay:!!(it.toDay&&it.kind!=='quit'),paused:false,log:{},skip:[],created:Date.now(),cx:1,order:Math.max(0,...S.habits.map(x=>x.order||0))+1});return 1}
  return ixTask(it,null,key)?1:0}
 
-function inboxApply(j,fileId){
+// at = date du dépôt : la même sur tous les appareils, donc un message n'arrive jamais en double
+function inboxApply(j,fileId,at){at=at||Date.now();
  const items=(Array.isArray(j.items)?j.items:[]).filter(x=>x&&typeof x==='object'||typeof x==='string').map(x=>typeof x==='string'?{quick:x}:x);if(!items.length)return 0;
  const base='cx'+fileId.slice(-8);
  if(j.kind==='suggest'){
   S.chat=S.chat||[];
-  S.chat.push({role:'assistant',text:'Suggestions tirées de tes conversations Claude'+(j.note?' : '+j.note:'.'),prop:{cx:items,cxBase:base},at:Date.now(),from:'claude'});
+  S.chat.push({role:'assistant',text:'Suggestions tirées de tes conversations Claude'+(j.note?' : '+j.note:'.'),prop:{cx:items,cxBase:base},at,from:'claude'});
   S.chat=S.chat.slice(-30);aiUnread++;if(typeof renderBadge==='function')renderBadge();toast('Le Génie a '+items.length+' suggestion'+(items.length>1?'s':'')+' tirée'+(items.length>1?'s':'')+' de tes conversations');return 1}
  let n=0;items.forEach((it,i)=>{n+=ixApplyOne(it,base+'-'+i)});
- if(n){S.chat=S.chat||[];S.chat.push({role:'assistant',text:'Arrivé depuis Claude'+(j.note?' ('+j.note+')':'')+' :\n'+items.map(it=>'• '+ixLabel(it)).join('\n')+'\nDéjà dans ta journée, avec un contour étincelle : garde ou retire chaque élément en haut de ce volet.',at:Date.now(),from:'claude'});S.chat=S.chat.slice(-30);
+ if(n){S.chat=S.chat||[];S.chat.push({role:'assistant',text:'Arrivé depuis Claude'+(j.note?' ('+j.note+')':'')+' :\n'+items.map(it=>'• '+ixLabel(it)).join('\n')+'\nDéjà dans ta journée, avec un contour étincelle : garde ou retire chaque élément en haut de ce volet.',at,from:'claude'});S.chat=S.chat.slice(-30);
   aiUnread++;if(typeof renderBadge==='function')renderBadge();
   toast(n+' élément'+(n>1?'s':'')+' arrivé'+(n>1?'s':'')+' de Claude : à garder ou retirer (volet du Génie)')}
  return n}

@@ -37,7 +37,7 @@ const hbForce=h=>{const s=hbForceSeries(h);return s.length?s[s.length-1][1]:0};
 
 // cocher / décocher une habitude un jour donné (et la tâche liée, s'il y en a une)
 function hbSet(h,d,v){h.log=Object.assign({},h.log||{});if(v)h.log[d]=1;else delete h.log[d];
- for(const t of S.tasks)if(t.day===d&&t.done!==!!v&&habitOfTask(t)===h){t.done=!!v;t.doneAt=v?Date.now():null}}
+ for(const t of S.tasks)if(t.day===d&&t.done!==!!v&&habitOfTask(t)===h){if(v&&S.running&&S.running.taskId===t.id)stopTimer();t.done=!!v;t.doneAt=v?Date.now():null}}
 function hbToggle(id,d){const h=H(id);if(!h)return;const v=!hbDone(h,d);hbSet(h,d,v);save();render();if(v){chime(784);emit('habit:done',{habit:h,day:d})}}
 
 // clic sur une pastille sous « Ajouter » : l'habitude devient une tâche de ce jour (déjà faite : la décocher)
@@ -139,7 +139,7 @@ function hbSave(){
  if(h.toDay&&!(h.est>0))h.est=15;
  S.habits=S.habits||[];
  let old=null,cur=h;
- if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0){old=S.habits[i];cur=S.habits[i]=Object.assign({},old,h)}}
+ if(h.id){const i=S.habits.findIndex(x=>x.id===h.id);if(i>=0){old=S.habits[i];cur=S.habits[i]=Object.assign({},old,h,{log:old.log||{},skip:old.skip||[],order:old.order})}} // coches, jours sautés et ordre : jamais ceux du brouillon
  else{h.id=uid();h.created=Date.now();h.log={};h.skip=[];h.order=Math.max(0,...S.habits.map(x=>x.order||0))+1;if(!h.channel&&typeof catGuess==='function')h.channel=catGuess(h.name);S.habits.push(h)}
  // la place choisie (haut, bas, Génie) vaut pour toutes ses tâches à venir, posées toutes seules ou ajoutées à la main
  if(old&&(old.pos||'bottom')!==(cur.pos||'bottom'))for(const t of S.tasks)if(t.habitId===cur.id&&!t.done&&t.day&&t.day>=today()){t.done=true;const o=recOrder(cur,t.day);t.done=false;t.order=o;renorm(t.day)}

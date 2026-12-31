@@ -10,7 +10,7 @@ async function msLogin(){
  if(!window.crypto||!crypto.subtle){toast('Il faut ouvrir l’appli en https (ou sur localhost) pour se connecter');return}
  const v=b64url(crypto.getRandomValues(new Uint8Array(32)));lsSet('diem.m.v',v);
  const c=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
- location.href=MS+'/authorize?'+new URLSearchParams({client_id:S.settings.msClientId.trim(),response_type:'code',redirect_uri:REDIRECT,scope:msScope(),code_challenge:c,code_challenge_method:'S256',state:'m',response_mode:'query',prompt:'select_account'});
+ location.href=MS+'/authorize?'+new URLSearchParams({client_id:S.settings.msClientId.trim(),response_type:'code',redirect_uri:REDIRECT,scope:msScope(),code_challenge:c,code_challenge_method:'S256',state:oauthState('m'),response_mode:'query',prompt:'select_account'});
 }
 function msLogout(){lsDel('diem.m');todo.lists=null;todo.tasks={};render()}
 async function msToken(body){

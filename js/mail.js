@@ -41,14 +41,14 @@ async function unreadMails(){const all=[],errs=[];
  if(gmailOk())try{all.push(...await gmailUnread())}catch(e){errs.push(e.message)}
  if(outlookOk())try{all.push(...await outlookUnread())}catch(e){errs.push('Outlook : '+e.message)}
  return{all:all.filter(m=>!mailNoise(m)),errs}}
-const MAIL_ASK=`Voici mes mails non lus. Propose des tâches concrètes (new_tasks) seulement pour ce qui demande une action de ma part :
+const MAIL_ASK=`Voici mes mails non lus. Propose des tâches concrètes (new_items, type task) seulement pour ce qui demande une action de ma part :
 - une question directe qui attend ma réponse (« Répondre à … sur … ») ;
 - un colis ou un retrait à faire (« Retirer le colis … au point relais … », avec la date limite si elle est donnée) ;
 - un rendez-vous à noter ou confirmer ;
 - une facture à payer ou un document à envoyer, avec l’échéance ;
 - toute autre échéance.
 Ignore TOUT ce qui est promotion, newsletter, enquête de satisfaction ou demande d’avis, notification automatique sans action, réseaux sociaux : en cas de doute, ne propose rien. Une tâche seulement si un humain ou une échéance réelle attend quelque chose de moi. Une tâche par action, titre court à l’infinitif, durée réaliste (5 à 30 min), catégorie de la liste, day = aujourd’hui si c’est urgent, sinon le bon jour ou backlog. Dans reason, indique l’expéditeur et l’objet du mail. Pas d’order, pas d’updates. Message : une phrase qui résume (combien de mails lus, combien demandent une action).`;
-const MAIL_ONE=`J’ai choisi ce mail : propose UNE tâche (new_tasks) pour ce qu’il demande, avec tous ses paramètres : titre court à l’infinitif, durée réaliste, catégorie de la liste, jour (aujourd’hui si urgent, sinon le bon jour ou backlog), échéance si le mail en donne une. Dans reason, indique l’expéditeur et l’objet. Pas d’order, pas d’updates. Si le mail n’appelle vraiment aucune action, dis-le dans le message et ne propose rien.`;
+const MAIL_ONE=`J’ai choisi ce mail : propose UNE tâche (new_items, type task) pour ce qu’il demande, avec tous ses paramètres : titre court à l’infinitif (title), durée réaliste (est), catégorie de la liste (cat), jour (day : aujourd’hui si urgent, sinon le bon jour ou backlog), échéance (due) si le mail en donne une. Dans reason, indique l’expéditeur et l’objet. Pas d’order, pas d’updates. Si le mail n’appelle vraiment aucune action, dis-le dans le message et ne propose rien.`;
 // le bouton d'un mail : le Génie prépare la tâche (titre, durée, catégorie, jour), la fenêtre « Ajouter une tâche » s'ouvre déjà remplie
 let mailAdding=false;
 async function mailAdd(i){
@@ -57,11 +57,11 @@ async function mailAdd(i){
  mailAdding=aiBusy=true;toast('Le Génie prépare la tâche…');renderSide();
  let n=null;
  try{const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ONE}\n\n<mails>\n1. [${m.src}] De : ${m.from} | Objet : ${m.subject} | ${m.date}\n   ${(m.snippet||'').replace(/\s+/g,' ')}\n</mails>`}],true);
-  n=r&&r.prop&&(r.prop.new_tasks||[])[0]||null}catch(e){toast('Le Génie n’a pas pu répondre : '+e.message)}
+  n=r&&r.prop&&[...(r.prop.new_items||[]).filter(x=>x&&(x.type||'task')==='task'&&(x.title||x.quick)),...(r.prop.new_tasks||[])][0]||null}catch(e){toast('Le Génie n’a pas pu répondre : '+e.message)}
  finally{mailAdding=aiBusy=false;renderSide()}
- const c=n&&n.channel&&typeof chByName==='function'?chByName(n.channel):null;
- openAdd(n&&n.day==='backlog'?'':(n&&n.day)||cur);
- ad.title=((n&&n.title)||(m.subject||'')).slice(0,120);if(n){ad.est=+n.est||0;ad.channel=c?c.id:null}
+ const c=n&&chByName(n.cat||n.channel),nd=n?ixDay(n.day):undefined;
+ openAdd(nd===null?'':nd||cur);
+ ad.title=((n&&(n.title||n.quick))||(m.subject||'')).slice(0,120);if(n){ad.est=+n.est||0;ad.channel=c?c.id:null;ad.due=ixDay(n.due)||null}
  renderAdd(true);if(!n)toast('Le Génie ne voit pas d’action : à toi de voir')
 }
 async function mailSort(){
@@ -134,7 +134,7 @@ async function mailLoad(force){
  try{const r=await unreadMails();mailList=r.all;mailErr=r.errs.join(' ; ')}catch(e){mailList=[];mailErr=e.message}
  finally{mailLoading=false;renderSide()}
 }
-const mailAgo=d=>{const t=Date.parse(d);return isNaN(t)?'':fmtDay(new Date(t).toISOString().slice(0,10),{day:'numeric',month:'short'})};
+const mailAgo=d=>{const t=Date.parse(d);return isNaN(t)?'':fmtDay(ymd(new Date(t)),{day:'numeric',month:'short'})};
 function viewMail(){
  if(!mailOn())return `<div class="sinfo"><b>Tes mails</b><span>Autorise la lecture (lecture seule) pour voir tes mails non lus ici et laisser le Génie en tirer des tâches. Rien n’est enregistré : seules les tâches que tu acceptes restent.</span><span><button class="sm" data-act="mailallow" data-k="g">Autoriser Gmail</button></span><span class="mute" style="font-size:12px">Gmail doit d’abord être activé dans la console Google Cloud (voir Réglages › Réglages avancés › Trier mes mails).</span></div>`;
  const last=(()=>{for(let i=S.chat.length-1;i>=0;i--)if(S.chat[i].mail&&S.chat[i].role==='assistant')return i;return -1})(),m=last>=0?S.chat[last]:null,items=m?propItems(m.prop):[],ap=(m&&m.applied)||{};

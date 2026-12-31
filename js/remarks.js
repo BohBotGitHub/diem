@@ -19,7 +19,7 @@ async function remSend(){
    const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();fid=l.files&&l.files[0]&&l.files[0].id;
    if(!fid){const c=await (await dfetch('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:REM_NAME,mimeType:'application/vnd.google-apps.folder'})})).json();fid=c.id}
    S.settings.remarksFolder=fid;save()}
-  const at=new Date().toISOString(),body=JSON.stringify({diem:1,kind:'remark',text:txt,at,ver:(typeof VER!=='undefined'?VER:'')},null,1),bd='diemrem';
+  const at=new Date().toISOString(),body=JSON.stringify({diem:1,kind:'remark',text:txt,at,ver:(document.querySelector('.navver b')||{}).textContent||''},null,1),bd='diemrem';
   const mp=`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:'remarque-'+at.replace(/[:.]/g,'-')+'.json',parents:[fid]})}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
   await dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});
   lsDel(REM_DRAFT);closeModal();toast('Remarque envoyée à Claude');
