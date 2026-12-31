@@ -9,6 +9,7 @@ for x in ('lampe.svg','lampe-192.png'):shutil.copy(f'{R}/{x}',f'{D}/{x}')
 for f in os.listdir(f'{R}/dev/demo'):shutil.copy(f'{R}/dev/demo/{f}',f'{D}/{f}')
 s=open(f'{R}/index.html').read()
 s=re.sub(r'<link rel="manifest"[^>]*>','',s)
+s=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',s) # la page qui héberge la démo ajoute son propre code (enregistrement des verdicts)
 s=s.replace('<script src="js/core.js','<script src="demo-data.js"></script>\n<script src="js/core.js',1)
 s=s.replace('</body>','<script src="demo-events.js"></script>\n<script src="demo-panel.js"></script>\n</body>',1)
 # 8/12 : l'étiquette du menu de la démo annonce la version en cours (dev/demo/version.txt, à monter avec la version), pas la dernière en ligne

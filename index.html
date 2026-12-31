@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- garde-fou : seul le code de Diem peut s'exécuter, et la page ne peut parler qu'à Google, Microsoft et Anthropic (voir CLAUDE.md) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.googleapis.com https://gmail.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://api.anthropic.com https://graph.microsoft.com https://login.microsoftonline.com; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Diem</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Diem, planificateur de journée personnel, gratuit et sans serveur : tes données restent dans ton navigateur. Voir about.html.">
 <meta name="theme-color" content="#e8590c">
-<link rel="manifest" href="manifest.json?v=130">
+<link rel="manifest" href="manifest.json?v=131">
 <link rel="icon" href="lampe.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="lampe-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=130">
+<link rel="stylesheet" href="css/app.css?v=131">
 </head>
 <body>
 <noscript><p style="padding:24px;font:16px system-ui">Diem est un planificateur de journée personnel qui fonctionne dans le navigateur (JavaScript requis). <a href="about.html">À propos de Diem et de tes données</a>.</p></noscript>
@@ -50,28 +53,28 @@
 <div id="focus" class="focus hidden"></div>
 <div id="toast" role="status"></div>
 
-<script src="js/core.js?v=130"></script>
-<script src="js/tree.js?v=130"></script>
-<script src="js/icons.js?v=130"></script>
-<script src="js/quotes.js?v=130"></script>
-<script src="js/treeview.js?v=130"></script>
-<script src="js/google.js?v=130"></script>
-<script src="js/flow.js?v=130"></script>
-<script src="js/sync.js?v=130"></script>
-<script src="js/microsoft.js?v=130"></script>
-<script src="js/auth.js?v=130"></script>
-<script src="js/ai.js?v=130"></script>
-<script src="js/mail.js?v=130"></script>
-<script src="js/inbox.js?v=130"></script>
-<script src="js/restore.js?v=130"></script>
-<script src="js/remarks.js?v=130"></script>
-<script src="js/import.js?v=130"></script>
-<script src="js/recat.js?v=130"></script>
-<script src="js/views.js?v=130"></script>
-<script src="js/habits.js?v=130"></script>
-<script src="js/render.js?v=130"></script>
-<script src="js/events.js?v=130"></script>
-<script src="js/gestures.js?v=130"></script>
-<script src="js/main.js?v=130"></script>
+<script src="js/core.js?v=131"></script>
+<script src="js/tree.js?v=131"></script>
+<script src="js/icons.js?v=131"></script>
+<script src="js/quotes.js?v=131"></script>
+<script src="js/treeview.js?v=131"></script>
+<script src="js/google.js?v=131"></script>
+<script src="js/flow.js?v=131"></script>
+<script src="js/sync.js?v=131"></script>
+<script src="js/microsoft.js?v=131"></script>
+<script src="js/auth.js?v=131"></script>
+<script src="js/ai.js?v=131"></script>
+<script src="js/mail.js?v=131"></script>
+<script src="js/inbox.js?v=131"></script>
+<script src="js/restore.js?v=131"></script>
+<script src="js/remarks.js?v=131"></script>
+<script src="js/import.js?v=131"></script>
+<script src="js/recat.js?v=131"></script>
+<script src="js/views.js?v=131"></script>
+<script src="js/habits.js?v=131"></script>
+<script src="js/render.js?v=131"></script>
+<script src="js/events.js?v=131"></script>
+<script src="js/gestures.js?v=131"></script>
+<script src="js/main.js?v=131"></script>
 </body>
 </html>

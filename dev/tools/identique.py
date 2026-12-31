@@ -10,7 +10,7 @@ import mesure as M
 
 CHROME = '/usr/bin/google-chrome'
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
-A = os.path.abspath(args[0]); B = os.path.abspath(args[1] if len(args) > 1 else M.R)
+A = os.path.abspath(args[0] if args else M.R); B = os.path.abspath(args[1] if len(args) > 1 else M.R)
 SHOTS = M.arg('--captures')
 
 # hasard figé (les numéros des éléments créés pendant le parcours sont les mêmes des deux côtés)

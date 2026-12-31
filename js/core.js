@@ -173,7 +173,7 @@ function mergeState(L,R,base){
 // contenu comparable de deux états : l'ordre dans lequel les réglages sont rangés ne compte pas (sinon deux appareils se renvoient le même fichier sans fin)
 const sortKeys=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v;
 const dataJson=x=>{const {running,syncedAt,updatedAt,archive,seen,...r}=x;return JSON.stringify(r,sortKeys)};
-const save=auto=>{S.updatedAt=Date.now();stamp(auto===true||(typeof inFlow!=='undefined'&&inFlow));persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),1500);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
+const save=auto=>{S.updatedAt=Date.now();stamp(auto===true||(typeof inFlow!=='undefined'&&inFlow));persist();clearTimeout(pushT);pushT=setTimeout(()=>driveSync(),auto===true?1500:600);if(typeof queueFlow==='function')queueFlow();if(typeof renderSyncBar==='function'&&navigator.onLine===false)renderSyncBar()};
 const mk=o=>Object.assign({created:Date.now(),id:uid(),title:'',notes:'',channel:null,est:0,actual:0,day:null,done:false,doneAt:null,subtasks:[],order:0,objId:null,recurId:null,src:null,block:null,prio:'',due:null,proj:null},o);
 // LA porte d'entrée de toute nouvelle tâche (règle de Jonathan, 5/12 : jamais de tâche sans catégorie ni durée proposées).
 // Saisie, projet, routine, tâche récurrente, habitude, Génie, boîte Claude, suggestions, rendez-vous, imports, sous-tâche → tâche : tout passe ici.
@@ -351,7 +351,7 @@ async function toggleDone(id){
  const t=T(id);if(!t)return;
  doneCore(t);save();render();if(t.done){chime(660)}emit(t.done?'task:done':'task:undone',{task:t});
  // projet : la tâche suivante est proposée pour aujourd'hui
- if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+proj(t.proj).name+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
+ if(t.done&&t.proj&&typeof projTasks==='function'&&proj(t.proj)){const nx=projTasks(t.proj).find(x=>x.day!==today());const pn=proj(t.proj).name;if(nx&&!projTasks(t.proj).some(x=>x.day===today()))setTimeout(()=>toast('Suite de « '+pn+' » : '+nx.title,'Aujourd’hui',()=>{moveTask(nx.id,today(),true);save();render();toast('Pour aujourd’hui')}),400)}
  await donePush(t);
 }
 async function donePush(t){

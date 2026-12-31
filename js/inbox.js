@@ -16,18 +16,19 @@ async function inboxPoll(){
  if(!inboxOk()||inboxBusy)return;inboxBusy=true;
  try{
   let fid=S.settings.inboxFolder;
-  if(!fid){const q=encodeURIComponent(`name='${INBOX_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  // « 'me' in owners » : un dossier ou un fichier du même nom partagé par quelqu'un d'autre est ignoré
+  if(!fid){const q=encodeURIComponent(`name='${INBOX_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'me' in owners`);
    const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
    fid=l.files&&l.files[0]&&l.files[0].id;if(!fid){inboxState='Dossier pas encore créé : il le sera à ta première demande dans Claude.';return}
    S.settings.inboxFolder=fid}
-  const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`);
+  const q=encodeURIComponent(`'${fid}' in parents and trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder'`);
   const l=await (await dfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime%20desc&pageSize=100&fields=files(id,name,createdTime)`)).json();
   const seen=new Set(S.settings.inboxSeen||[]),n0=seen.size;let n=0;
   // les 100 plus récents, traités du plus ancien au plus récent
   for(const f of (l.files||[]).sort((a,b)=>String(a.createdTime||'').localeCompare(String(b.createdTime||'')))){if(seen.has(f.id))continue;
    let j=null,txt;try{txt=await (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).text()}catch(e){continue} // pas lu (réseau) : on réessaiera
    try{j=JSON.parse(txt)}catch(e){j=null}
-   if(j&&j.diem&&j.kind!=='test')n+=inboxApply(j,f.id,Date.parse(f.createdTime)||Date.now());
+   if(j&&j.diem&&j.kind!=='test')try{n+=inboxApply(j,f.id,Date.parse(f.createdTime)||Date.now())}catch(e){} // un fichier mal formé n'empêche pas de lire les suivants
    seen.add(f.id)}
   S.settings.inboxSeen=[...seen].slice(-400);
   inboxState='Vérifiée à '+hm(new Date());
@@ -43,7 +44,16 @@ const isYmd=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&ymd(parseYmd(d))===d;
 const ixDay=d=>{if(!d)return undefined;if(d==='backlog')return null;if(d==='today'||d==='aujourd’hui'||d==='aujourd\'hui')return today();if(d==='tomorrow'||d==='demain')return addDays(today(),1);return isYmd(d)?d:undefined};
 const ixCat=n=>{if(!n)return null;const c=(typeof findNode==='function'&&findNode(n))||chByName(n);return c?c.id:null};
 const DOWS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
-function ixLabel(it){
+// ce qui vient de l'extérieur (fichier, Génie) n'a que des textes là où on attend un texte, et des durées d'une journée au plus
+const ixStr=v=>typeof v==='string'?v.slice(0,5000):typeof v==='number'?String(v):'',ixMin=v=>{v=Math.round(+v);return v>0?Math.min(v,1440):0};
+function ixClean(it){const o=Object.assign({},it);
+ for(const k of ['type','title','name','quick','day','due','end','from','cat','category','project','prio','where','notes','at','rule','freq','kind','icon','reason'])if(o[k]!==undefined)o[k]=ixStr(o[k]);
+ if(!['home','out','any'].includes(o.where))delete o.where;
+ if(o.est!==undefined)o.est=ixMin(o.est);
+ if(o.subtasks!==undefined)o.subtasks=(Array.isArray(o.subtasks)?o.subtasks:[]).slice(0,100).map(ixStr).filter(Boolean);
+ if(o.tasks!==undefined)o.tasks=(Array.isArray(o.tasks)?o.tasks:[]).slice(0,200).filter(Boolean).map(x=>typeof x==='object'?ixClean(x):ixStr(x)).filter(Boolean);
+ if(!Array.isArray(o.days))delete o.days;return o}
+function ixLabel(it){it=ixClean(it);
  const ty=it.type||'task',x=it.title||it.name||it.quick||'';
  if(ty==='project')return 'Projet : '+x+(it.tasks&&it.tasks.length?' · '+it.tasks.length+' tâche'+(it.tasks.length>1?'s':''):'');
  if(ty==='routine')return 'Routine : '+x+' ('+(RULES[it.rule]?recLabel({rule:it.rule,n:+it.n,dom:+it.dom,dow:typeof it.dow==='number'?it.dow:DOWS.indexOf(String(it.dow||'').toLowerCase())}):'chaque semaine')+')';
@@ -56,7 +66,7 @@ function ixTask(it,proj,uidp){
  let day=ixDay(it.day);if(day===undefined)day=q.day!==undefined?q.day:(proj?null:today());
  const id=uidp||uid();if(T(id))return null;
  const pj=proj||(it.project&&findProject(it.project))||null;
- const t=newTask({id,title:it.title&&it.quick?it.title:q.title,est:+it.est||q.est||0,channel:ixCat(it.cat||it.category)||q.channel||null,day,order:nextOrder(day),
+ const t=newTask({id,title:it.title&&it.quick?it.title:q.title,est:ixMin(it.est||q.est),channel:ixCat(it.cat||it.category)||q.channel||null,day,order:nextOrder(day),
   due:ixDay(it.due)||q.due||null,proj:pj?(pj.id||pj):q.proj||null,prio:it.prio==='high'||it.prio==='low'?it.prio:q.prio||'',where:it.where||q.where||'',notes:it.notes||'',
   subtasks:[...(it.subtasks||[]),...(q.subtasks||[])].filter(Boolean).map(s=>({id:uid(),t:String(s),d:false})),from:'claude'});
  t.cx=1; // arrivée de Claude : contour étincelle jusqu'à ce que tu la gardes (3.9.13)
@@ -66,7 +76,7 @@ function ixTask(it,proj,uidp){
  if(at&&t.day&&/^\d{1,2}:\d{2}$/.test(at)&&typeof setBlock==='function'){const[hh,mm]=at.split(':').map(Number),dt=parseYmd(t.day);dt.setHours(hh,mm,0,0);t.pinned=true;setBlock(t,dt,true)}
  if(q.repeat&&t.day&&!it.noRepeat)setRecur(t,q.repeat,{n:q.rn,dom:q.rdom});
  return t}
-function ixApplyOne(it,key){
+function ixApplyOne(it,key){it=ixClean(it);
  const ty=it.type||'task',gone=S.deleted||{};
  // déjà arrivé puis supprimé (ici ou sur un autre appareil) : il ne revient pas
  if(gone[({project:'projects:',routine:'recurring:',habit:'habits:'}[ty]||'tasks:')+key])return 0;
@@ -89,7 +99,7 @@ function ixApplyOne(it,key){
 
 // at = date du dépôt : la même sur tous les appareils, donc un message n'arrive jamais en double
 function inboxApply(j,fileId,at){at=at||Date.now();
- const items=(Array.isArray(j.items)?j.items:[]).filter(x=>x&&typeof x==='object'||typeof x==='string').map(x=>typeof x==='string'?{quick:x}:x);if(!items.length)return 0;
+ const items=(Array.isArray(j.items)?j.items:[]).filter(x=>x&&typeof x==='object'||typeof x==='string').slice(0,200).map(x=>typeof x==='string'?{quick:x}:ixClean(x));j=Object.assign({},j,{note:ixStr(j.note)});if(!items.length)return 0;
  const base='cx'+fileId.slice(-8);
  if(j.kind==='suggest'){
   S.chat=S.chat||[];
