@@ -3,11 +3,7 @@
  const OUTER=!!window.DEMO_OUTER;
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
- const ITEMS=[
-  ['17/12 · Arrivées de Claude : la liste','Ce que Claude dépose depuis une conversation (« ajoute ça dans Diem ») arrive tout de suite, et se valide en haut du volet du Génie : ✓ pour garder, corbeille pour retirer, « Tout garder », et un toucher sur le nom t’emmène à l’élément. Fonctionne aussi sans clé du Génie.','cxpanel'],
-  ['17/12 · Arrivées de Claude : le contour étincelle','Sur la tuile, le projet, la routine ou l’habitude arrivés : un contour qui scintille et une pastille « ✦ Claude ✓ ✕ ». Garder enlève le contour ; retirer supprime (⌘/Ctrl Z pour annuler). Une tâche cochée est gardée d’office. Ici : 2 tâches, le projet « Anniversaire de Léa », la routine « Étirements du soir ».','cxcard'],
-  ['17/12 · Glisser des tâches, aussi fluide que les routines','Attrape une tâche et déplace-la dans la liste : sa place reste ouverte en pointillés et voyage entre les autres tuiles, qui s’écartent en glissant (plus de saut au début du geste). Vers un autre jour ou un projet, la liste d’origine se referme doucement. À essayer aussi au doigt (appui long) et dans un projet.','today'],
-  ['17/12 · Surprise visuelle','Garde une arrivée de Claude (✓ sur sa pastille) et regarde l’élément.','cxcard'],
+ const ITEMS=[ // vidée le 31/12 : tout est en ligne (v3.9.14)
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -59,7 +55,7 @@
   box.className=min?'min':'';
   box.innerHTML=`<div class="dph" data-d="tog"><b>Démo · à tester (${ITEMS.length})</b><span class="tag">${min?'Ouvrir':'Réduire'}</span></div>
   <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives, sur une journée déjà entamée. « Montrer » t’emmène au bon endroit ; coche « Ça me va » ou « Pas bon » (et écris une remarque si besoin) ; « Copier le bilan » en bas copie tout d’un coup : colle-le ensuite dans le chat.</p>
-  ${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div>${MINI?'':`<div class="vq" data-i="${i}"><div class="row2"><button data-d="ok" data-i="${i}">Ça me va</button><button data-d="ko" data-i="${i}">Pas bon</button></div><textarea data-d="note" data-i="${i}" rows="2" placeholder="Remarque (surtout si pas bon)…" aria-label="Remarque"></textarea><small class="vst" aria-live="polite"></small></div>`}</div>`).join('')}
+  ${ITEMS.length?'':'<p>Rien à tester pour l’instant : tout est en ligne (v3.9.14).</p>'}${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div>${MINI?'':`<div class="vq" data-i="${i}"><div class="row2"><button data-d="ok" data-i="${i}">Ça me va</button><button data-d="ko" data-i="${i}">Pas bon</button></div><textarea data-d="note" data-i="${i}" rows="2" placeholder="Remarque (surtout si pas bon)…" aria-label="Remarque"></textarea><small class="vst" aria-live="polite"></small></div>`}</div>`).join('')}
   ${MINI?'':`<div class="vq" id="dpfinal" style="margin-top:8px"><div class="row2"><button data-d="bilan" class="vsend">Copier le bilan</button></div><small class="vfin" aria-live="polite"></small></div>`}
   <div class="row2" style="margin-top:8px"><button data-d="reset">Remettre la démo à zéro</button></div></div>`;
  }
