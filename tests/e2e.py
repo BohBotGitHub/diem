@@ -4689,6 +4689,242 @@ def _(c):
     _avance([A, B], 300, 5); g.calls.clear(); _avance([A, B], 60, 1); assert len(g.calls) <= 10, len(g.calls)
     assert not e1 and not e2, (e1, e2); ctx.close(); ctx2.close()
 
+# ---------- 31/12 : filet de tests des connexions, de Microsoft To Do, des mails et de l'import ----------
+class Microsoft:
+    """Faux Microsoft : connexion, listes et tâches To Do, mails Outlook."""
+    def __init__(self):
+        self.lists = [{'id': 'L1', 'displayName': 'Tâches', 'wellknownListName': 'defaultList'}, {'id': 'L2', 'displayName': 'Courses'}]
+        self.tasks = {'L1': [{'id': 'A', 'title': 'Appeler le plombier', 'status': 'notStarted', 'importance': 'high', 'body': {'contentType': 'html', 'content': '<p>Avant <b>midi</b></p>'}, 'dueDateTime': {'dateTime': d(2) + 'T00:00:00'}},
+                             {'id': 'B', 'title': 'Renvoyer le colis', 'status': 'notStarted', 'body': {'contentType': 'text', 'content': ''}}], 'L2': []}
+        self.mails = [{'subject': 'Devis à valider', 'from': {'emailAddress': {'name': 'Atelier Bois', 'address': 'atelier@example.com'}}, 'receivedDateTime': at(8).isoformat(), 'bodyPreview': 'Merci de confirmer avant vendredi.'}]
+        self.calls = []; self.tokens = 0; self.token_status = 200; self.auth = []
+    def login(self, route):
+        u = route.request.url
+        if '/authorize' in u: self.auth.append(urllib.parse.parse_qs(urllib.parse.urlparse(u).query)); return route.fulfill(status=200, content_type='text/html', body='<html>page Microsoft</html>')
+        self.tokens += 1
+        if self.token_status == 0: return route.abort()
+        if self.token_status != 200: return route.fulfill(status=self.token_status, content_type='application/json', body='{"error":"invalid_grant","error_description":"jeton refusé"}')
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': f'acc{self.tokens}', 'refresh_token': 'ref2', 'expires_in': 3600, 'scope': 'Tasks.ReadWrite Mail.Read'}))
+    def graph(self, route):
+        req = route.request; p = urllib.parse.unquote(urllib.parse.urlparse(req.url).path).replace('/v1.0', ''); m = req.method
+        self.calls.append((m, p, req.post_data)); J = lambda o, s=200: route.fulfill(status=s, content_type='application/json', body=json.dumps(o))
+        if p == '/me/todo/lists': return J({'value': self.lists})
+        if p.startswith('/me/mailFolders/inbox/messages'): return J({'value': self.mails})
+        if p.startswith('/me/mailFolders/inbox'): return J({'unreadItemCount': len(self.mails)})
+        mm = re.match(r'/me/todo/lists/([^/]+)/tasks(?:/([^/]+))?$', p)
+        if mm:
+            L = self.tasks.setdefault(mm.group(1), []); x = next((t for t in L if t['id'] == mm.group(2)), None)
+            if m == 'GET' and not mm.group(2): return J({'value': [t for t in L if t['status'] != 'completed']})
+            if m == 'POST': n = dict(json.loads(req.post_data), id=f'N{len(L)}', status='notStarted'); L.append(n); return J(n)
+            if not x: return J({'error': {'message': 'introuvable'}}, 404)
+            if m == 'PATCH': x.update(json.loads(req.post_data))
+            return J(x)
+        J({})
+    def on(self, pg):
+        pg.route('https://login.microsoftonline.com/**', self.login); pg.route('https://graph.microsoft.com/**', self.graph)
+MS_ON = "localStorage.setItem('diem.v1',JSON.stringify({settings:{msClientId:'app-test',aiKey:'k'}}));"
+def ms_tok(exp='Date.now()+3600e3', scope='Tasks.ReadWrite'): return "localStorage.setItem('diem.m',JSON.stringify({t:'acc0',r:'ref1',exp:%s,scope:'%s'}));" % (exp, scope)
+def toasts(pg): pg.evaluate("()=>{window.__toasts=[];new MutationObserver(()=>window.__toasts.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'),{childList:true,subtree:true,characterData:true})}")
+def toast_has(pg, mot): return any(mot in x for x in pg.evaluate('()=>window.__toasts'))
+
+@test('Microsoft To Do : listes, ajout au jour sans doublon, note reprise, coche renvoyée à To Do')
+def _(c):
+    ms = Microsoft(); ctx, pg, errs = new_page(c['b'], storage=MS_ON + ms_tok()); ms.on(pg)
+    pg.evaluate("()=>{sideTab='todo';document.body.classList.add('side-open');renderSide()}"); pg.wait_for_timeout(500)
+    assert pg.locator('#sidebody [data-todolist] option').all_inner_texts() == ['Tâches', 'Courses']
+    assert pg.locator('#sidebody .todo-item').count() == 2 and pg.locator('#sidebody .todo-item .hi').count() == 1
+    pg.click('#sidebody [data-act="todoadd"][data-t="A"]'); pg.wait_for_timeout(200)
+    pg.click('#sidebody [data-act="todoadd"][data-t="A"]'); pg.wait_for_timeout(200)
+    r = st(pg, "S.tasks.filter(t=>t.src).map(t=>[t.title,t.notes,t.day===today(),t.src.listId,t.src.taskId])")
+    assert r == [['Appeler le plombier', 'Avant midi', True, 'L1', 'A']], r
+    assert 'Prévue' in pg.inner_text('#sidebody .todo-item.imp')
+    pg.evaluate("()=>toggleDone(S.tasks.find(t=>t.src).id)"); pg.wait_for_timeout(300)
+    assert ms.tasks['L1'][0]['status'] == 'completed'
+    pg.evaluate("()=>toggleDone(S.tasks.find(t=>t.src).id)"); pg.wait_for_timeout(300); assert ms.tasks['L1'][0]['status'] == 'notStarted'
+    # changer de liste : gardée, liste vide dite
+    pg.select_option('#sidebody [data-todolist]', 'L2'); pg.wait_for_timeout(400)
+    assert st(pg, 'S.settings.todoList') == 'L2' and 'Cette liste est vide' in pg.inner_text('#sidebody')
+    # créer dans To Do une tâche née dans Diem
+    pg.evaluate("async()=>{const t=newTask({id:'loc',title:'Née dans Diem',notes:'détail',day:today()});S.tasks.push(t);await pushTodo(t)}"); pg.wait_for_timeout(200)
+    assert ms.tasks['L2'][0]['title'] == 'Née dans Diem' and st(pg, "T('loc').src.taskId") == 'N0'
+    assert not errs, errs; ctx.close()
+
+@test('Microsoft To Do : cochée, renommée ou supprimée dans To Do, Diem suit ; une panne ne casse rien')
+def _(c):
+    ms = Microsoft(); ctx, pg, errs = new_page(c['b'], clock=at(10, 0), storage=MS_ON + ms_tok()); ms.on(pg); toasts(pg)
+    pg.evaluate("""()=>{for(const [id,k] of [['a','A'],['b','B'],['z','Z']])S.tasks.push(newTask({id,title:'t'+id,day:today(),est:15,src:{type:'mstodo',listId:'L1',taskId:k}}));save();startTimer('a');render()}"""); tick(pg, 200)
+    ms.tasks['L1'][0]['status'] = 'completed'; ms.tasks['L1'][1]['title'] = 'Renvoyer le colis à la poste'
+    pg.evaluate("()=>syncTodo()"); pg.wait_for_timeout(400); tick(pg, 200)
+    r = st(pg, "[T('a').done,!!T('a').doneAt,S.running,T('b').title,T('z').src,T('z').done]")
+    assert r == [True, True, None, 'Renvoyer le colis à la poste', None, False], r
+    n = len(ms.calls); pg.evaluate("()=>syncTodo()"); pg.wait_for_timeout(300)
+    assert [x[1] for x in ms.calls[n:]] == ['/me/todo/lists/L1/tasks/B'], ms.calls[n:]   # la faite et la déliée ne sont plus redemandées
+    # Microsoft en panne : un message, la page reste utilisable
+    pg.unroute('https://graph.microsoft.com/**'); pg.route('https://graph.microsoft.com/**', lambda r: r.fulfill(status=503, content_type='application/json', body='{"error":{"message":"service indisponible"}}'))
+    pg.evaluate("()=>{todo.lists=null;todo.tasks={};sideTab='todo';document.body.classList.add('side-open');renderSide()}"); pg.wait_for_timeout(400)
+    assert toast_has(pg, 'service indisponible') and 'Aucune liste trouvée' in pg.inner_text('#sidebody')
+    assert not errs, errs; ctx.close()
+
+@test('Microsoft : session renouvelée une seule fois ; une panne de réseau ne déconnecte pas, un refus oui')
+def _(c):
+    ms = Microsoft(); ctx, pg, errs = new_page(c['b'], storage=MS_ON + ms_tok('Date.now()-1000')); ms.on(pg); toasts(pg)
+    pg.evaluate("async()=>{await Promise.all([graph('/me/todo/lists'),graph('/me/todo/lists'),graph('/me/todo/lists')])}")
+    assert ms.tokens == 1, ms.tokens
+    o = json.loads(pg.evaluate("()=>localStorage.getItem('diem.m')")); assert o['t'] == 'acc1' and o['r'] == 'ref2'
+    pg.evaluate("()=>{const o=JSON.parse(localStorage.getItem('diem.m'));o.exp=1;localStorage.setItem('diem.m',JSON.stringify(o))}")
+    ms.token_status = 0
+    assert pg.evaluate("async()=>{try{await graph('/me/todo/lists');return 'ok'}catch(e){return e.message}}") == 'Microsoft non connecté'
+    assert pg.evaluate("()=>!!localStorage.getItem('diem.m')"), 'déconnecté par une simple panne de réseau'
+    ms.token_status = 400
+    pg.evaluate("async()=>{try{await graph('/me/todo/lists')}catch(e){}}")
+    assert pg.evaluate("()=>localStorage.getItem('diem.m')") is None and toast_has(pg, 'Session Microsoft expirée')
+    assert not errs, errs; ctx.close()
+
+@test('Connexion Microsoft : demande protégée (code à usage unique), accès aux mails seulement si demandé, refus et déconnexion')
+def _(c):
+    ms = Microsoft(); ctx, pg, errs = new_page(c['b'], storage=MS_ON); ms.on(pg)
+    pg.evaluate("()=>msLogin()"); pg.wait_for_url('https://login.microsoftonline.com/**'); q = ms.auth[0]
+    assert q['client_id'] == ['app-test'] and q['code_challenge_method'] == ['S256'] and len(q['code_challenge'][0]) >= 43 and q['response_type'] == ['code']
+    assert 'Mail.Read' not in q['scope'][0] and 'Tasks.ReadWrite' in q['scope'][0] and q['state'][0].startswith('m|')
+    assert q['redirect_uri'] == [BASE]
+    # retour accepté : le code est échangé, To Do s'ouvre
+    pg.goto(BASE + '?code=bon&state=' + urllib.parse.quote(q['state'][0])); pg.wait_for_timeout(900)
+    assert ms.tokens == 1 and pg.evaluate("()=>[!!localStorage.getItem('diem.m'),localStorage.getItem('diem.m.v'),sideTab,location.search]") == [True, None, 'todo', '']
+    # mails demandés : l'accès Mail.Read est ajouté à la demande suivante
+    pg.evaluate("()=>mailAllow('m')"); pg.wait_for_url('https://login.microsoftonline.com/**'); assert 'Mail.Read' in ms.auth[1]['scope'][0]
+    # refus sur l'écran Microsoft : un message, rien de cassé
+    pg.goto(BASE + '?error=access_denied&error_description=Refus%C3%A9&state=m'); pg.wait_for_timeout(700)
+    assert 'Refusé' in pg.inner_text('#toast')
+    pg.evaluate("()=>{mailStop('m');msLogout()}"); assert pg.evaluate("()=>[localStorage.getItem('diem.m'),localStorage.getItem('diem.m.mail'),todo.lists]") == [None, None, None]
+    # sans identifiant d'application : on est envoyé aux réglages
+    pg.evaluate("()=>{S.settings.msClientId='';msLogin()}"); pg.wait_for_timeout(150); assert pg.evaluate('()=>view') == 'settings'
+    assert not errs, errs; ctx.close()
+
+@test('Connexion Google : accès demandés selon tes réglages, retour refusé, session expirée, déconnexion')
+def _(c):
+    seen = []
+    def auth(r): seen.append(urllib.parse.parse_qs(urllib.parse.urlparse(r.request.url).query)); r.fulfill(status=200, content_type='text/html', body='<html>page Google</html>')
+    ctx, pg, errs = new_page(c['b']); pg.unroute('https://accounts.google.com/**'); pg.route('https://accounts.google.com/**', auth)
+    pg.evaluate("()=>{S.settings.googleClientId='client-test';gLogin()}"); pg.wait_for_url('https://accounts.google.com/**'); q = seen[0]
+    assert q['response_type'] == ['token'] and q['prompt'] == ['consent'] and q['state'][0].startswith('g|') and q['redirect_uri'] == [BASE]
+    sc = q['scope'][0]; assert 'calendar.events' in sc and 'drive.appdata' in sc and 'gmail' not in sc and 'drive.readonly' not in sc and 'drive.file' not in sc
+    pg.goto(BASE); pg.wait_for_timeout(500)
+    pg.evaluate("()=>{S.settings.googleClientId='client-test';localStorage.setItem('diem.g.email','moi@example.com');localStorage.setItem('diem.g.inbox','1');mailAllowMod()}"); pg.wait_for_url('https://accounts.google.com/**'); q = seen[1]
+    assert 'gmail.modify' in q['scope'][0] and 'drive.readonly' in q['scope'][0] and q['login_hint'] == ['moi@example.com']
+    # retour accepté : connecté, l'adresse redevient propre
+    pg.goto(BASE + '#access_token=tok9&expires_in=3600&scope=email&state=' + urllib.parse.quote(q['state'][0])); pg.wait_for_timeout(600)
+    assert pg.evaluate("()=>[gTok(),gWas(),location.hash]") == ['tok9', True, '#today']
+    # session expirée côté Google : Diem le dit et oublie l'accès
+    pg.unroute('https://www.googleapis.com/**'); pg.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, content_type='application/json', body='{"error":{"message":"Invalid Credentials"}}'))
+    assert 'session expirée' in pg.evaluate("async()=>{try{await gFetch('/users/me/calendarList')}catch(e){return e.message}}") and pg.evaluate('()=>gTok()') is None
+    # renouvellement sans clic refusé : noté, pas de message ni de boucle
+    pg.evaluate("()=>{localStorage.removeItem('diem.g.last');gLogin(true)}"); pg.wait_for_url('https://accounts.google.com/**'); q = seen[-1]; assert q['prompt'] == ['none'] and q['state'][0].startswith('gs|')
+    pg.goto(BASE + '#error=interaction_required&state=' + urllib.parse.quote(q['state'][0])); pg.wait_for_timeout(600)
+    n = len(seen); assert pg.evaluate("()=>!!localStorage.getItem('diem.g.fail')"); pg.evaluate("()=>gSilent()"); pg.wait_for_timeout(200); assert len(seen) == n
+    pg.evaluate("()=>gLogout()"); assert pg.evaluate("()=>[gWas(),localStorage.getItem('diem.g.email')]") == [False, None]
+    # sans identifiant client : on est envoyé aux réglages
+    pg.evaluate("()=>{S.settings.googleClientId='';gLogin()}"); pg.wait_for_timeout(150); assert pg.evaluate('()=>view') == 'settings'
+    assert not errs, errs; ctx.close()
+
+GTOK_MAIL = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/gmail.modify'")
+@test('Mails : Outlook et Gmail listés ensemble, marquer comme lu et corbeille, chaque refus de Google expliqué clairement')
+def _(c):
+    ms = Microsoft(); g = Google(); acts = []; st_ = {'s': 200, 'body': {}}
+    def gmail(r):
+        u = r.request.url; J = lambda o, s=200: r.fulfill(status=s, content_type='application/json', body=json.dumps(o))
+        if st_['s'] != 200: return J(st_['body'], st_['s'])
+        if r.request.method == 'POST': acts.append(u.rsplit('/', 2)[-2:]); return J({})
+        if '/labels/INBOX' in u: return J({'messagesUnread': 30})
+        if u.split('?')[0].endswith('/messages'): return J({'messages': [{'id': 'g1'}, {'id': 'g2'}, {'id': 'g3'}]})
+        i = u.split('/messages/')[1].split('?')[0]
+        H = {'g1': [('Subject', 'Facture de janvier'), ('From', 'Compta <compta@example.com>'), ('Date', at(9).strftime('%a, %d %b %Y %H:%M:%S +0000'))],
+             'g2': [('Subject', 'Nos nouveautés'), ('From', 'newsletter@example.com'), ('List-Unsubscribe', '<x>')],
+             'g3': [('Subject', 'Colis à retirer'), ('From', 'Point relais <relais@example.com>')]}[i]
+        J({'id': i, 'snippet': 'texte', 'payload': {'headers': [{'name': a, 'value': b} for a, b in H]}})
+    ctx, pg, errs = new_page(c['b'], google=g, storage=MS_ON + ms_tok(scope='Tasks.ReadWrite Mail.Read') + GTOK_MAIL); ms.on(pg); pg.route('https://gmail.googleapis.com/**', gmail); toasts(pg)
+    pg.evaluate("()=>{sideTab='mail';document.body.classList.add('side-open');renderSide();return mailLoad(true)}"); pg.wait_for_timeout(300)
+    t = pg.inner_text('#sidebody'); assert 'Facture de janvier' in t and 'Colis à retirer' in t and 'Devis à valider' in t and 'Nos nouveautés' not in t and 'Non lus (3)' in t, t
+    pg.click('#sidebody [data-act="mailread"][data-i="0"]'); pg.wait_for_timeout(250); pg.click('#sidebody [data-act="maildel"][data-i="0"]'); pg.wait_for_timeout(250)
+    assert acts == [['g1', 'modify'], ['g3', 'trash']] and 'Non lus (1)' in pg.inner_text('#sidebody'), acts
+    assert pg.evaluate("()=>unreadCount()") == 31
+    # chaque refus a son explication
+    for s, body, mot in ((401, {}, 'a expiré'), (403, {'error': {'message': 'Gmail API has not been used in project 1 before or it is disabled'}}, 'pas activée'),
+                         (403, {'error': {'message': 'Request had insufficient authentication scopes'}}, 'n’a pas donné l’accès'), (403, {'error': {'message': 'autre'}}, 'accès Gmail refusé'), (429, {}, 'réessaie dans une minute'), (500, {}, 'erreur 500')):
+        st_.update(s=s, body=body); pg.evaluate("()=>mailLoad(true)"); pg.wait_for_timeout(200)
+        e = pg.evaluate('()=>mailErr'); assert mot in e, (s, e)
+        assert pg.evaluate("()=>mailList.length") == 1   # Outlook reste lu quand Gmail refuse
+    # sans l'accès « modifier » : on le dit au lieu d'échouer en silence
+    pg.evaluate("()=>{const o=JSON.parse(localStorage.getItem('diem.g'));o.scope=o.scope.replace('gmail.modify','gmail.readonly');localStorage.setItem('diem.g',JSON.stringify(o));mailList=[{id:'g1',src:'Gmail',subject:'x',from:'y'}];return mailAct(0,'read')}")
+    assert toast_has(pg, 'autoriser la modification')
+    assert not errs, errs; ctx.close()
+
+@test('Mails : aucun non-lu, panne du Génie, arrêt de Gmail (accès retiré chez Google), suggestion « Lire mes mails »')
+def _(c):
+    g = Google(); rev = []; auth = []
+    ctx, pg, errs = new_page(c['b'], google=g, clock=at(10, 0), storage=MS_ON.replace("aiKey:'k'", "aiKey:'k',googleClientId:'client-test',mailThresh:5") + GTOK_MAIL); toasts(pg)
+    n = {'unread': 0}
+    pg.route('https://gmail.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'messagesUnread': n['unread'], 'messages': []})))
+    pg.route('https://oauth2.googleapis.com/**', lambda r: (rev.append(r.request.url), r.fulfill(status=200, body='{}')))
+    pg.unroute('https://accounts.google.com/**'); pg.route('https://accounts.google.com/**', lambda r: (auth.append(r.request.url), r.fulfill(status=200, content_type='text/html', body='<html>Google</html>')))
+    pg.evaluate("()=>mailSort()"); pg.wait_for_timeout(300); assert 'Aucun mail non lu' in st(pg, 'S.chat[S.chat.length-1].text')
+    pg.evaluate("()=>{unreadMails=async()=>({all:[{src:'Gmail',from:'a',subject:'b',date:'',snippet:'c'}],errs:[]});callClaude=async()=>{throw new Error('clé API refusée')};return mailSort()}"); pg.wait_for_timeout(200)
+    assert 'clé API refusée' in st(pg, 'S.chat[S.chat.length-1].text') and pg.evaluate('()=>[aiBusy,mailBusy]') == [False, False]
+    # sans clé du Génie : on le dit
+    pg.evaluate("()=>{const k=S.settings.aiKey;S.settings.aiKey='';mailSort();mailList=[{subject:'x'}];mailAdd(0);S.settings.aiKey=k}"); assert toast_has(pg, 'clé Claude')
+    # suggestion « Lire mes mails » : seulement au-dessus du seuil, une fois par jour
+    pg.evaluate("()=>mailWatch()"); pg.wait_for_timeout(200); assert st(pg, "(S.days[today()]||{}).mailAuto") is None
+    n['unread'] = 12; pg.evaluate("()=>mailWatch()"); pg.wait_for_timeout(200); assert st(pg, "[S.days[today()].mailAuto,S.days[today()].mailSug]") == [True, 12]
+    # arrêter Gmail : l'accès est retiré chez Google, puis reconnexion sans les mails
+    pg.evaluate("()=>mailStop('g')"); pg.wait_for_timeout(300); tick(pg, 800); pg.wait_for_url('https://accounts.google.com/**')
+    assert len(rev) == 1 and 'token=tok' in rev[0] and 'gmail' not in urllib.parse.unquote(auth[-1])
+    assert not errs, errs; ctx.close()
+
+def sunsama_csv(rows):
+    import csv, io
+    cols = ['id','text','channel','context','sequenceRule','startDate','completedDate','timeEstimate','actualTimeSeconds','notes','subtasks','createdAt','latestDailyPriority','scheduledTime','objective']
+    f = io.StringIO(); w = csv.DictWriter(f, fieldnames=cols); w.writeheader()
+    for r in rows: w.writerow({k: r.get(k, '') for k in cols})
+    return f.getvalue()
+
+@test('Import Sunsama sans l’Arbre : catégories créées, récurrences (jour, semaine, mois), créneau, priorité, fichier refusé')
+def _(c):
+    rows = [{'id': 'a', 'text': 'Écrire, "relire"\net envoyer', 'channel': '#Bureau', 'context': 'Pro', 'startDate': d(0), 'timeEstimate': '30', 'latestDailyPriority': 'Low Priority', 'notes': '<ul><li>un</li><li>deux</li></ul><p>fin</p>',
+             'subtasks': json.dumps([{'title': 'Plan', 'completedDate': 'x'}, {'title': ''}]), 'scheduledTime': json.dumps([{'startDate': at(15).isoformat(), 'endDate': at(15, 30).isoformat()}]), 'objective': 'Finir le dossier', 'createdAt': at(8).isoformat()},
+            {'id': 'b', 'text': 'Vieille tâche jamais faite', 'channel': '#Bureau', 'context': 'Pro', 'startDate': d(-45)},
+            {'id': 'c', 'text': 'Ancienne faite', 'channel': '#Maison', 'context': 'Perso', 'startDate': d(-40), 'completedDate': d(-40) + 'T10:00:00Z', 'timeEstimate': '20', 'actualTimeSeconds': '900', 'objective': 'Vieux'},
+            {'id': 'r1', 'text': 'Étirements', 'channel': '#Sport', 'context': 'Perso', 'sequenceRule': 'every day', 'startDate': d(-1), 'completedDate': d(-1) + 'T07:00:00Z', 'timeEstimate': '10'},
+            {'id': 'r2', 'text': 'Point hebdo', 'channel': '#Bureau', 'context': 'Pro', 'sequenceRule': 'every week on Monday', 'startDate': d(-3), 'completedDate': d(-3) + 'T09:00:00Z'},
+            {'id': 'r3', 'text': 'Loyer', 'channel': '#Maison', 'context': 'Perso', 'sequenceRule': 'every month on the 5th', 'startDate': d(-10), 'completedDate': d(-10) + 'T09:00:00Z'},
+            {'id': 'r4', 'text': 'Rythme inconnu', 'channel': '#Maison', 'context': 'Perso', 'sequenceRule': 'every 3 hours', 'startDate': d(-2)},
+            {'id': 'r5', 'text': 'Routine abandonnée', 'channel': '#Maison', 'context': 'Perso', 'sequenceRule': 'every day', 'startDate': d(-90), 'completedDate': d(-90) + 'T09:00:00Z'},
+            {'id': 'w', 'text': 'Weekly review', 'startDate': d(-1)}, {'id': 'v', 'text': '', 'startDate': d(0)}]
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 0), storage="localStorage.setItem('diem.v1',JSON.stringify({seeded:true,settings:{liveShift:false},channels:[{id:'c1',name:'Travail',color:'#111'},{id:'cb',name:'bureau',color:'#222'}]}));")
+    assert pg.evaluate("()=>{try{importSunsama('nom,valeur\\nx,1\\n')}catch(e){return e.message}}") == 'ce fichier ne ressemble pas à un export Sunsama'
+    pg.evaluate("()=>{S.channels=[{id:'c1',name:'Travail',color:'#111111'},{id:'cb',name:'bureau',color:'#222222'}]}")   # un appareil sans l'Arbre
+    s = pg.evaluate("txt=>importSunsama(txt)", '\ufeff' + sunsama_csv(rows)); tick(pg, 300)
+    assert [s[k] for k in ('archive', 'skipped', 'dup', 'recurring', 'objectives')] == [2, 2, 0, 3, 1], s
+    a = st(pg, "(t=>[t.title,t.prio,t.est,t.notes,t.subtasks.map(x=>[x.t,x.d]),t.channel,!!t.block,!!t.objId,t.day===today()])(T('sun-a'))")
+    assert a == ['Écrire, "relire"\net envoyer', 'low', 30, '- un\n- deux\nfin', [['Plan', True]], 'cb', True, True, True], a
+    assert st(pg, "T('sun-b').day") is None                                   # trop vieille et pas faite : remise dans « Plus tard »
+    assert st(pg, "S.archive.find(x=>x.id==='sun-c').a") == 900
+    ch = st(pg, "S.channels.map(c=>[c.id,c.name,c.ctx||''])"); assert ['cb', 'bureau', 'Pro'] in ch and ['sun-c-maison', 'Maison', 'Perso'] in ch and not any(x[0] == 'c1' for x in ch), ch
+    rc = st(pg, "S.recurring.map(r=>[r.title,r.rule,r.dow??null,r.dom??null]).sort()"); assert rc == [['Loyer', 'monthly', None, 5], ['Point hebdo', 'weekly', 1, None], ['Étirements', 'daily', None, None]], rc
+    assert st(pg, "S.tasks.some(t=>t.recurId&&t.day===today()&&t.title==='Étirements'&&!t.done)")   # la routine reprend dès aujourd'hui
+    # réimport : tout est reconnu, rien en double
+    n = st(pg, 'S.tasks.length'); s2 = pg.evaluate("txt=>importSunsama(txt)", sunsama_csv(rows)); assert s2['dup'] == 8 and s2['tasks'] == 0 and st(pg, 'S.tasks.length') == n, s2
+    assert 'Étirements' not in pg.evaluate("()=>archivePatterns()")
+    assert not errs, errs; ctx.close()
+
+@test('Le Génie et Gmail sans réponse : la demande est abandonnée, le Génie redevient disponible')
+def _(c):
+    ctx, pg, errs = new_page(c['b'], clock=at(10, 0), storage=MS_ON + GTOK_MAIL, google=Google())
+    pg.route('https://api.anthropic.com/**', lambda r: None); pg.route('https://gmail.googleapis.com/**', lambda r: None)   # jamais de réponse
+    pg.evaluate("()=>{window.__r={};callClaude([{role:'user',content:'x'}]).catch(e=>__r.ai=e.message);unreadMails().then(x=>__r.mail=x.errs.join()).catch(e=>__r.mail=e.message)}")
+    tick(pg, 25000); pg.wait_for_timeout(200); assert 'pas de réponse' in pg.evaluate('()=>__r.mail||""'), pg.evaluate('()=>__r')
+    assert pg.evaluate('()=>__r.ai') is None
+    tick(pg, 70000); pg.wait_for_timeout(200); assert 'pas de réponse' in pg.evaluate('()=>__r.ai||""'), pg.evaluate('()=>__r')
+    assert not errs, errs; ctx.close()
+
 def main():
     srv = serve()
     only = os.environ.get('ONLY')
