@@ -15,21 +15,24 @@ async function msLogin(){
 function msLogout(){lsDel('diem.m');todo.lists=null;todo.tasks={};render()}
 async function msToken(body){
  const old=JSON.parse(lsGet('diem.m')||'null');
- const r=await fetch(MS+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:S.settings.msClientId.trim(),scope:msScope(),...body})});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.error||('erreur '+r.status));
+ const r=await fetchT(MS+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:S.settings.msClientId.trim(),scope:msScope(),...body})});
+ const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error_description||j.error||('erreur '+r.status));e.refused=r.status>=400&&r.status<500;throw e}
  lsSet('diem.m',JSON.stringify({t:j.access_token,r:j.refresh_token||(old&&old.r),exp:Date.now()+(j.expires_in||3600)*1000,scope:j.scope||(old&&old.scope)||''}));
  return j.access_token;
 }
+let msRenew=null;
 async function msAccess(){
  let o;try{o=JSON.parse(lsGet('diem.m')||'null')}catch(e){o=null}
  if(!o)return null;if(o.exp>Date.now()+60000)return o.t;if(!o.r)return null;
- try{return await msToken({grant_type:'refresh_token',refresh_token:o.r})}catch(e){lsDel('diem.m');toast('Session Microsoft expirée, reconnecte-toi');return null}
+ // un seul renouvellement à la fois, même si plusieurs demandes partent ensemble ; une panne de réseau ne déconnecte pas (seul un refus de Microsoft le fait)
+ if(!msRenew)msRenew=msToken({grant_type:'refresh_token',refresh_token:o.r}).catch(e=>{if(e.refused){lsDel('diem.m');toast('Session Microsoft expirée, reconnecte-toi')}return null}).finally(()=>{msRenew=null});
+ return msRenew
 }
 async function graph(path,opts={}){
  const t=await msAccess();if(!t)throw new Error('Microsoft non connecté');
  const r=await fetchT('https://graph.microsoft.com/v1.0'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
  if(r.status===204)return null;const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error((j.error&&j.error.message)||('erreur '+r.status));return j;
+ if(!r.ok){const e=new Error((j.error&&j.error.message)||('erreur '+r.status));e.status=r.status;throw e}return j;
 }
 async function loadTodoLists(){
  if(todo.loading)return;todo.loading=true;
@@ -65,9 +68,10 @@ async function syncTodo(){
  const lim=addDays(today(),-14);let changed=false;
  for(const t of S.tasks.filter(t=>t.src&&!t.done&&(!t.day||t.day>=lim)).slice(0,40)){
   try{const x=await graph(`/me/todo/lists/${encodeURIComponent(t.src.listId)}/tasks/${encodeURIComponent(t.src.taskId)}`);
-   if(x.status==='completed'){t.done=true;t.doneAt=Date.now();changed=true}
+   if(x.status==='completed'){doneCore(t);changed=true} // cochée dans To Do : la même règle que cochée ici (minuteur arrêté, placée dans l'agenda)
    if(x.title&&x.title!==t.title){t.title=x.title;changed=true}
-  }catch(e){if(/non connecté/.test(e.message))break}
+  }catch(e){if(/non connecté/.test(e.message))break;
+   if(e.status===404){t.src=null;changed=true}} // supprimée dans To Do : elle reste dans Diem, simplement plus reliée (sinon on la redemandait à chaque fois)
  }
- syncing=false;if(changed){save();render()}
+ syncing=false;if(changed){save(true);render()} // arrivé de To Do, pas un geste fait sur cet appareil
 }

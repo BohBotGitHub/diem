@@ -55,8 +55,8 @@ const usd=v=>v<0.01?'< 0,01 $':v.toFixed(2).replace('.',',')+' $';
 function costTxt(){const u=usageNow(),b=+S.settings.aiBudget||0;return `Ce mois-ci : ${usd(u.usd)}${b?' sur '+usd(b):''} · ${u.calls} requête${u.calls>1?'s':''}`}
 async function callClaude(messages,force,big){
  {const b=+S.settings.aiBudget||0;if(b&&usageNow().usd>=b)throw new Error(`plafond mensuel atteint (${usd(b)}) — modifiable dans Réglages`)}
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.settings.aiKey.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model:S.settings.aiModel||'claude-haiku-5-5',max_tokens:big?6000:3000,system:[{type:'text',text:AI_SYS,cache_control:{type:'ephemeral'}},...(force?[{type:'text',text:'Pour cette demande, réponds obligatoirement en appelant l’outil « proposer ».'}]:[])],tools:[Object.assign({},AI_TOOL,{cache_control:{type:'ephemeral'}})],tool_choice:{type:'auto'},messages})});
+ const r=await fetchT('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.settings.aiKey.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model:S.settings.aiModel||'claude-haiku-5-5',max_tokens:big?6000:3000,system:[{type:'text',text:AI_SYS,cache_control:{type:'ephemeral'}},...(force?[{type:'text',text:'Pour cette demande, réponds obligatoirement en appelant l’outil « proposer ».'}]:[])],tools:[Object.assign({},AI_TOOL,{cache_control:{type:'ephemeral'}})],tool_choice:{type:'auto'},messages})},90000);
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(r.status===401?'clé API refusée':(j.error&&j.error.message)||('erreur '+r.status));
  trackUsage(j.usage,S.settings.aiModel||'claude-haiku-5-5');
@@ -69,8 +69,8 @@ async function callClaude(messages,force,big){
 async function claudeJSON(prompt){
  {const b=+S.settings.aiBudget||0;if(b&&usageNow().usd>=b)throw new Error(`plafond mensuel atteint (${usd(b)})`)}
  const model=S.settings.aiModel||'claude-haiku-5-5';
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.settings.aiKey.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model,max_tokens:4000,messages:[{role:'user',content:prompt}]})});
+ const r=await fetchT('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.settings.aiKey.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model,max_tokens:4000,messages:[{role:'user',content:prompt}]})},90000);
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(r.status===401?'clé API refusée':(j.error&&j.error.message)||('erreur '+r.status));
  trackUsage(j.usage,model);

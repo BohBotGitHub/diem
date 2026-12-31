@@ -21,12 +21,12 @@ function gmailErr(st,j){
 }
 async function gmailUnread(){
  const t=gTok(),H={Authorization:'Bearer '+t},B='https://gmail.googleapis.com/gmail/v1/users/me/messages';
- const r=await fetch(B+'?maxResults=25&q='+encodeURIComponent('is:unread in:inbox newer_than:14d -category:promotions -category:social -category:forums'),{headers:H});
+ const r=await fetchT(B+'?maxResults=25&q='+encodeURIComponent('is:unread in:inbox newer_than:14d -category:promotions -category:social -category:forums'),{headers:H});
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(gmailErr(r.status,j));
  const out=[];
  for(const m of (j.messages||[]).slice(0,25)){
-  const x=await fetch(`${B}/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=List-Unsubscribe`,{headers:H}).then(r=>r.ok?r.json():null).catch(()=>null);if(!x)continue;
+  const x=await fetchT(`${B}/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=List-Unsubscribe`,{headers:H}).then(r=>r.ok?r.json():null).catch(()=>null);if(!x)continue;
   const h=n=>((x.payload&&x.payload.headers)||[]).find(y=>y.name.toLowerCase()===n.toLowerCase())?.value||'';
   if(h('List-Unsubscribe')&&/no-?reply|newsletter|news@|info@|marketing/i.test(h('From')))continue;
   out.push({id:m.id,bulk:!!h('List-Unsubscribe'),src:'Gmail',from:h('From'),subject:h('Subject'),date:h('Date'),snippet:(x.snippet||'').slice(0,300)});
@@ -99,7 +99,7 @@ function mailSettingsHtml(){
 }
 /* suggestion « Lire mes mails » quand les non-lus s'accumulent (seuil réglable, 0 = jamais) */
 async function unreadCount(){let n=0;
- if(gmailOk())try{const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX',{headers:{Authorization:'Bearer '+gTok()}});if(r.ok){const j=await r.json();n+=j.messagesUnread||0}}catch(e){}
+ if(gmailOk())try{const r=await fetchT('https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX',{headers:{Authorization:'Bearer '+gTok()}});if(r.ok){const j=await r.json();n+=j.messagesUnread||0}}catch(e){}
  if(outlookOk())try{const j=await graph('/me/mailFolders/inbox?$select=unreadItemCount');n+=(j&&j.unreadItemCount)||0}catch(e){}
  return n}
 async function mailWatch(){
@@ -125,7 +125,7 @@ async function mailAct(i,how){
  if(!x.id)return;
  if(!gmailMod()){toast('Il faut d’abord autoriser la modification des mails');return}
  const B='https://gmail.googleapis.com/gmail/v1/users/me/messages/'+x.id,H={Authorization:'Bearer '+gTok(),'Content-Type':'application/json'};
- try{const r=how==='del'?await fetch(B+'/trash',{method:'POST',headers:H}):await fetch(B+'/modify',{method:'POST',headers:H,body:JSON.stringify({removeLabelIds:['UNREAD']})});
+ try{const r=how==='del'?await fetchT(B+'/trash',{method:'POST',headers:H}):await fetchT(B+'/modify',{method:'POST',headers:H,body:JSON.stringify({removeLabelIds:['UNREAD']})});
   if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(gmailErr(r.status,j))}
   mailList=mailList.filter(y=>y!==x);renderSide();renderBadge();toast(how==='del'?'Mail mis à la corbeille':'Marqué comme lu')}
  catch(e){toast('Gmail : '+e.message)}

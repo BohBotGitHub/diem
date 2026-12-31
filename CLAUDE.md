@@ -42,7 +42,7 @@ Réponds toujours en **français**.
 
 ## Commandes
 
-- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (211 tests au 31/12, tous verts ; l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
+- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (220 tests au 31/12, tous verts ; l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Vitesse et poids : `python3 dev/tools/mesure.py` (données fictives chargées : ouverture, journée, Plusieurs jours, Plus tard… ; `--lent 4` = téléphone moyen ; `--racine <copie>` = mesurer une autre copie du code).
 - Écran identique avant / après (optimisation, nettoyage) : `git worktree add /tmp/avant <SHA>` puis `python3 dev/tools/identique.py /tmp/avant` : même parcours joué sur les deux copies, contenu et captures comparés à 1440 / 820 / 390, clair et sombre (204 écrans).
 - Les deux tests instables sous charge (« première place », « Maintenant ») ont été stabilisés le 31/12 ; en cas d'échec isolé, relancer avec `ONLY=`.
@@ -120,6 +120,7 @@ Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des an
 - **Synchro rapide (31/12)** : envoi 0,6 s après un geste, vérification toutes les 4 s environ quand Diem est utilisée (15 s après 5 min sans y toucher, 60 s après un refus de Google) ; `inboxPoll` au plus toutes les 30 s hors vraie synchro.
 - **Dates venues de l'extérieur** (Génie, Claude, mails) : toujours par `ixDay` / `isYmd` (inbox.js).
 - **Connexions** : tout `state` OAuth passe par `oauthState(kind)` et se vérifie au retour par `oauthCheck` (google.js, auth.js).
+- **Microsoft et délais (31/12, point 3)** : faux Microsoft dans les tests (`Microsoft()` puis `ms.on(pg)`, jeton par `ms_tok()`). `msAccess` : un seul renouvellement à la fois (`msRenew`), déconnexion seulement sur un refus de Microsoft (`e.refused`), jamais sur une panne de réseau. `syncTodo` coche par `doneCore`, enregistre par `save(true)` et délie (`t.src=null`) une tâche supprimée dans To Do (404). Gmail et le Génie passent aussi par `fetchT` (20 s, 90 s pour Claude). Part du code jouée par les tests : `bash dev/tools/couverture.sh <copie> <port> <sortie>` puis `python3 dev/tools/couverture.py <copie> <sortie> [fichiers]` (88,75 % au 31/12).
 - **Raccourcis clavier** : une seule liste, `KEYS` (events.js), affichée par « ? » et par les Réglages.
 - Anciens « modèles » : plus d'interface ; `S.templates` et `tplToRoutines` restent seulement pour un vieil appareil.
 
