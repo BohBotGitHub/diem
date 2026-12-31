@@ -34,12 +34,23 @@ function gSilent(){
  gLogin(true);
 }
 function gLogout(){lsDel('diem.g');lsDel('diem.g.on');lsDel('diem.g.email');gEvents={};render()}
-async function gFetch(path,opts={}){
- const t=gTok();if(!t)throw new Error('session expirée, reconnecte Google');
- const r=await fetch('https://www.googleapis.com/calendar/v3'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
- if(r.status===401){lsDel('diem.g');throw new Error('session expirée, reconnecte Google')}
- if(r.status===204)return null;
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('erreur '+r.status));return j;
+// Google limite le nombre d'écritures rapprochées (« Rate Limit Exceeded ») : elles partent une par une, et une demande refusée
+// pour cette raison est refaite toute seule après 1, 2, 4… secondes (méthode recommandée par Google), sans message
+let gLine=Promise.resolve();
+const gWait=ms=>new Promise(r=>setTimeout(r,ms));
+const gBusy=(st,j)=>st===429||(st===403&&/rate ?limit|quota ?exceeded/i.test(JSON.stringify(j&&j.error||'')));
+function gFetch(path,opts={}){
+ if(!opts.method||opts.method==='GET')return gCall(path,opts,3);
+ const p=gLine.then(()=>gCall(path,opts,5));gLine=p.catch(()=>{}).then(()=>gWait(100));return p}
+async function gCall(path,opts,tries){
+ for(let k=0;;k++){
+  const t=gTok();if(!t)throw new Error('session expirée, reconnecte Google');
+  const r=await fetchT('https://www.googleapis.com/calendar/v3'+path,{...opts,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
+  if(r.status===401){lsDel('diem.g');throw new Error('session expirée, reconnecte Google')}
+  if(r.status===204)return null;
+  const j=await r.json().catch(()=>({}));if(r.ok)return j;
+  if(gBusy(r.status,j)){if(k<tries){await gWait(1000*2**k+Math.random()*500);continue}const e=new Error('Google est momentanément saturé, nouvel essai plus tard');e.busy=true;throw e}
+  throw new Error((j.error&&j.error.message)||('erreur '+r.status))}
 }
 let gErr='',gCals=null;
 const gScope=()=>{try{return (JSON.parse(lsGet('diem.g')||'{}').scope)||''}catch(e){return ''}};
@@ -62,16 +73,22 @@ async function ensureRange(from,to,force){
    do{const j=await gFetch(`/calendars/${encodeURIComponent(c.id)}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(tMin)}&timeMax=${encodeURIComponent(tMax)}${page?'&pageToken='+encodeURIComponent(page):''}`);(j.items||[]).forEach(e=>{e._cal=c.name;e._col=c.color;e._cid=c.id});items=items.concat(j.items||[]);page=j.nextPageToken}while(page);
   }
   gErr='';
-  days.forEach(d=>gEvents[d]=[]);
+  days.forEach(d=>gEvents[d]=[]);const mine=new Set(days); // seulement les jours demandés : deux lectures en même temps ne comptent pas un rendez-vous deux fois
   for(const e of items){
    if(e.status==='cancelled'||!e.start)continue;
    if(e.attendees&&e.attendees.some(a=>a.self&&a.responseStatus==='declined'))continue;
-   if(e.start.dateTime){const sd=ymd(new Date(e.start.dateTime));if(gEvents[sd])gEvents[sd].push(e)}
-   else if(e.start.date){for(let x=e.start.date;x<(e.end&&e.end.date||addDays(e.start.date,1));x=addDays(x,1))if(gEvents[x])gEvents[x].push(e)}
+   if(e.start.dateTime){const sd=ymd(new Date(e.start.dateTime));if(mine.has(sd))gEvents[sd].push(e)}
+   else if(e.start.date){for(let x=e.start.date;x<(e.end&&e.end.date||addDays(e.start.date,1));x=addDays(x,1))if(mine.has(x))gEvents[x].push(e)}
   }
- }catch(e){days.forEach(d=>gEvents[d]=gEvents[d]||[]);gErr=/insufficient|scope|permission|403/i.test(e.message)?'Autorisation Agenda manquante':e.message;toast('Google Agenda : '+gErr)}
- finally{delete gLoading[k];render()}
+ }catch(e){days.forEach(d=>gEvents[d]=gEvents[d]||[]);gErr=/insufficient|scope|permission|403/i.test(e.message)?'Autorisation Agenda manquante':e.message;if(!e.busy)toast('Google Agenda : '+gErr)}
+ finally{delete gLoading[k];render();queueFlow()} // les rendez-vous sont connus : les tâches se placent autour
 }
+// relire l'agenda (retour dans Diem, toutes les 5 min) : les rendez-vous affichés restent en place pendant la lecture
+let gRefAt=0;
+function gRefresh(){if(!gTok()||Date.now()-gRefAt<15000)return;gRefAt=Date.now();
+ const a=multiOn()?mFrom:cur,b=multiOn()?mTo:addDays(cur,6),t0=today(),t1=addDays(t0,1);
+ for(const d in gEvents)if(!(d>=a&&d<=b)&&d!==t0&&d!==t1)delete gEvents[d];
+ ensureRange(a,b,true);if(t0<a||t1>b)ensureRange(t0,t1,true)}
 // une indisponibilité se règle jour par jour : sa clé contient la date (« ua-ID-2026-12-09 »), jamais toute la série
 const evKey=e=>e._ua?e.id:(e.recurringEventId||e.id);
 const evFree=e=>{const m=(S.evMode||{})[evKey(e)];return m?m==='free':e.transparency==='transparent'};
@@ -111,10 +128,15 @@ const timedEvents=d=>{const L=evTaskIds();return [...(gEvents[d]||[]).filter(e=>
 function meetingMin(d){return timedEvents(d).filter(e=>!evFree(e)).reduce((a,e)=>a+Math.max(0,(new Date(e.end.dateTime)-new Date(e.start.dateTime))/60000),0)}
 const evBody=t=>({summary:(t.done?'✓ ':'')+t.title,description:(t.notes?t.notes+'\n\n':'')+'Planifié avec Diem',start:{dateTime:t.block.start},end:{dateTime:t.block.end},extendedProperties:{private:{journeeTask:t.id}}});
 const gPend={},gDirty={};
+// le temps qui passe décale toute la journée de 5 min en 5 min : ces petits décalages partent groupés vers Google, toutes les 10 min au plus
+const gLazy=new Set();let gLazyT=null;
+function pushLater(t){gLazy.add(t.id);if(!gLazyT)gLazyT=setTimeout(()=>{gLazyT=null;const L=[...gLazy];gLazy.clear();L.forEach(id=>{const x=T(id);if(x)pushBlock(x)})},600000)}
 async function pushBlock(t){
  if(!gTok()||!t.block||t.evId)return;
+ if(flowTick&&t.block.gcalId){pushLater(t);return}
+ gLazy.delete(t.id);
  if(gPend[t.id]){gDirty[t.id]=true;return}
- gPend[t.id]=true;
+ gPend[t.id]=true;const id0=t.block.gcalId+'|'+t.block.cal;
  try{
   const want=taskCal(t);
   if(t.block.gcalId&&t.block.cal&&t.block.cal!==want){
@@ -123,8 +145,8 @@ async function pushBlock(t){
   }
   if(t.block.gcalId)await gFetch(`/calendars/${blkCal(t)}/events/${encodeURIComponent(t.block.gcalId)}`,{method:'PATCH',body:JSON.stringify(evBody(t))});
   else{const ev=await gFetch(`/calendars/${encodeURIComponent(want)}/events`,{method:'POST',body:JSON.stringify(evBody(t))});if(t.block){t.block.gcalId=ev.id;t.block.cal=want}else gFetch(`/calendars/${encodeURIComponent(want)}/events/${encodeURIComponent(ev.id)}`,{method:'DELETE'}).catch(()=>{})}
-  save(true); // le numéro rendu par Google Agenda n'est pas un rangement fait par Jonathan
- }catch(e){toast('Google Agenda : '+e.message)}
+  if(t.block&&t.block.gcalId+'|'+t.block.cal!==id0)save(true); // le numéro rendu par Google Agenda n'est pas un rangement fait par Jonathan
+ }catch(e){if(e.busy)pushLater(t);else toast('Google Agenda : '+e.message)}
  finally{delete gPend[t.id];if(gDirty[t.id]){delete gDirty[t.id];pushBlock(t)}}
 }
 function setRange(t,start,end,noRender){
