@@ -1,6 +1,6 @@
 // Diem — assistant Claude
 /* ---------- assistant Claude (API Anthropic, clé de l'utilisateur) ---------- */
-let modalAI=null,aiBusy=false,aiUnread=0,aiQueue=new Set(),aiT=null;
+let modalAI=null,aiBusy=false,aiUnread=0;
 const aiOn=()=>!!(S.settings.aiKey||'').trim();
 const AI_TOOL={name:'proposer',description:'Propose des changements concrets au planning de l’utilisateur. Utilise uniquement des ids de tâches existants pour order et updates.',input_schema:{type:'object',properties:{
  message:{type:'string',description:'Réponse courte à l’utilisateur, en français, au tutoiement.'},
@@ -141,21 +141,6 @@ async function aiAsk(text,force,sendText){
  finally{aiBusy=false;S.chat=S.chat.slice(-30);save();renderSide();renderBadge()}
 }
 function renderBadge(){const b=$('#aibadge');if(b)b.innerHTML=aiUnread?`<span class="badge">${aiUnread}</span>`:''}
-// en sous-marin : catégorie et durée des nouvelles tâches
-function aiWatch(t){return;if(!aiOn()||!t||(t.est&&t.channel))return;aiQueue.add(t.id);clearTimeout(aiT);aiT=setTimeout(aiClassify,2500)}
-async function aiClassify(){
- const ids=[...aiQueue].filter(id=>T(id));aiQueue.clear();if(!ids.length||!aiOn())return;
- try{const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\nPour ces tâches uniquement, propose une catégorie (format « Domaine › Catégorie ») et une durée (updates, sans order ni new_tasks, message très court) : ${ids.map(id=>'['+id+'] '+T(id).title).join(' ; ')}`}],true);
-  (r.prop&&r.prop.updates||[]).forEach(u=>{const t=T(u.id);if(!t||t.done)return;const c=chByName(u.channel);const sug={};if(c&&!t.channel){t.channel=c.id;t.aiCat=true;if(t.block)pushBlock(t)}else if(c&&c.id!==t.channel&&!t.aiCat)sug.channel=c.id;if(u.est&&!t.est)sug.est=u.est;if(sug.channel||sug.est)t.aiSug=sug});
-  save();render();
- }catch(e){}
-}
-// en sous-marin : revue du matin, une fois par jour
-function aiMorning(){return;
- const d=today();if(!aiOn()||!S.settings.aiAuto||cur!==d||(S.days[d]||{}).aiDone)return;
- S.days[d]=Object.assign(S.days[d]||{},{aiDone:true});save();
- setTimeout(()=>aiAsk('Bonjour ! Regarde ma journée : propose un ordre, complète les catégories et durées manquantes, signale si je suis surchargé, et suggère au besoin 1 à 3 tâches utiles.',true),gTok()?2500:500);
-}
 function viewAI(){
  if(!aiOn()&&!(S.chat||[]).some(m=>m.from==='claude'))return cxPanelHtml()+`<div class="sinfo"><b>Le Génie, ton assistant de planification (propulsé par Claude)</b><span>Il propose l’ordre de tes tâches, leur catégorie et leur durée, repère quand tu es surchargé et suggère des tâches utiles. Tu valides chaque proposition.</span><span>Il faut une clé API Anthropic (payée à l’usage, quelques euros par mois). Crée-la sur console.anthropic.com, puis colle-la dans Réglages.</span><button class="pri" data-act="goset">Ouvrir les réglages</button></div>`;
  const msgs=S.chat.map((m,mi)=>{const items=m.role==='assistant'?propItems(m.prop):[];const ap=m.applied||{};

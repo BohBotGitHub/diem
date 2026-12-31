@@ -87,10 +87,9 @@ let sheetTid=null;
 const DAYMOVES=(d=today())=>[[today(),'Aujourd’hui'],[addDays(d,1),'Demain'],[addDays(d,2),'Dans 2 jours'],[addDays(monday(d),7),'Semaine prochaine'],['backlog','Plus tard']];
 const dayMovesRow=(t,roll)=>`<div class="dayrow" role="group" aria-label="Déplacer vers">${DAYMOVES().filter(([to])=>to!==(t.day||'backlog')).map(([to,l])=>`<button data-act="${roll&&to===addDays(today(),1)?'rolltomorrow':'sheetmv'}" data-id="${t.id}" data-to="${to}" title="${to==='backlog'?'Backlog (sans date)':cap1(fmtDay(to,{weekday:'long',day:'numeric',month:'short'}))}">${l}</button>`).join('')}<label class="dayother" title="Autre jour"><input type="date" data-sheetday="${t.id}" value="${t.day||''}" aria-label="Autre jour"></label></div>`;
 // menu rapide d'une tâche (clic droit, appui long, ⋯) ; avec plusieurs tâches (la sélection) : le même menu, mêmes lignes et mêmes libellés, appliqué à toutes
-let sheetIds=null;
 function taskSheet(arg){
  const ids=(Array.isArray(arg)?arg:[arg]).filter(x=>T(x));if(!ids.length)return;const one=ids.length===1,t=T(ids[0]),n=ids.length,ts0=ids.map(T);
- sheetTid=one?t.id:null;sheetIds=one?null:ids;
+ sheetTid=one?t.id:null;
  const R=(k,body)=>`<div class="srow" role="group" aria-label="${tfl(k)}"><span class="slbl">${ico(TFIELDS[k][1])}${tfl(k)}</span>${body}</div>`;
  const M=v=>`data-act="mselact" data-v="${v}"`;
  let mv,dur,days,prio,cat,pj;
@@ -133,7 +132,7 @@ document.addEventListener('contextmenu',e=>{const c=e.target.closest('.card[data
 let lastW=innerWidth;addEventListener('resize',()=>{if((innerWidth<=760)!==(lastW<=760)){lastW=innerWidth;render()}else lastW=innerWidth});
 function summaryHtml(d,isT){
  // une seule ligne de repères, chaque puce ouvre le détail
- const info=S.days[d]||{},past=isT?pastUndone():[],soon=isT?S.tasks.filter(t=>!t.done&&t.due&&t.due<=addDays(today(),2)):[],L=loadInfo(d),evs=timedEvents(d),objs=weekObjs(monday(d));
+ const info=S.days[d]||{},past=isT?pastUndone():[],soon=isT?S.tasks.filter(t=>!t.done&&t.due&&t.due<=addDays(today(),2)):[],L=loadInfo(d),objs=weekObjs(monday(d));
  const open=uiOpen;const chip=(k,txt,cls)=>`<button class="sumchip${cls?' '+cls:''}${open===k?' on':''}" data-act="sum" data-k="${k}">${txt}</button>`;
  const chips=[
   chip('load',`<i class="meter"><i style="width:${Math.min(100,(L.task+L.meet)/L.cap*100)}%"></i></i>${fmtMin(L.task+L.meet)} / ${fmtMin(L.cap)}`,L.over>0?'warn':''),
@@ -285,7 +284,6 @@ function dumpToTasks(){
  const lines=(S.dump||'').split('\n').map(l=>l.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean);if(!lines.length){toast('Ton braindump est vide pour l’instant');return}
  let n=0;for(const l of lines){const q=parseQuick(l);if(!q.title)continue;const day=q.day||null;S.tasks.push(autoCat(newTask({title:q.title,est:q.est,channel:q.channel,day,due:q.due||null,inbox:!day&&!q.due,order:nextOrder(day)})));n++}
  S.dump='';save();render();toast(n+' tâche'+(n>1?'s':'')+' créée'+(n>1?'s':''));
- S.tasks.filter(t=>t.inbox&&!t.est).slice(-n).forEach(aiWatch);
 }
 async function dumpSort(){
  const txt=(S.dump||'').trim();if(!txt){toast('Ton braindump est vide pour l’instant');return}
@@ -308,23 +306,6 @@ function dictate(){
  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){const t=e.results[i][0].transcript.trim();S.dump=((S.dump||'').replace(/\s*$/,'')+(S.dump?'\n':'')+t.charAt(0).toUpperCase()+t.slice(1));save();const ta=document.querySelector('[data-dump]');if(ta)ta.value=S.dump}};
  rec.onend=()=>{rec=null;render()};rec.onerror=e=>{toast('Dictée : '+(e.error==='not-allowed'?'micro refusé':e.error));rec=null;render()};
  try{rec.start();toast('Parle, chaque phrase devient une ligne');render()}catch(e){rec=null}
-}
-
-/* ---------- routines et modèles ---------- */
-const tplText=tp=>tp.items.map(i=>`${i.title}${i.est?' '+i.est+'m':''}${ch(i.channel)?' #'+ch(i.channel).name.replace(/\s+/g,''):''}${(i.subs||[]).map(x=>'\n- '+x).join('')}`).join('\n');
-function tplFromText(txt){const items=[];for(const raw of txt.split('\n')){const l=raw.trim();if(!l)continue;if(/^[-•]\s*/.test(l)&&items.length){items[items.length-1].subs.push(l.replace(/^[-•]\s*/,''));continue}const q=parseQuick(l);if(q.title)items.push({title:q.title,est:q.est,channel:q.channel,subs:[]})}return items}
-function applyTpl(id,day){const tp=(S.templates||[]).find(x=>x.id===id);if(!tp)return;const nw=[];for(const i of tp.items){if(!i.channel)i.channel=catGuess(i.title);const t=newTask({title:i.title,est:i.est,channel:i.channel,day,order:nextOrder(day),subtasks:(i.subs||[]).map(x=>({id:uid(),t:x,d:false}))});S.tasks.push(t);nw.push(t)}nw.forEach(t=>{if(typeof aiWatch==='function')aiWatch(t)});save();render();toast(`« ${tp.name} » : ${tp.items.length} tâche${tp.items.length>1?'s':''} ajoutée${tp.items.length>1?'s':''} ${day?'au '+fmtDay(day,{weekday:'long',day:'numeric'}):'dans Plus tard'}`);emit('template:apply',{tpl:tp,day})}
-function tplSuggestions(){
- if(!(S.archive||[]).length)return [];const by={};
- for(const a of S.archive){if(!a.c)continue;const k=a.c;by[k]=by[k]||{};const t=a.t.trim();by[k][t]=by[k][t]||{n:0,s:0};by[k][t].n++;by[k][t].s+=a.a||0}
- const have=new Set((S.templates||[]).map(t=>t.name));
- return Object.entries(by).map(([c,m])=>({c,items:Object.entries(m).filter(([,v])=>v.n>=8).sort((a,b)=>b[1].n-a[1].n).slice(0,7).map(([t,v])=>({title:t,est:Math.max(5,Math.round(v.s/v.n/60/5)*5)||15,channel:c,subs:[]}))})).filter(x=>x.items.length>=3&&ch(x.c)&&!have.has('Routine '+ch(x.c).name)).slice(0,3);
-}
-function editTpl(id){
- const tp=id?(S.templates||[]).find(x=>x.id===id):{id:'',name:'',items:[]};if(!tp)return;modalTask=null;ritual=null;
- showModal(`<div class="mhead"><input class="mtitle" data-tplname value="${esc(tp.name)}" placeholder="Nom du modèle (ex. Routine du matin)" aria-label="Nom du modèle">${closeBtn()}</div>
- <label class="full">Une tâche par ligne · « 15m », « #catégorie » compris · une ligne qui commence par « - » devient une sous-tâche de la précédente<textarea data-tpltext rows="10" placeholder="Vaisselle 15m #ménage&#10;Lessive 10m&#10;Préparer le sac 10m&#10;- Gourde&#10;- Affaires de sport">${esc(tplText(tp))}</textarea></label>
- <div class="mfoot">${id?`<button class="danger" data-act="tpldel" data-id="${id}">Supprimer</button><button class="ghost" data-act="selmany" data-k="tpl" data-id="${esc(id)}">Sélectionner plusieurs</button>`:''}<span class="sp"></span><button class="pri" data-act="tplsave" data-id="${id}">Enregistrer</button></div>`);
 }
 
 /* ---------- vue Backlog ---------- */
@@ -388,14 +369,6 @@ function statsHtml(w){
  return `<div class="stat"><div><b>${s.done.length}/${s.ts.length}</b><small>tâches terminées</small></div><div><b>${fmtMin(s.sec/60)}</b><small>temps suivi</small></div><div><b>${s.estDone&&s.actDone?Math.round(s.actDone/s.estDone*100)+' %':'—'}</b><small>réel / estimé (tâches finies)</small></div></div>
  ${s.per.length?`<div class="bars">${s.per.map(p=>`<div class="brow"><span>${esc(p.c.name)}</span><div class="bt" style="--c:${esc(p.c.color)}"><i style="width:${p.sec/max*100}%"></i></div><span>${fmtMin(p.sec/60)}</span></div>`).join('')}</div>`:'<p class="mute">Lance le minuteur sur tes tâches pour voir où passe ton temps.</p>'}`;
 }
-function viewObjectives(){
- const w=monday(cur),os=weekObjs(w),wk=S.weeks[w]||{};
- return `${pageHead({t:'Ta semaine',kick:1,sub:`Semaine du ${fmtDay(w,{day:'numeric',month:'long'})}`,mid:'<div class="dnav"><button data-act="prevw" aria-label="Semaine précédente">‹</button><button data-act="gotoday">Cette semaine</button><button data-act="nextw" aria-label="Semaine suivante">›</button></div>',acts:`${[0,1,2,3,4,5,6].some(i=>loadInfo(addDays(w,i)).over>0)?genieBtn('week',null,'Répartir'):''}<button class="${wk.planned?'':'pri'}" data-act="weekplan">Planifier la semaine</button><button data-act="weekreview">Revue de la semaine</button>`})}${sugRow('week')}
- <h2 class="sech first">Projets en cours</h2>${projListHtml(w)}
- <h2 class="sech">Cette semaine en chiffres</h2>${statsHtml(w)}
- ${wk.review?`<div class="note"><b>Revue de la semaine</b>\n${esc(wk.review)}</div>`:''}`;
-}
-
 /* ---------- statistiques ---------- */
 let stPer=30; // période des statistiques : 7, 30, 365 jours ou 0 = depuis le début
 const ST_PER=[[7,'7 jours'],[30,'30 jours'],[365,'12 mois'],[0,'Depuis le début']];
@@ -443,18 +416,10 @@ function viewStats(){
  <section class="stsec" data-st="proj"><h2>Par projet ${plp}</h2>${pjL.length?`<div class="bars">${pjL.map(x=>`<div class="brow"><span title="${esc(x.p.name)}">${esc(x.p.name)}</span><div class="bt" style="--c:${esc(pjCol(x.p))}"><i style="width:${x.sec/maxP*100}%"></i></div><span>${fh(x.sec)} · ${x.n} faite${x.n>1?'s':''}</span></div>`).join('')}</div>${noProj?`<p class="mute note">Hors projet : ${fh(noProj)}.</p>`:''}`:'<p class="mute">Pas encore de temps suivi dans un projet sur cette période : lance le minuteur sur une tâche de projet.</p>'}</section>
  <section class="stsec"><h2>Là où passe ton temps (depuis le début)</h2><p class="mute" style="margin:0 0 8px">${fh(total)} suivies au total sur ${all.length} tâches terminées (les chronos oubliés de plus de 12 h sont ignorés).</p><div class="bars">${topL.map(x=>`<div class="brow"><span title="${esc(x.t)}">${esc(x.t)}</span><div class="bt" style="--c:var(--acc)"><i style="width:${x.sec/Math.max(1,topL[0].sec)*100}%"></i></div><span>${fh(x.sec)} · ${x.n}×</span></div>`).join('')}</div></section>${typeof hbStatsHtml==='function'?hbStatsHtml():''}`;
 }
-
-function viewReview(){
- // structure (audit) : la page devient « Statistiques » ; la semaine se planifie et se revoit depuis les rituels
- if(view!=='objectives')return viewStats();
- const tab=view==='stats'?'stats':'objectives';
- const tabs=`<div class="seg revtabs"><button class="sm${tab==='objectives'?' on':''}" data-act="go" data-v="objectives">Semaine et projets</button><button class="sm${tab==='stats'?' on':''}" data-act="go" data-v="stats">Statistiques</button></div>`;
- return tabs+(tab==='stats'?viewStats():viewObjectives());
-}
 /* ---------- vue Réglages ---------- */
 let advOpen=false,aiKeyOpen=false;
 function viewSettings(){
- const s=S.settings,num=(k,l,min,max)=>`<label>${l}<input type="number" min="${min}" max="${max}" data-set="${k}" value="${esc(s[k]??({breakEvery:90,breakLen:10,dayCut:4})[k])}"></label>`;
+ const s=S.settings;
  // une ligne par réglage : libellé court à gauche, petits champs à droite (le détail en info-bulle)
  const nin=(k,min,max,al)=>`<input type="number" min="${min}" max="${max}" data-set="${k}" aria-label="${esc(al)}" value="${esc(s[k]??({breakEvery:90,breakLen:10,dayCut:4})[k])}">`;
  const srow=(l,tip,body)=>`<div class="srow2"${tip?` title="${esc(tip)}"`:''}><span class="slbl2">${l}</span><span class="sval2">${body}</span></div>`;
@@ -473,10 +438,10 @@ function viewSettings(){
   <div class="ualist">${(S.unavail||[]).map(u=>`<div class="uarow" data-uaid="${esc(u.id)}"><input data-ua="label" value="${esc(u.label||'')}" placeholder="ex. Cours de piano" aria-label="Nom"><div class="uadays" role="group" aria-label="Jours">${UA_DAYS.map(([v,l])=>`<button class="${(u.days||[]).includes(v)?'on':''}" data-act="uaday" data-id="${esc(u.id)}" data-v="${v}" aria-pressed="${(u.days||[]).includes(v)}" title="${['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][+v]}">${l}</button>`).join('')}</div><input type="time" data-ua="s" value="${esc(u.s||'')}" aria-label="Début"><span class="mute">→</span><input type="time" data-ua="e" value="${esc(u.e||'')}" aria-label="Fin"><button class="ghost sm" data-act="uadel" data-id="${esc(u.id)}" aria-label="Supprimer ce créneau" title="Supprimer">${ico('trash')}</button></div>`).join('')||'<p class="mute note">Aucun pour l’instant.</p>'}</div>
   <button class="sm" data-act="uaadd">${ico('plus')} Ajouter un créneau</button></section>
  <section><h2>Agendas de boulot</h2><p>Diem lit ces agendas pour savoir quand tu es au boulot, et comment. Un jour réglé à la main garde ton choix.</p>
-  ${gCals?`<div class="jobcals">${gCals.map(c=>{const m=jobCalMode(c.id,c.name);return `<label class="jobcal"><span>${esc(/^webcal|^https?:/i.test(c.name||'')?(c.name.match(/\/\/([^./]+)/)||[,c.name])[1]+' (importé)':c.name)}</span><select data-jobcal="${esc(c.id)}"><option value="off" ${m==='off'?'selected':''}>Pas du boulot</option><option value="busy" ${m==='busy'?'selected':''}>Occupé : aucune tâche</option><option value="watch" ${m==='watch'?'selected':''}>En veille : ce qui se fait n’importe où</option></select></label>`}).join('')}</div>
+  ${gCals?`<div class="jobcals">${gCals.map(c=>{const m=jobCalMode(c.id,c.name);return `<label class="jobcal"><span>${esc(/^webcal|^https?:/i.test(c.name||'')?(c.name.match(/\/\/([^./]+)/)||['',c.name])[1]+' (importé)':c.name)}</span><select data-jobcal="${esc(c.id)}"><option value="off" ${m==='off'?'selected':''}>Pas du boulot</option><option value="busy" ${m==='busy'?'selected':''}>Occupé : aucune tâche</option><option value="watch" ${m==='watch'?'selected':''}>En veille : ce qui se fait n’importe où</option></select></label>`}).join('')}</div>
   <p class="mute note">Ignorés : « Autre… », « Vacances », et tout ce qui dure plus de 20 h. Journée entière = boulot sans pause de ${S.settings.allDayStart??8} h à ${S.settings.allDayEnd??18} h.</p>`:'<p class="mute">Connecte Google pour choisir tes agendas de boulot.</p>'}
   <div class="slist2">${srow('Journée entière','Un événement « journée entière » de ces agendas compte comme boulot sur ces heures',`${nin('allDayStart',0,23,'Journée entière : début (h)')}<span class="mute">→</span>${nin('allDayEnd',1,24,'Journée entière : fin (h)')}<span class="mute">h</span>`)}</div></section>
- <section><h2>Arbre des catégories</h2>${dupBanner()}<p>4 piliers, leurs domaines et leurs catégories. Tape <code>#raccourci</code> en créant une tâche pour la ranger (sinon Diem devine), <code>+projet</code> pour l’associer à un projet. L’agenda Google choisi pour un pilier vaut pour tout ce qu’il contient, sauf si un domaine ou une catégorie en a un autre.</p>
+ <section><h2>Arbre des catégories</h2><p>4 piliers, leurs domaines et leurs catégories. Tape <code>#raccourci</code> en créant une tâche pour la ranger (sinon Diem devine), <code>+projet</code> pour l’associer à un projet. L’agenda Google choisi pour un pilier vaut pour tout ce qu’il contient, sauf si un domaine ou une catégorie en a un autre.</p>
   ${hasTree()?`<div class="row" style="gap:8px;flex-wrap:wrap">${pillars().map(p=>`<span class="chip" style="--c:${esc(p.color)}">${esc(p.name)} · ${kids(p.id).length} domaines</span>`).join('')}<span class="sp"></span><button class="pri" data-act="go" data-v="tree">Ouvrir l’arbre</button></div>`:treeEditorHtml()}
   ${hasTree()&&refineCands().length?`<div class="row rowgap"><span class="mute">${refineCands().length} tâches à classer ou rangées seulement dans un domaine.</span><span class="sp"></span><button class="sm" data-act="refine" ${aiOn()?'':'disabled title="Ajoute ta clé Claude plus bas"'}>${LAMP_SVG}<span>Affiner avec le Génie</span></button></div>`:''}
   </section>
@@ -536,7 +501,7 @@ const zoomBtns=()=>`<span class="zoom" role="group" aria-label="Zoom de l’agen
 // l'agenda va jusqu'à minuit : la fin de journée réglée ne sert qu'au placement automatique
 function calGeom(){const st=0,en=24;return{st,en,H:(en-st)*PX}}
 function calCol(d){
- const s=S.settings,{st,en,H}=calGeom();
+ const {st,en,H}=calGeom();
  const timed=timedEvents(d),blocks=S.tasks.filter(t=>t.block&&ymd(new Date(t.block.start))===d);
  const base=+parseYmd(d),ads=(typeof jobSegs==='function'?jobSegs(d,true):[]).filter(x=>x.allday);
  const dB=+parseYmd(d),dE=dB+864e5,reals=S.tasks.filter(t=>(t.sess&&t.sess.length)||(t.done&&t.actual>=60)||(S.running&&S.running.taskId===t.id)).flatMap(t=>realSegs(t).filter(([a,b])=>a<dE&&b>dB).map(([a,b,sb])=>({k:'r',s:new Date(Math.max(a,dB)),e:new Date(Math.min(b,dE)),t,sub:sb})));
@@ -623,7 +588,7 @@ function projFreeMigrate(){if(S.settings.projFree)return false;
  S.settings.projFree=1;return true}
 function viewProjects(){
  const ps=(S.projects||[]),act=ps.filter(p=>!p.done).sort((a,b)=>(a.order!=null||b.order!=null)?((a.order??1e9)-(b.order??1e9)):((a.end||'9')<(b.end||'9')?-1:1)),fin=ps.filter(p=>p.done);
- const one=p=>{const ts=S.tasks.filter(t=>t.proj===p.id),open=projTasks(p.id),g=projProgress(p.id),pc=g.n?Math.round(g.done/g.n*100):0,late=p.end&&!p.done&&p.end<today(),left=p.end?Math.round((new Date(p.end)-new Date(today()))/864e5):null;
+ const one=p=>{const open=projTasks(p.id),g=projProgress(p.id),pc=g.n?Math.round(g.done/g.n*100):0,late=p.end&&!p.done&&p.end<today(),left=p.end?Math.round((new Date(p.end)-new Date(today()))/864e5):null;
   const fo=!!p.fold;
   return `<section class="proj${late?' late':''}${fo?' folded':''}${p.cx&&!p.done?' cxnew':''}" data-sid="${esc(p.id)}" id="proj-${esc(p.id)}" style="--pc:${esc(projColor(p))}"${fo&&!p.done?` data-drop="proj:${esc(p.id)}"`:''}><div class="projhead">${p.done?'':SGRIP}<button class="projfold${fo?'':' on'}" data-act="projfold" data-id="${esc(p.id)}" aria-expanded="${!fo}" aria-label="${fo?'Déplier':'Replier'} le projet" title="${fo?'Déplier':'Replier'} le projet${fo&&open.length?' ('+open.length+' tâche'+(open.length>1?'s':'')+' à faire)':''}"><i>▸</i></button><input class="projname" data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Nom du projet">${p.cx&&!p.done?cxChip('proj',p.id):''}
   <label class="projend">Fin<input type="date" data-pe="${esc(p.id)}" value="${esc(p.end||'')}" aria-label="Date de fin"></label>

@@ -75,7 +75,7 @@ const hbIcon=(k,cls='')=>`<span class="hbi ${cls}">${ico('hb-'+(k||'spark'))}</s
 const hbColor=h=>{const c=h.channel&&ch(h.channel);return c?c.color:'var(--acc)'};
 // une semaine type : du lundi au dimanche de la semaine en cours, avec le jour en clair
 function hbWeekGrid(h){const w=monday(today()),t0=today();
- return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0,j=parseYmd(d).getDate();
+ return `<div class="hbgrid hbweek">${[0,1,2,3,4,5,6].map(i=>{const d=addDays(w,i),due=hbDue(h,d),dn=hbDone(h,d),fut=d>t0;
   return `<button class="hbc${dn?' on':''}${due?'':' off'}${d===t0?' today':''}" ${fut?'disabled':''} data-act="hbtog" data-h="${h.id}" data-day="${d}" title="${cap1(fmtDay(d,{weekday:'long',day:'numeric',month:'long'}))}${dn?(h.kind==='quit'?' : tenu':' : fait'):''}" aria-label="${cap1(fmtDay(d,{weekday:'long'}))}"><b>${['L','M','M','J','V','S','D'][i]}</b></button>`}).join('')}</div>`}
 function hbCard(h){
  const f=hbForce(h),wk=h.freq==='week'?`<span class="hbwk">${hbWeekCount(h,today())}/${h.n||1} cette semaine</span>`:'';
@@ -201,6 +201,5 @@ function recToHabit(r){
  S.habits.push(h);const t0=today();
  S.tasks.filter(t=>t.recurId===r.id&&!t.done&&t.day&&t.day>=t0).forEach(t=>{t.recurId=null;t.habitId=h.id});
  S.tasks=S.tasks.filter(t=>!(t.habitId===h.id&&!t.done&&t.day>t0));
- S.recurring.filter(x=>x.habit===r.id).forEach(x=>delete x.habit);
  S.recurring=S.recurring.filter(x=>x!==r);genRecurring();return h;
 }

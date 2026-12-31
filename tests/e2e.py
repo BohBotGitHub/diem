@@ -1885,7 +1885,6 @@ def _(c):
 @test('v1.8 : doublon Cuisine / Alimentation saine gardé (aucune proposition de fusion)')
 def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 0))
-    assert st(pg, "dupCands().length") == 0
     pg.evaluate("()=>{view='tree';render()}"); tick(pg, 200)
     assert pg.locator('[data-act="dupkeep"],[data-act^="dup"]').count() == 0
     assert not errs, errs; ctx.close()
@@ -2074,7 +2073,9 @@ def _(c):
         # au-dessus de la première tuile, dans l'espace libre
         ids = o; mv = ids[1]; b0 = cards.nth(0).bounding_box()
         cards.nth(1).hover(); tick(pg, 100); pg.mouse.down(); pg.mouse.move(b0['x'] + 40, b0['y'] + 8, steps=3); tick(pg, 100)
-        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100); pg.mouse.up(); tick(pg, 400)
+        pg.mouse.move(b0['x'] + 40, b0['y'] - 4, steps=6); tick(pg, 100)
+        pg.mouse.move(b0['x'] + 41, b0['y'] - 5); pg.wait_for_timeout(60)  # un dernier mouvement traité avant de lâcher (machine chargée)
+        pg.mouse.up(); tick(pg, 400)
         o = st(pg, "[...document.querySelectorAll('#main .list .card[data-id]')].map(c=>c.dataset.id)")
         assert o[0] == mv, ('au-dessus', ids, o)
         assert not errs, errs; ctx.close()
@@ -2097,9 +2098,9 @@ def _(c):
     assert not st(pg, "subOpen.has('p1')")
     pg.evaluate("()=>{const t=T('p1');t.subtasks.push({id:uid(),t:'x',d:false});subShow('p1');render()}"); tick(pg, 100)
     assert st(pg, "subOpen.has('p1')")
-    pg.evaluate("()=>{S.tasks.push(mk({id:'h1',title:'Lessive',channel:S.channels.find(c=>c.lvl===2)?.id||S.channels[0].id,day:addDays(today(),-3),done:true}));S.templates=[{id:'tp1',name:'Routine',items:[{title:'Lessive',est:15},{title:'Douche',est:10}]}];save();applyTpl('tp1',today())}"); tick(pg, 100)
-    r = st(pg, "dayTasks(today()).filter(t=>t.title==='Lessive'||t.title==='Douche').map(t=>[t.title,!!t.channel])")
-    assert all(x[1] for x in r), r
+    pg.evaluate("()=>{S.tasks.push(mk({id:'h1',title:'Lessive',channel:S.channels.find(c=>c.lvl===2)?.id||S.channels[0].id,day:addDays(today(),-3),done:true}));S.templates=[{id:'tp1',name:'Routine',items:[{title:'Lessive',est:15},{title:'Douche',est:10}]}];tplToRoutines();save()}"); tick(pg, 100)
+    # anciens « modèles » (vieux appareil) : repris en routines à la demande
+    assert st(pg, "[S.templates.length,S.recurring.find(r=>r.title==='Routine').subs.join()]") == [0, 'Lessive,Douche']
     assert not errs, errs; ctx.close()
 
 @test('v1.9.3 : flèches des jours immobiles, menu Aujourd’hui ramène à aujourd’hui, croix sur toutes les fenêtres')
@@ -2977,7 +2978,7 @@ def _(c):
     ctx, pg, errs = new_page(c['b'], clock=at(9, 2))
     if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
     same = """()=>{const m=document.getElementById('main');const d=document.createElement('div');d.id='main';
-      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
+      d.innerHTML=layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='habits'?viewHabits():view==='stats'?viewStats():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday();
       iconize(d);[d,m].forEach(r=>r.querySelectorAll('[style=""]').forEach(x=>x.removeAttribute('style')));const a=[...m.childNodes],b=[...d.childNodes];return a.length===b.length&&a.every((x,i)=>x.isEqualNode(b[i]))}"""
     for v in ['today', 'multi', 'backlog', 'habits', 'projects', 'settings', 'today']:
         pg.evaluate(f"()=>{{setMulti(false);go('{v}')}}" if v != 'multi' else "()=>setMulti(true)"); tick(pg, 150)
@@ -4057,7 +4058,7 @@ def _(c):
         got = pg.evaluate("()=>gnPick(new Set()).t.title")
         assert got == want, (h, got)
         # par la touche M, un seul chemin avec le bouton de la journée
-        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200)
+        pg.mouse.click(700, 5); pg.keyboard.press('m'); tick(pg, 200); pg.wait_for_selector('#sheet .pitem')
         assert want in pg.inner_text('#sheet'), pg.inner_text('#sheet')
         assert pg.locator('#sheet .pitem').count() == 3, pg.inner_text('#sheet')
         assert pg.locator('#sheet .pitem b').first.inner_text() == want
@@ -4472,6 +4473,18 @@ def _(c):
     go(); assert 'bon' in (pg.evaluate("()=>localStorage.getItem('diem.g')") or '')
     pg.evaluate("()=>['diem.g','diem.g.on'].forEach(k=>localStorage.removeItem(k))"); go()
     assert pg.evaluate("()=>localStorage.getItem('diem.g')") is None
+    assert not errs, errs; ctx.close()
+
+@test('Audit 31/12 : connexion Microsoft acceptée seulement si elle a été demandée ici')
+def _(c):
+    ctx, pg, errs = new_page(c['b']); n = []
+    pg.route('https://login.microsoftonline.com/**', lambda r: (n.append(1), r.fulfill(status=200, content_type='application/json', body='{"access_token":"ms","expires_in":3600}')))
+    pg.route('https://graph.microsoft.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body='{"value":[]}'))
+    pg.goto(BASE + '?code=pirate&state=m'); pg.wait_for_timeout(500)
+    assert not n and pg.evaluate("()=>localStorage.getItem('diem.m')") is None
+    tok = pg.evaluate("()=>oauthState('m')")
+    pg.goto(BASE + '?code=bon&state=' + urllib.parse.quote(tok)); pg.wait_for_timeout(600)
+    assert len(n) == 1 and 'ms' in pg.evaluate("()=>localStorage.getItem('diem.m')")
     assert not errs, errs; ctx.close()
 
 @test('Audit 31/12 : mémoire de l’appareil pleine : un message, jamais une perte silencieuse')

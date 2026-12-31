@@ -203,7 +203,7 @@ if(!S.seeded){
 }
 
 /* ---------- état d'interface ---------- */
-const VIEWS=['today','dump','habits','backlog','review','objectives','stats','projects','settings','tree'];
+const VIEWS=['today','dump','habits','backlog','stats','projects','settings','tree'];
 // JOUR SÉLECTIONNÉ = `cur`, partagé : toute vue qui choisit un jour ou une tâche datée appelle pickDay(d) ; le volet agenda (viewCal/renderSide) et la Semaine l'écoutent
 let sideFocusId=null;
 function pickDay(d,id){if(!d)return;window.__pickAt=Date.now();sideFocusId=id||null;if(d===cur){if(sideFocusId&&typeof renderSide==='function')renderSide();return}cur=d;document.querySelectorAll('.wcol[data-day]').forEach(c=>c.classList.toggle('sel',c.dataset.day===d));if(view==='today'&&multiOn()){window.__mcur=d;renderSide()}else if(view==='today')render();else if(typeof renderSide==='function')renderSide()}
@@ -323,7 +323,7 @@ function addTask(text,day,opt){
  if(t.proj&&t.po==null)t.po=Math.max(-1,...S.tasks.filter(x=>x.proj===t.proj&&x.po!=null).map(x=>x.po))+1;S.tasks.push(t);placeNew(t);
  if(q.at!=null&&t.day&&typeof setBlock==='function'){const dt=parseYmd(t.day);dt.setMinutes(q.at);t.pinned=true;setBlock(t,dt,true);if(typeof syncOrder==='function')syncOrder(t.day)}
  if(q.repeat){if(!t.day)t.day=today();setRecur(t,q.repeat,{n:q.rn,dom:q.rdom})}
- save();render();aiWatch(t);emit('task:add',{task:t});return t;
+ save();render();emit('task:add',{task:t});return t;
 }
 // cocher / décocher : une seule règle (case, clavier, focus, sélection multiple) ; donePush prévient Google Agenda et To Do
 function doneCore(t){

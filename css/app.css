@@ -293,11 +293,6 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .evrow .evn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dump{min-height:240px;font-size:17px;line-height:1.7;background:var(--panel);border-radius:14px;padding:14px 16px}
 .calmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:8px 0 12px}
-.tpls{margin:0 0 22px}
-.tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.tpl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
-.tplitems{font-size:13px;color:var(--mute);line-height:1.4}
-.tplsug{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:22px}
 .kpis div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .kpis b{display:block;font-family:Figtree,Inter,sans-serif;font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -1136,10 +1131,6 @@ body.treemap .tvwrap>.tvp{box-shadow:var(--e3)}
 }
 .touchghost{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;opacity:.95;box-shadow:0 10px 28px rgba(0,0,0,.25);transform-origin:top left}
 body.touchdrag{user-select:none;-webkit-user-select:none}
-.dupcard{display:flex;flex-direction:column;gap:10px;margin:10px 0 12px;padding:12px 14px;border-radius:var(--r2,12px);background:var(--panel);border:1px solid var(--acc);box-shadow:var(--e1,none)}
-.dupcard b{display:block;margin-bottom:2px}
-.dupcard .mute{font-size:13px}
-.dupacts{flex-wrap:wrap;gap:8px}
 .aibar button{display:inline-flex;align-items:center;gap:5px}
 .aibar .ic{width:15px;height:15px;flex:none}
 /* rendez-vous Google → tâche */
@@ -1920,7 +1911,7 @@ body:not(.hideside):has(#main .layoutbtn) .stabs{padding-right:88px}
 .proj.folded .projhead>.projend,.proj.folded .projhead>.projdone,.proj.folded .projhead>.genie,.proj.folded .projhead>.projdel{display:none}
 .tsheet .sheetsub{margin:-4px 40px 10px 0;font-size:13px}
 /* v3.4 : sélection multiple hors tâches, lignes du menu rapide (mêmes libellés que la fiche) */
-section.proj.msel,.recrow.msel,.hbcard.msel,.tpl.msel{outline:2px solid var(--acc);outline-offset:2px;background:var(--tint)}
+section.proj.msel,.recrow.msel,.hbcard.msel{outline:2px solid var(--acc);outline-offset:2px;background:var(--tint)}
 .tsheet .srow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tsheet .srow .slbl{display:inline-flex;align-items:center;gap:6px;min-width:96px;font-size:13px;color:var(--mute)}
 .tsheet .srow .slbl .ic,.tsheet .srow .slbl svg{width:16px;height:16px}
@@ -2125,7 +2116,7 @@ select:disabled[data-f=est],select.dursel:disabled{opacity:.75;cursor:not-allowe
 .menu .dayrow .dayother input{border:0;background:transparent;min-height:0;padding:0;width:auto;flex:none;font:inherit;color:inherit}
 /* Au doigt : élément saisi par un appui long (on le glisse, ou on le lâche pour son menu) */
 .lifted{transform:scale(1.03);box-shadow:0 10px 28px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s;position:relative;z-index:3}
-@media (pointer:coarse){.hbcard,.recrow,.tpl,.sub,.csub{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+@media (pointer:coarse){.hbcard,.recrow,.sub,.csub{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 /* respiration du focus : on peut la passer d'un toucher (7/12) */
 .breathe{pointer-events:auto;cursor:pointer}
 .breathe .brskip{position:absolute;bottom:8vh;left:0;right:0;text-align:center;font-size:13px;color:var(--mute);opacity:.85}

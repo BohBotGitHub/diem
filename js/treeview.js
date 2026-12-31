@@ -50,9 +50,8 @@ function treeSvg(){
  }
  // décor « étoile » : orbites, secteur coloré par pilier, cœur lumineux
  const R=[0,92,190,280];let deco=R.slice(1).map((r,i)=>`<circle class="tvorb" r="${r}" style="--o:${.5-i*.12}"/>`).join('');
- const arc=(a0,a1,r0,r1)=>{const [x0,y0]=P2(a0,r1),[x1,y1]=P2(a1,r1),[x2,y2]=P2(a1,r0),[x3,y3]=P2(a0,r0),lg=a1-a0>Math.PI?1:0;return `M${x0},${y0}A${r1},${r1} 0 ${lg} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${lg} 0 ${x3},${y3}Z`};
  let defs='';
- for(const it of items.filter(x=>x.depth===1)){const col=esc(it.n.color||'#888'),gid='tvg'+esc(it.n.id).replace(/[^a-z0-9]/gi,'');const sp=it.span||[it.a,it.a],pad=.13;
+ for(const it of items.filter(x=>x.depth===1)){const col=esc(it.n.color||'#888'),gid='tvg'+esc(it.n.id).replace(/[^a-z0-9]/gi,'');
   defs+=`<radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="330"><stop offset="0" stop-color="${col}" stop-opacity=".02"/><stop offset=".55" stop-color="${col}" stop-opacity=".09"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
 }
  const core=`<g class="tvcore"><path d="M0,-15 L3.2,-3.2 L15,0 L3.2,3.2 L0,15 L-3.2,3.2 L-15,0 L-3.2,-3.2Z" fill="var(--acc)"/><circle r="3.2" fill="var(--panel)"/></g>`;
@@ -87,7 +86,6 @@ function viewTree(){
  const modeSeg=`<div class="seg tvmodes"><button class="sm${mode==='map'?' on':''}" data-act="tvmode" data-m="map">Diagramme</button><button class="sm${mode==='list'?' on':''}" data-act="tvmode" data-m="list">Liste</button></div>`;
  return `${pageHead({t:'Arbre',cls:'tvhead'})}
  <div class="tvbar">${tabs}<span class="sp"></span>${refine}${modeSeg}</div>
- ${dupBanner()}
  ${mode==='map'?`<div class="tvwrap"><div class="tvmap"><div class="tvzoom" role="group" aria-label="Zoom du diagramme"><button data-act="tvz" data-v="out" title="Dézoomer" aria-label="Dézoomer">−</button><b>100 %</b><button data-act="tvz" data-v="in" title="Zoomer" aria-label="Zoomer">+</button><button data-act="tvz" data-v="fit" title="Tout voir" aria-label="Tout voir">⤢</button></div>${treeSvg()}<p class="tvleg"><span>(3)</span> = tâches en cours · cercle pointillé = arbre replié · molette ou pincement pour zoomer, glisser pour déplacer</p></div>${tvPanel()}</div>`:`<div class="tvlist">${tvList()}</div>`}`;
 }
 function tvList(){
@@ -172,7 +170,7 @@ function tvApply(){const sv=document.querySelector('#main .tvsvg');if(!sv||!tvFi
 function fitTree(){const sv=document.querySelector('#main .tvsvg');if(!sv)return;try{sv.setAttribute('viewBox','-580 -400 1160 800');const b=sv.getBBox(),p=18;tvFit={x:b.x-p,y:b.y-p,w:b.width+2*p,h:b.height+2*p};tvApply()}catch(e){}}
 function tvZoomBy(f,px,py){if(!tvFit)return;const sv=document.querySelector('#main .tvsvg');const k0=tvZ.k,k=Math.max(1,Math.min(6,k0*f));if(k===k0)return;
  const vb=sv.viewBox.baseVal,cx0=vb.x+vb.width/2,cy0=vb.y+vb.height/2;let ax=cx0,ay=cy0;
- if(px!=null){const r=sv.getBoundingClientRect(),m=sv.getScreenCTM().inverse(),pt=new DOMPoint(px,py).matrixTransform(m);ax=pt.x;ay=pt.y}
+ if(px!=null){const m=sv.getScreenCTM().inverse(),pt=new DOMPoint(px,py).matrixTransform(m);ax=pt.x;ay=pt.y}
  tvZ.k=k;tvZ.cx=ax+(cx0-ax)*k0/k;tvZ.cy=ay+(cy0-ay)*k0/k;if(k===1){tvZ.cx=tvZ.cy=null}tvApply()}
 (function(){let pan=null,moved=false;const pts=new Map();let pinch=null;
  document.addEventListener('wheel',e=>{const m=e.target.closest('#main .tvmap');if(!m)return;e.preventDefault();tvZoomBy(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});

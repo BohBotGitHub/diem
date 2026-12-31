@@ -42,10 +42,10 @@ Réponds toujours en **français**.
 
 ## Commandes
 
-- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (171 tests au 12/12 d'après le fil synchro, plus aucun rouge connu : l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
+- Tests (Playwright, ~1 min 15 sur 4 processus ; `JOBS=1` pour un seul Chrome) : `python3 tests/e2e.py` ; un seul test : `ONLY="mot du titre" python3 tests/e2e.py`. Tous doivent passer (200 tests au 31/12, tous verts ; l'import Sunsama utilise un export fictif). Le faux Google est obligatoire dès qu'il y a un jeton (`google=Google()`), le vrai est bloqué. Un seul lancement à la fois (port fixe). Pièges : le glisser HTML5 de Playwright demande un mouvement de souris de plus avant `mouse.up` ; `pushState` est coupé sous webdriver ; l'horloge est simulée (`clock=at(h,m)`, `tick`).
 - Vitesse et poids : `python3 dev/tools/mesure.py` (données fictives chargées : ouverture, journée, Plusieurs jours, Plus tard… ; `--lent 4` = téléphone moyen ; `--racine <copie>` = mesurer une autre copie du code).
 - Écran identique avant / après (optimisation, nettoyage) : `git worktree add /tmp/avant <SHA>` puis `python3 dev/tools/identique.py /tmp/avant` : même parcours joué sur les deux copies, contenu et captures comparés à 1440 / 820 / 390, clair et sombre (204 écrans).
-- Deux tests sont instables quand la machine est chargée (constaté le 24/12, déjà vrai avant l'optimisation : 4 échecs sur 120 sur 953a7b0) : « glisser une tâche à la première place » (étape « au-dessus ») et, une fois, « Maintenant ». En cas d'échec isolé : relancer avec `ONLY=`.
+- Les deux tests instables sous charge (« première place », « Maintenant ») ont été stabilisés le 31/12 ; en cas d'échec isolé, relancer avec `ONLY=`.
 - Démo : `python3 dev/tools/build_demo.py` (écrit dans `/tmp/diem-demo`) puis `cp about.html /tmp/diem-demo/`.
 - À chaque version : monter `?v=NN` dans `index.html` et `about.html` et `CACHE = 'diem-vNN'` dans `sw.js` (voir la procédure de mise en ligne ci-dessous pour le numéro), et l'étiquette `<b>vX.Y · JJ/MM</b>` du menu.
 - Mise en ligne (seulement sur « mets en ligne » écrit par Jonathan) — procédure unique (12/12) :
@@ -105,12 +105,21 @@ Noms : tout s'appelle Diem (4/12). Clés locales `diem.*` (reprise unique des an
 
 ## État, plan et règles de travail : ailleurs (12/12)
 
-- État (en ligne, sur dev, en validation) et plan : doc de référence, `reference/diem-reference.md` dans le dépôt **privé** `BohBotGitHub/diem-documents` (depuis le 24/12 ; y lire aussi `CLAUDE.md` et `PREMIERE-TACHE.md`). Ne jamais recopier son contenu ici : ce dépôt-ci est public (§1 état, §3 plan, §6 historique). Ce fichier ne contient plus ni état ni plan.
-- Règles tokens et modèles : `economie/economie-tokens.md` dans `diem-documents`.
+- État (en ligne, sur dev, en validation) et plan : doc de référence du **projet Diem**, `/mnt/project-files/diem/reference/diem-reference.md` (décision de Jonathan le 31/12 : « on reste ici en mode projet » ; le dépôt privé `diem-documents` est une copie du 24/12, plus la source). Ne jamais recopier son contenu ici : ce dépôt-ci est public (§1 état, §3 plan, §6 historique). Ce fichier ne contient ni état ni plan.
+- Règles tokens et modèles : `/mnt/project-files/diem/economie/economie-tokens.md`.
 - Démo (artefact claude.ai `84115e89-78a6-4c2e-9d05-c338e78aa9c2` (https://claude.ai/artifact/HJt8E3ygyEPmjmhqrvXs1T ; recréée le 12/12 après suppression de l’ancienne ; db déclarée pour la validation ; republier avec publish_files mode replace depuis une copie sous /home/user, puis re-déclarer db si besoin`) : liste « à tester » dans `dev/demo/demo-panel.js`, données dans `dev/demo/demo-data.js` (monter `VER` pour les renouveler).
 - Ancienne section « Où en est le plan (4/12) » et billets du 1–4/12 : `dev/archive/CLAUDE-plan-2026-12-04.md`.
 
 - **Statistiques : rendez-vous Google** : `evStatItems` (google.js) ajoute au `allTime` (views.js) chaque rendez-vous passé et occupé (hors « disponible », hors ceux déjà tâche via `evId`, doublons d’agendas écartés), classé par l’agenda du pilier/domaine (`c.cal`), sinon `ruleFor` ; les rendez-vous d’agenda de boulot (`classifyEv`=busy) sont fusionnés par jour en une ligne « Boulot ». Marqués `ev:1` (jamais comptés « terminés » ni dans Par projet). La vue charge ses jours via `ensureRange` (render.js), 12 mois max.
+## Règles posées par l'audit du 31/12
+- **Annuler** (`undoSnap` / `undoCommit` / `undoApply`, events.js) : l'état avant ET après l'action est gardé ; annuler ne défait que la différence (tâches, projets, routines, habitudes, indisponibilités, jours), jamais ce qui est arrivé entre-temps. Une nouvelle collection annulable s'ajoute dans `UNDO_C` / `UNDO_M`.
+- **Cocher** = `doneCore(t)` (+ `donePush(t)` pour Google / To Do), y compris pour une sélection : ne jamais écrire `t.done=true` à la main dans une action de Jonathan.
+- **Synchro** : un envoi raté remet `syncedAt` et oublie `remoteMod` ; une tâche `gr-…` / `gh-…` créée par Diem n'a pas de `uu` ; historique : la catégorie qui existe encore l'emporte (`archRank`).
+- **Dates venues de l'extérieur** (Génie, Claude, mails) : toujours par `ixDay` / `isYmd` (inbox.js).
+- **Connexions** : tout `state` OAuth passe par `oauthState(kind)` et se vérifie au retour par `oauthCheck` (google.js, auth.js).
+- **Raccourcis clavier** : une seule liste, `KEYS` (events.js), affichée par « ? » et par les Réglages.
+- Anciens « modèles » : plus d'interface ; `S.templates` et `tplToRoutines` restent seulement pour un vieil appareil.
+
 ## Citations et mantra (R24)
 - js/quotes.js : 101 citations (domaine public seulement, pas de Camus). `pickQuote` ne repasse pas une citation avant la fin du tour (mémoire locale `diem.quotes`, stable pour un même jour et un même rituel).
 - Mantra du jour : SUPPRIMÉ pour de bon le 13/12 (demande de Jonathan), ne pas le remettre.

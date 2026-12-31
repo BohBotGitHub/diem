@@ -38,11 +38,11 @@ function morphNode(o,n){
 /* ---------- rendu principal ---------- */
 function render(){applyLook();
  const a=document.activeElement,keep=a&&a.dataset&&a.dataset.keep,val=keep?a.value:null;
- document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view||(b.dataset.view==='review'&&(view==='objectives'||view==='stats'))));
+ document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
  {const nb=document.querySelector('#nav [data-view="dump"]'),n=S.tasks.filter(t=>t.inbox&&!t.done).length;if(nb){const o=nb.querySelector('.badge');if(o)o.remove();if(n)nb.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}
  document.body.classList.toggle('wideview',view==='tree');document.body.classList.toggle('treemap',view==='tree'&&hasTree()&&(treeMode||'map')==='map');
  const m=$('#main'),st=m.scrollTop,bc0=document.querySelector('.bigcal'),bst=bc0?bc0.scrollTop:null;
- sugOn=true;sugMemo=null;try{patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'||view==='objectives'||view==='review'?viewReview():view==='objectives'?viewObjectives():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday())}finally{sugOn=false;sugMemo=null}
+ sugOn=true;sugMemo=null;try{patch(m,layout==='cal'&&view==='today'?viewBigCal():view==='backlog'?viewBacklog():view==='dump'?viewDump():view==='habits'?viewHabits():view==='stats'?viewStats():view==='projects'?viewProjects():view==='settings'?viewSettings():view==='tree'?viewTree():viewToday())}finally{sugOn=false;sugMemo=null}
  m.scrollTop=st;
  // Plusieurs jours : s'ouvre sur le jour choisi ; garde sa place quand on agrandit la fenêtre (défilement infini)
  if(multiOn()){const w=document.querySelector('#main .week'),col=d=>w.querySelector(`.wcol[data-day="${d}"]`);if(w){const an=window.__mAnc;window.__mAnc=null;w.__mb=true;
@@ -53,8 +53,8 @@ function render(){applyLook();
  {const sv=m.querySelector('.tvsvg');if(sv){try{const bb=sv.getBBox(),p=14;sv.setAttribute('viewBox',`${bb.x-p} ${bb.y-p} ${bb.width+2*p} ${bb.height+2*p}`)}catch(e){}}}
  renderSide();renderRun();renderSyncBar();iconize($('#main'));if(typeof kbShow==='function'&&kbSel)kbShow();if(typeof renderMsel==='function'&&msel.size)renderMsel();if(view==='tree'&&typeof fitTree==='function')fitTree();tvPrevView=view;if(view==='backlog'&&blFilter)blApply();
  if(keep){const n=document.querySelector(`[data-keep="${keep}"]`);if(n){n.focus();if(val&&!n.value)n.value=val}}
- if(layout==='cal'&&view==='today'){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(multiOn()){ensureRange(mFrom,mTo)}else if(view==='stats'||view==='objectives'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
- {const bc=document.querySelector('.bigcal');if(bc){if(!scrolledBig||bst===null){scrolledBig=true;const n=new Date();bc.scrollTop=calFocus(bc,cur===today()||bigDays().includes(today()))}else bc.scrollTop=bst}}
+ if(layout==='cal'&&view==='today'){const bd=bigDays();ensureRange(bd[0],bd[bd.length-1])}else if(multiOn()){ensureRange(mFrom,mTo)}else if(view==='stats'){ensureRange(addDays(today(),-((stPer||365)>84?Math.min(stPer||365,365):84)+1),today())}else{ensureRange(cur,addDays(cur,6))}
+ {const bc=document.querySelector('.bigcal');if(bc){if(!scrolledBig||bst===null){scrolledBig=true;bc.scrollTop=calFocus(bc,cur===today()||bigDays().includes(today()))}else bc.scrollTop=bst}}
 }
 function renderSide(){
  document.querySelectorAll('.stabs [data-side]').forEach(b=>b.classList.toggle('on',b.dataset.side===sideTab));
@@ -237,7 +237,7 @@ function renderRitual0(){
    <div class="rlist">${ts.map(t=>`<div class="rrow sel"><div class="rgrow"><b>${esc(t.title)}</b>${(t.roll||0)>=1?`<small><span class="rollm">↻ ${t.roll}</span></small>`:''}</div><div class="durs">${durSelect(t)}</div><span class="rpush"><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,1)}" title="Reporter à demain">Demain</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${addDays(d,2)}" title="Reporter dans deux jours">Dans 2 jours</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="${nextMon(d)}" title="Reporter à lundi prochain">Semaine prochaine</button><button class="sm ghost" data-act="mv" data-id="${t.id}" data-to="backlog" title="Remettre dans Plus tard">Plus tard</button></span></div>`).join('')||'<p class="mute">Rien de prévu : journée libre.</p>'}</div>`,'Suivant');
   }else if(i===2){
    // Sunsama « Organiser » : l'ordre de la journée et les créneaux (liste ordonnée ou blocs dans l'agenda)
-   const ts=dayTasks(d).filter(t=>!t.done),L=loadInfo(d),srt=[...ts].sort((a,b)=>(a.block?a.block.start:'9')<(b.block?b.block.start:'9')?-1:(a.block?a.block.start:'9')>(b.block?b.block.start:'9')?1:a.order-b.order);
+   const ts=dayTasks(d).filter(t=>!t.done),srt=[...ts].sort((a,b)=>(a.block?a.block.start:'9')<(b.block?b.block.start:'9')?-1:(a.block?a.block.start:'9')>(b.block?b.block.start:'9')?1:a.order-b.order);
    h=shell(`<h2>Organiser</h2><p class="lead">Mets tes tâches dans l’ordre où tu veux les faire : Diem les place dans tes créneaux libres, autour des rendez-vous. Tu peux aussi changer une heure.</p>${loadBar(d)}
    <div class="rlist">${srt.map((t,k)=>`<div class="rrow${t.block?' sel':''}">${mvRowHtml(k,srt.length,`data-id="${t.id}"`,{top:'ritmvtop',up:'ritmvup',down:'ritmvdown',bottom:'ritmvbottom'},{top:'Tout en haut',up:'Monter d’un cran',bottom:'Tout en bas'})}<div class="rgrow"><b>${esc(t.title)}</b><small>${t.block?hm(new Date(t.block.start))+'–'+hm(new Date(t.block.end)):'Pas de créneau'}${t.est?' · '+fmtMin(t.est):''}</small></div><input class="rtime" type="time" step="900" data-ritime="${t.id}" value="${t.block?hm(new Date(t.block.start)):''}" aria-label="Heure de début"></div>`).join('')||'<p class="mute">Aucune tâche : journée libre.</p>'}</div>
    ${srt.some(t=>!t.block)?`<button class="sm rowgap" data-act="ritauto">Placer le reste dans mes créneaux libres</button>`:''}`,'Suivant');
@@ -269,7 +269,7 @@ function renderRitual0(){
    ${quoteHtml(pickQuote('soir',d))}`,'Préparer demain');
   }
  }else if(ritual.type==='weekplan'){
-  const w=monday(d),pw=addDays(w,-7),pos=weekObjs(pw),os=weekObjs(w);
+  const w=monday(d);
   if(i===0)h=shell(`<h2>Tes journées de boulot</h2><p class="lead">Pour chaque jour : libre, boulot sans pause ou boulot en veille. Les tâches se placent en conséquence.</p><div class="jobweek">${[...Array(7)].map((_,k)=>{const x=addDays(w,k);return `<div class="jobday"><b>${cap1(fmtDay(x,{weekday:'long',day:'numeric'}))}</b>${jobPicker(x,true)}</div>`}).join('')}</div>`);
   else if(i===1)h=shell(`<h2>Tes projets</h2><p class="lead">Ceux qui se terminent cette semaine sont mis en avant. Rattache-leur des tâches avec <code>+projet</code>.</p>${projListHtml(w)}<div class="row" style="margin-top:10px"><button class="sm" data-act="go" data-v="settings">Gérer les projets</button></div>`);
   else h=shell(`<h2>Ta semaine</h2><p class="lead">La charge prévue jour par jour. Rééquilibre depuis la vue Plusieurs jours (touche N) si un jour déborde.</p>
@@ -283,7 +283,6 @@ function renderRitual0(){
    <textarea data-review rows="7">${esc((S.weeks[w]||{}).review||'')}</textarea>`,'Terminer la revue');
  }
  showModal(h);saveRit();
- const R=RIT_AI[ritual.type+ritual.step];
  // plus d'appel automatique du Génie dans les rituels : un bouton ✦ au début suffit
 }
 // garde ce qui a été saisi sur l'étape en cours (heures, note, revue) ; false si c'est invalide

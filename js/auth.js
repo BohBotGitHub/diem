@@ -23,5 +23,6 @@
    .catch(e=>toast('Connexion Microsoft impossible : '+e.message));
   else if(q.get('error'))setTimeout(()=>toast('Microsoft : '+(q.get('error_description')||q.get('error'))),300);
  }
- {const v=location.hash.slice(1);if(VIEWS.includes(v))view=v;else if(v==='week'){view='today';lsSet('diem.multi','1')}}
+ {const v=location.hash.slice(1);if(VIEWS.includes(v))view=v;else if(v==='review'||v==='objectives')view='stats'; // anciennes adresses
+  else if(v==='week'){view='today';lsSet('diem.multi','1')}}
 })();
