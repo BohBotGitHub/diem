@@ -3,7 +3,7 @@
 import re,shutil,os,sys
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'));D=next((a for a in sys.argv[1:] if not a.startswith('--')),'/tmp/diem-demo')
 shutil.rmtree(D,ignore_errors=True);os.makedirs(D)
-for x in ('js','css'):shutil.copytree(f'{R}/{x}',f'{D}/{x}')
+for x in ('js','css','fonts'):shutil.copytree(f'{R}/{x}',f'{D}/{x}')
 shutil.copy(f'{R}/about.html',f'{D}/about.html')
 for x in ('lampe.svg','lampe-192.png'):shutil.copy(f'{R}/{x}',f'{D}/{x}')
 for f in os.listdir(f'{R}/dev/demo'):shutil.copy(f'{R}/dev/demo/{f}',f'{D}/{f}')

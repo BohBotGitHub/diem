@@ -23,6 +23,8 @@ function ritAutoCheck(){const d0=today(),i0=S.days[d0]||{},h0=new Date().getHour
 {let waited=0;const w=setInterval(()=>{waited+=500;if(syncTried||waited>=12000){clearInterval(w);setTimeout(ritAutoCheck,300)}},500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){setTimeout(gSilent,800);liveTick();driveSync();if(msOn())syncTodo();gRefresh()}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+// Diem laissée ouverte : au retour à l'écran, on regarde (au plus une fois par heure) si une nouvelle version existe ; elle se télécharge en fond et sert à l'ouverture suivante
+{let swAt=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden||Date.now()-swAt<36e5||!navigator.serviceWorker)return;swAt=Date.now();navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
 
 // volet de droite : largeur réglable à la souris, gardée sur cet appareil
 (function(){const r=document.documentElement,K='diem.sidew',set=w=>{w=Math.max(240,Math.min(Math.round(innerWidth*0.6),w));r.style.setProperty('--sidew',w+'px');r.style.setProperty('--sidewr',w+'px');return w};

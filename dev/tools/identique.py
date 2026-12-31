@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mesure as M
 
 CHROME = '/usr/bin/google-chrome'
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+args = [a for i, a in enumerate(sys.argv[1:]) if not a.startswith('--') and sys.argv[i] not in ('--polices', '--captures')]
 A = os.path.abspath(args[0] if args else M.R); B = os.path.abspath(args[1] if len(args) > 1 else M.R)
 SHOTS = M.arg('--captures')
 
@@ -61,12 +61,21 @@ def serve(root, port):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
+POLICES = sys.argv[sys.argv.index('--polices') + 1] if '--polices' in sys.argv else None
+
 def parcours(b, port, w, h, scheme):
     ctx = b.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     for u in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**', 'https://www.googleapis.com/**', 'https://accounts.google.com/**', 'https://api.anthropic.com/**'):
         pg.route(u, lambda r: r.abort())
+    if POLICES:   # --polices <dossier> : l'ancienne copie reçoit les polices de Google depuis ce dossier (g.css + fonts/), pour comparer à polices égales
+        import re as _re
+        css = open(POLICES + '/g.css').read(); noms = {}
+        for sub, blk in _re.findall(r'/\* ([a-z-]+) \*/\n(@font-face \{.*?\})', css, _re.S):
+            noms.setdefault(_re.search(r'url\((https[^)]+)\)', blk).group(1), ('inter-tight' if 'Inter Tight' in blk else 'inter') + '-' + sub + '.woff2')
+        pg.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=css))
+        pg.route('https://fonts.gstatic.com/**', lambda r: r.fulfill(status=200, content_type='font/woff2', headers={'access-control-allow-origin': '*'}, body=open(POLICES + '/fonts/' + noms[r.request.url], 'rb').read()))
     pg.clock.install(time=M_at(10, 7)); pg.clock.pause_at(M_at(10, 7))   # l'heure n'avance que par run_for
     pg.add_init_script(SEED + open(f'{M.R}/dev/demo/demo-data.js', encoding='utf-8').read())
     pg.goto(f'http://localhost:{port}/'); pg.wait_for_timeout(300); pg.clock.run_for(1500)

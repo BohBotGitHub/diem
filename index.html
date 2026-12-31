@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- garde-fou : seul le code de Diem peut s'exécuter, et la page ne peut parler qu'à Google, Microsoft et Anthropic (voir CLAUDE.md) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.googleapis.com https://gmail.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://api.anthropic.com https://graph.microsoft.com https://login.microsoftonline.com; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.googleapis.com https://gmail.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://api.anthropic.com https://graph.microsoft.com https://login.microsoftonline.com; form-action 'self'; base-uri 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Diem</title>
 <meta name="robots" content="noindex, nofollow">
@@ -13,8 +13,9 @@
 <link rel="manifest" href="manifest.json?v=133">
 <link rel="icon" href="lampe.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="lampe-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=133">
 <link rel="stylesheet" href="css/app.css?v=133">
 </head>
 <body>
