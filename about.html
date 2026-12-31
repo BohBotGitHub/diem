@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="index, follow">
 <meta name="description" content="Diem est un planificateur de journée personnel, gratuit et sans serveur. Cette page explique ce qu’il fait et ce qu’il fait de tes données.">
 <title>À propos de Diem</title>
@@ -42,7 +43,8 @@ footer{margin-top:40px;color:var(--mute);font-size:14px}
 <tr><th>Donnée</th><th>Où elle va</th></tr>
 <tr><td>Tes tâches et réglages</td><td>Dans ton navigateur (stockage local). Si tu connectes Google, une copie part dans le dossier caché de Diem de <b>ton</b> Google Drive, pour retrouver tes tâches sur ton téléphone. Personne d’autre n’y a accès.</td></tr>
 <tr><td>Ton agenda Google (facultatif)</td><td>Lu pour afficher tes rendez-vous ; Diem y écrit seulement les créneaux des tâches que tu places. La connexion passe par la page officielle de Google ; Diem ne voit jamais ton mot de passe.</td></tr>
-<tr><td>Clé Claude (facultative)</td><td>Si tu choisis d’utiliser l’assistant, ta clé Anthropic reste chez toi et n’est envoyée qu’à <code>api.anthropic.com</code>, avec les tâches que tu lui demandes de traiter.</td></tr>
+<tr><td>Clé Claude (facultative)</td><td>Si tu choisis d’utiliser l’assistant, ta clé Anthropic est gardée dans ton navigateur et recopiée avec tes réglages dans le dossier caché de Diem de <b>ton</b> Google Drive, pour tes autres appareils. Elle n’est envoyée qu’à <code>api.anthropic.com</code>, avec les tâches et rendez-vous utiles à ta demande. Elle n’est jamais dans une sauvegarde téléchargée.</td></tr>
+<tr><td>Tes mails (facultatif)</td><td>Si tu l’autorises, l’expéditeur, l’objet et le début des mails non lus sont lus pour les afficher. Ils ne partent chez Anthropic que si tu demandes au Génie d’en tirer des tâches, et ne sont jamais enregistrés.</td></tr>
 <tr><td>Statistiques, traçage</td><td>Aucun. Pas de cookies publicitaires, pas d’outil d’analyse.</td></tr>
 </table>
 </div>

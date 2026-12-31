@@ -41,6 +41,8 @@ async function unreadMails(){const all=[],errs=[];
  if(gmailOk())try{all.push(...await gmailUnread())}catch(e){errs.push(e.message)}
  if(outlookOk())try{all.push(...await outlookUnread())}catch(e){errs.push('Outlook : '+e.message)}
  return{all:all.filter(m=>!mailNoise(m)),errs}}
+// texte d'un mail donné au Génie : sans chevrons, pour qu'un mail ne puisse pas se faire passer pour la demande elle-même
+const mTxt=v=>String(v||'').replace(/[<>]+/g,' ').replace(/\s+/g,' ').trim();
 const MAIL_ASK=`Voici mes mails non lus. Propose des tâches concrètes (new_items, type task) seulement pour ce qui demande une action de ma part :
 - une question directe qui attend ma réponse (« Répondre à … sur … ») ;
 - un colis ou un retrait à faire (« Retirer le colis … au point relais … », avec la date limite si elle est donnée) ;
@@ -56,7 +58,7 @@ async function mailAdd(i){
  if(!aiOn()){toast('Ajoute d’abord une clé Claude dans Réglages');return}
  mailAdding=aiBusy=true;toast('Le Génie prépare la tâche…');renderSide();
  let n=null;
- try{const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ONE}\n\n<mails>\n1. [${m.src}] De : ${m.from} | Objet : ${m.subject} | ${m.date}\n   ${(m.snippet||'').replace(/\s+/g,' ')}\n</mails>`}],true);
+ try{const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ONE}\n\n<mails>\n1. [${m.src}] De : ${mTxt(m.from)} | Objet : ${mTxt(m.subject)} | ${mTxt(m.date)}\n   ${mTxt(m.snippet)}\n</mails>`}],true);
   n=r&&r.prop&&[...(r.prop.new_items||[]).filter(x=>x&&(x.type||'task')==='task'&&(x.title||x.quick)),...(r.prop.new_tasks||[])][0]||null}catch(e){toast('Le Génie n’a pas pu répondre : '+e.message)}
  finally{mailAdding=aiBusy=false;renderSide()}
  const c=n&&chByName(n.cat||n.channel),nd=n?ixDay(n.day):undefined;
@@ -72,9 +74,9 @@ async function mailSort(){
   const {all,errs}=await unreadMails();
   if(!all.length){S.chat.push({role:'assistant',text:errs.length?'Je n’ai pas pu lire tes mails : '+errs.join(' ; '):'Aucun mail non lu ces 14 derniers jours. Boîte de réception tranquille !',at:Date.now()})}
   else{
-   const list=all.map((m,i)=>`${i+1}. [${m.src}] De : ${m.from} | Objet : ${m.subject} | ${m.date}\n   ${m.snippet.replace(/\s+/g,' ')}`).join('\n');
+   const list=all.map((m,i)=>`${i+1}. [${m.src}] De : ${mTxt(m.from)} | Objet : ${mTxt(m.subject)} | ${mTxt(m.date)}\n   ${mTxt(m.snippet)}`).join('\n');
    const r=await callClaude([{role:'user',content:`<contexte>\n${aiContext()}\n</contexte>\n\n${MAIL_ASK}\n\n<mails>\n${list}\n</mails>`}],true);
-   if(r.prop){delete r.prop.order;delete r.prop.updates;delete r.prop.pick;delete r.prop.blocks}
+   if(r.prop)r.prop={message:r.prop.message,new_items:(Array.isArray(r.prop.new_items)?r.prop.new_items:[]).filter(x=>x&&(x.type||'task')==='task'),new_tasks:r.prop.new_tasks}; // un mail ne peut proposer que des tâches nouvelles, jamais toucher à l'existant
    S.chat.push({role:'assistant',text:(r.text||'Voici les tâches tirées de tes mails.')+(errs.length?' ('+errs.join(' ; ')+')':''),prop:r.prop,at:Date.now(),mail:all.length});
   }
  }catch(e){S.chat.push({role:'assistant',text:'Je n’ai pas pu trier tes mails : '+e.message,at:Date.now()})}

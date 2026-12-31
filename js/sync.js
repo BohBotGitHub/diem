@@ -1,6 +1,7 @@
 // Diem — synchro entre appareils par fusion (Google Drive)
 /* ---------- synchro entre appareils (dossier caché de l'appli dans Google Drive) ---------- */
 let syncBusy=false,syncState='',remoteMod=null,syncAgain=false;
+let inboxAt=0;
 async function dfetch(url,opts={}){
  const t=gTok();if(!t)throw new Error('Google non connecté');
  const r=await fetchT(url,{...opts,headers:{Authorization:'Bearer '+t,...(opts.headers||{})}},opts.method||/alt=media/.test(url)?60000:20000);
@@ -44,8 +45,10 @@ async function driveSync(light){
    S.syncedAt=Date.now();sent();syncState='Synchronisé';
   }
  }catch(e){S.syncedAt=was;remoteMod=null;persist(); // rien n'est parti : la modification reste en attente et le fichier Drive sera relu
+  if(/rate ?limit|quota/i.test(e.message))pollHold=Date.now()+60000;
   syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
- finally{syncBusy=false;if(typeof inboxPoll==='function')setTimeout(inboxPoll,50);if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
+ finally{syncBusy=false;if(typeof inboxPoll==='function'&&(!light||Date.now()-inboxAt>30000)){inboxAt=Date.now();setTimeout(inboxPoll,50)} // la boîte de Claude : à chaque vraie synchro, sinon toutes les 30 s au plus
+  if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
 }
 
 /* ---------- historique : fichier à part (diem-archive.json), revu au plus toutes les 10 min ou quand il a changé ici ---------- */
@@ -67,9 +70,14 @@ async function archSync(){
  }catch(e){archAt=0} // nouvel essai à la prochaine synchro
 }
 
-/* ---------- synchro quasi immédiate : envoi 1,5 s après chaque modification, vérification toutes les 15 s ---------- */
-// la vérification ne télécharge rien si le fichier Drive n'a pas changé (une seule petite requête)
-setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)driveSync(true)},15000);
+/* ---------- synchro quasi immédiate : envoi 0,6 s après chaque modification faite par Jonathan, vérification toutes les 4 s ---------- */
+// la vérification ne télécharge rien si le fichier Drive n'a pas changé (une seule petite requête, très loin des limites de Google Drive).
+// Diem à l'écran : toutes les 4 s environ (décalé au hasard, pour que deux appareils ne tombent pas pile ensemble) ;
+// plus touchée depuis 5 minutes : toutes les 15 s ; un refus de Google (« rate limit ») : on patiente une minute
+let pollAt=0,pollHold=0,seenAct=Date.now();
+['pointerdown','keydown','touchstart'].forEach(k=>addEventListener(k,()=>{seenAct=Date.now()},{capture:true,passive:true}));
+setInterval(()=>{if(document.hidden||navigator.onLine===false||syncBusy)return;const now=Date.now(),gap=now<pollHold?60000:now-seenAct<300000?3500+Math.random()*1000:15000;
+ if(now-pollAt<gap)return;pollAt=now;driveSync(true)},1000);
 window.addEventListener('focus',()=>driveSync(true));
 window.addEventListener('online',()=>{renderSyncBar();driveSync()});
 window.addEventListener('offline',()=>{syncState='Hors ligne';renderSyncBar();document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel())});

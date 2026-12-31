@@ -18,9 +18,9 @@
  if((q.get('state')||'').split('|')[0]==='m'){const mine=oauthCheck(q.get('state').split('|')[3]);
   history.replaceState(null,'',REDIRECT);
   if(q.get('code')&&!mine)setTimeout(()=>toast('Connexion Microsoft ignorée : elle n’a pas été demandée depuis cet appareil. Réessaie depuis Diem.'),300);
-  else if(q.get('code'))msToken({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:lsGet('diem.m.v')||''})
+  else if(q.get('code')){const code=q.get('code');setTimeout(()=>msToken({grant_type:'authorization_code',code,redirect_uri:REDIRECT,code_verifier:lsGet('diem.m.v')||''}) // après le chargement complet de Diem : une réponse très rapide arrivait avant que les messages existent
    .then(()=>{lsDel('diem.m.v');toast('Microsoft To Do connecté');sideTab='todo';loadTodoLists()})
-   .catch(e=>toast('Connexion Microsoft impossible : '+e.message));
+   .catch(e=>toast('Connexion Microsoft impossible : '+e.message)),300)}
   else if(q.get('error'))setTimeout(()=>toast('Microsoft : '+(q.get('error_description')||q.get('error'))),300);
  }
  {const v=location.hash.slice(1);if(VIEWS.includes(v))view=v;else if(v==='review'||v==='objectives')view='stats'; // anciennes adresses
