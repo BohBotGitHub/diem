@@ -161,6 +161,7 @@ def new_page(b, w=1440, h=900, clock=None, real=False, google=None, claude=False
     pg.goto(BASE); pg.wait_for_timeout(300)
     if clock: pg.clock.run_for(1500)
     else: pg.wait_for_timeout(900)
+    pg.evaluate("()=>document.fonts.ready")   # les polices (incluses dans Diem) sont en place avant de mesurer ou de cliquer
     return ctx, pg, errs
 
 def st(pg, expr): return pg.evaluate(f'()=>{{const S=window.diem.state;const {{dayTasks,today,addDays,loadInfo,pushBlock,monday}}=window.diem.fn;return {expr}}}')
@@ -4519,7 +4520,7 @@ def _(c):
     src = open(os.path.join(ROOT, 'sw.js')).read()
     ctx, pg, errs = new_page(c['b']); pg.goto(BASE + 'manifest.json')
     r = pg.evaluate("""async src=>{const h={},store={},key=x=>typeof x==='string'?x:x.url;let next;
-      const caches={open:async()=>({addAll:async()=>{},put:async(k,v)=>{store[key(k)]=await v.text()}}),keys:async()=>[],match:async k=>store[key(k)]===undefined?undefined:new Response(store[key(k)])};
+      const match=async k=>store[key(k)]===undefined?undefined:new Response(store[key(k)]);const caches={open:async()=>({addAll:async()=>{},match,put:async(k,v)=>{store[key(k)]=await v.text()}}),keys:async()=>[],match};
       const self={addEventListener:(t,f)=>h[t]=f,skipWaiting(){},clients:{claim(){}},registration:{scope:location.origin}};
       new Function('self','caches','fetch','location',src)(self,caches,async()=>next(),location);
       const call=async(url,mode)=>{let p;h.fetch({request:{url:location.origin+url,mode,method:'GET'},respondWith:x=>p=x});const r=await p.catch(()=>null);await new Promise(r=>setTimeout(r,10));return r&&r.type!=='error'?await r.text():null};
@@ -4655,7 +4656,7 @@ def _(c):
 def _(c):
     src = open(os.path.join(ROOT, 'sw.js')).read(); ctx, pg, errs = new_page(c['b'])
     pg.goto(BASE + 'manifest.json')   # page sans protection : le test y rejoue le code de sw.js
-    r = pg.evaluate("""async src=>{const h={},vus=[];const caches={open:async()=>({addAll:async()=>{},put:async()=>{}}),keys:async()=>[],match:async()=>undefined};
+    r = pg.evaluate("""async src=>{const h={},vus=[];const caches={open:async()=>({addAll:async()=>{},put:async()=>{},match:async()=>undefined}),keys:async()=>[],match:async()=>undefined};
       const self={addEventListener:(t,f)=>h[t]=f,skipWaiting(){},clients:{claim(){}},registration:{scope:location.origin}};
       new Function('self','caches','fetch','location',src)(self,caches,async x=>{vus.push(typeof x==='string'?x:x.url);return new Response('ok')},location);
       const call=async(url,mode)=>{let p;h.fetch({request:{url:location.origin+url,mode,method:'GET'},respondWith:x=>p=x});await p};
@@ -4924,6 +4925,50 @@ def _(c):
     assert pg.evaluate('()=>__r.ai') is None
     tick(pg, 70000); pg.wait_for_timeout(200); assert 'pas de réponse' in pg.evaluate('()=>__r.ai||""'), pg.evaluate('()=>__r')
     assert not errs, errs; ctx.close()
+
+@test('Ouverture depuis l’appareil : Diem ne redemande rien au site, une nouvelle version arrive en entier, polices incluses')
+def _(c):
+    src = open(os.path.join(ROOT, 'sw.js')).read(); idx = open(os.path.join(ROOT, 'index.html')).read()
+    assets = json.loads(re.search(r'ASSETS = (\[.*?\]);', src).group(1))
+    for f in re.findall(r'(?:src|href)="((?:js|css)/[^"?]+)', idx): assert './' + f in assets, f + ' absent de la copie gardée'
+    assert 'fonts.googleapis' not in idx and 'gstatic' not in idx, 'la page appelle encore Google pour ses polices'
+    css = open(os.path.join(ROOT, 'css/fonts.css')).read(); files = set(re.findall(r'url\(\.\./(fonts/[^)]+)\)', css))
+    assert len(files) == 14 and all(os.path.getsize(os.path.join(ROOT, f)) > 5000 for f in files) and 'http' not in css
+    ctx, pg, errs = new_page(c['b']); google = []
+    pg.unroute('https://fonts.googleapis.com/**'); pg.route('https://fonts.googleapis.com/**', lambda r: (google.append(1), r.abort()))
+    pg.reload(); pg.wait_for_timeout(300)
+    assert pg.evaluate("async()=>{await document.fonts.load('500 15px Inter');return document.fonts.check('500 15px Inter')&&[...document.fonts].some(f=>f.family.includes('Inter')&&f.status==='loaded')}") and not google
+    pg.goto(BASE + 'manifest.json')
+    r = pg.evaluate("""async src=>{const h={},stores={},key=x=>new URL(typeof x==='string'?x:x.url,location.origin+'/').href.replace(/\\?.*$/,'');let next,n=0,dels=[];
+      const cache=name=>{const st=stores[name]=stores[name]||{};return{addAll:async l=>{for(const q of l){if(q.cache!=='reload')throw new Error('copie du navigateur');st[q.url]='v-'+name}},match:async k=>st[key(k)]===undefined?undefined:new Response(st[key(k)]),put:async(k,v)=>{st[key(k)]=await v.text()}}};
+      const caches={open:async name=>cache(name),keys:async()=>Object.keys(stores),delete:async k=>{dels.push(k);delete stores[k]},match:async()=>{throw new Error('toutes versions confondues')}};
+      const self={addEventListener:(t,f)=>h[t]=f,skipWaiting(){},clients:{claim(){}},registration:{scope:location.origin}};
+      new Function('self','caches','fetch','location',src)(self,caches,async()=>{n++;return next()},location);
+      const name=Object.keys(stores)[0]||src.match(/CACHE = '([^']+)'/)[1];
+      const call=async(url,mode)=>{let p;h.fetch({request:{url:location.origin+url,mode,method:'GET'},respondWith:x=>p=x});const r=await p.catch(()=>null);return r&&r.type!=='error'?await r.text():null};
+      stores['diem-vieux']={x:'1'};let w;h.install({waitUntil:p=>w=p});await w;h.activate({waitUntil:p=>w=p});await w;
+      const out={vieux:dels,pre:Object.keys(stores[name]).length};
+      next=()=>new Response('du site');
+      out.page=await call('/?text=secret','navigate');out.js=await call('/js/core.js?v=999','cors');out.appels=n;   // déjà sur l'appareil : zéro demande au site
+      out.autre=await call('/js/nouveau.js','cors');out.appels2=n;out.encore=await call('/js/nouveau.js','cors');out.appels3=n;
+      next=()=>new Response('introuvable',{status:404});out.perdue=await call('/page-inconnue','navigate');
+      return out}""", src)
+    assert r['vieux'] == ['diem-vieux'] and r['pre'] == len(assets), r
+    assert r['page'].startswith('v-diem-v') and r['js'] == r['page'] and r['appels'] == 0, r
+    assert r['autre'] == 'du site' and r['appels2'] == 1 and r['encore'] == 'du site' and r['appels3'] == 1 and r['perdue'] == r['page'], r
+    assert not errs, errs; ctx.close()
+
+@test('Survoler « Planifier ma journée » ne déplace rien : le bouton garde sa taille et sa place')
+def _(c):
+    for w in (1440, 1728, 1180):
+        ctx, pg, errs = new_page(c['b'], w=w)
+        pg.evaluate("()=>document.fonts.ready")
+        box = lambda: pg.evaluate("()=>{const b=document.querySelector('#main [data-act=\"plan\"]').getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)}")
+        a = box(); pg.hover('#main [data-act="plan"]'); pg.wait_for_timeout(300)
+        assert box() == a, (w, a, box())
+        assert float(pg.evaluate("()=>getComputedStyle(document.querySelector('#main [data-act=\"plan\"] kbd.k')).opacity")) > .5   # la lettre du raccourci s'affiche toujours
+        pg.click('#main [data-act="plan"]'); pg.wait_for_timeout(200); assert pg.locator('#sheet .rit, #modal .rit').count() >= 1
+        assert not errs, errs; ctx.close()
 
 def main():
     srv = serve()
