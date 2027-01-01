@@ -1,0 +1,8 @@
+# Réglages de sécurité du serveur (lus par Cloudflare Pages ; sans effet sur GitHub Pages)
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/sw.js
+  Cache-Control: no-cache

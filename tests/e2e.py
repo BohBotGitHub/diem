@@ -4940,20 +4940,22 @@ def _(c):
     assert pg.evaluate("async()=>{await document.fonts.load('500 15px Inter');return document.fonts.check('500 15px Inter')&&[...document.fonts].some(f=>f.family.includes('Inter')&&f.status==='loaded')}") and not google
     pg.goto(BASE + 'manifest.json')
     r = pg.evaluate("""async src=>{const h={},stores={},key=x=>new URL(typeof x==='string'?x:x.url,location.origin+'/').href.replace(/\\?.*$/,'');let next,n=0,dels=[];
-      const cache=name=>{const st=stores[name]=stores[name]||{};return{addAll:async l=>{for(const q of l){if(q.cache!=='reload')throw new Error('copie du navigateur');st[q.url]='v-'+name}},match:async k=>st[key(k)]===undefined?undefined:new Response(st[key(k)]),put:async(k,v)=>{st[key(k)]=await v.text()}}};
+      const cache=name=>{const st=stores[name]=stores[name]||{};return{match:async k=>st[key(k)]===undefined?undefined:new Response(st[key(k)]),put:async(k,v)=>{st[key(k)]=await v.text()}}};
       const caches={open:async name=>cache(name),keys:async()=>Object.keys(stores),delete:async k=>{dels.push(k);delete stores[k]},match:async()=>{throw new Error('toutes versions confondues')}};
       const self={addEventListener:(t,f)=>h[t]=f,skipWaiting(){},clients:{claim(){}},registration:{scope:location.origin}};
-      new Function('self','caches','fetch','location',src)(self,caches,async()=>{n++;return next()},location);
+      let pose=true,redir=0;new Function('self','caches','fetch','location',src)(self,caches,async q=>{if(pose){if(q.cache!=='reload')throw new Error('copie du navigateur');const r=new Response('v-'+src.match(/CACHE = '([^']+)'/)[1]);if(/index\\.html$/.test(q.url)){Object.defineProperty(r,'redirected',{value:true});redir++}return r}n++;return next()},location);
       const name=Object.keys(stores)[0]||src.match(/CACHE = '([^']+)'/)[1];
       const call=async(url,mode)=>{let p;h.fetch({request:{url:location.origin+url,mode,method:'GET'},respondWith:x=>p=x});const r=await p.catch(()=>null);return r&&r.type!=='error'?await r.text():null};
-      stores['diem-vieux']={x:'1'};let w;h.install({waitUntil:p=>w=p});await w;h.activate({waitUntil:p=>w=p});await w;
-      const out={vieux:dels,pre:Object.keys(stores[name]).length};
+      stores['diem-vieux']={x:'1'};let w;h.install({waitUntil:p=>w=p});await w;h.activate({waitUntil:p=>w=p});await w;pose=false;const idx=await (await caches.open(name)).match('./index.html');
+      const out={vieux:dels,pre:Object.keys(stores[name]).length,redir,propre:idx.redirected===false};
       next=()=>new Response('du site');
       out.page=await call('/?text=secret','navigate');out.js=await call('/js/core.js?v=999','cors');out.appels=n;   // déjà sur l'appareil : zéro demande au site
       out.autre=await call('/js/nouveau.js','cors');out.appels2=n;out.encore=await call('/js/nouveau.js','cors');out.appels3=n;
       next=()=>new Response('introuvable',{status:404});out.perdue=await call('/page-inconnue','navigate');
       return out}""", src)
     assert r['vieux'] == ['diem-vieux'] and r['pre'] == len(assets), r
+    assert r['redir'] == 1 and r['propre'], r   # « index.html » renvoyée vers « / » par l'hébergeur : la copie gardée reste utilisable
+    hd = open(os.path.join(ROOT, '_headers')).read(); assert "frame-ancestors 'none'" in hd and 'X-Frame-Options: DENY' in hd
     assert r['page'].startswith('v-diem-v') and r['js'] == r['page'] and r['appels'] == 0, r
     assert r['autre'] == 'du site' and r['appels2'] == 1 and r['encore'] == 'du site' and r['appels3'] == 1 and r['perdue'] == r['page'], r
     assert not errs, errs; ctx.close()

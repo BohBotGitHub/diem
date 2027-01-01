@@ -4,7 +4,16 @@
 const CACHE = 'diem-v134';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./lampe.svg", "./lampe-192.png", "./lampe-512.png", "./lampe-badge.png", "./css/app.css", "./css/fonts.css", "./fonts/inter-latin.woff2", "./fonts/inter-tight-latin.woff2", "./js/ai.js", "./js/mail.js", "./js/remarks.js", "./js/restore.js", "./js/inbox.js", "./js/auth.js", "./js/core.js", "./js/events.js", "./js/flow.js", "./js/google.js", "./js/import.js", "./js/recat.js", "./js/main.js", "./js/microsoft.js", "./js/render.js", "./js/sync.js", "./js/tree.js", "./js/treeview.js", "./js/quotes.js", "./js/icons.js", "./js/views.js", "./js/habits.js", "./js/gestures.js"];
 // 'reload' : chaque fichier vient du site, pas d'une copie gardée par le navigateur (sinon une version pourrait mêler l'ancien et le nouveau)
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' }))))); self.skipWaiting(); });
+// certains hébergeurs renvoient « index.html » vers « / » : une réponse marquée « redirigée » ne peut pas servir à ouvrir une page, on en garde donc une copie propre
+const clean = r => r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : r;
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(async a => {
+    const r = await fetch(new Request(a, { cache: 'reload' }));
+    if (!r.ok) throw new Error('fichier manquant : ' + a);   // une version incomplète n'est jamais installée
+    return c.put(a, await clean(r));
+  }))));
+  self.skipWaiting();
+});
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
@@ -22,7 +31,7 @@ self.addEventListener('fetch', e => {
     const page = () => nav ? c.match('./index.html') : undefined;
     try {
       const r = await fetch(nav ? (home ? u.origin + u.pathname : e.request.url) : e.request, { cache: 'no-cache' });
-      if (r.ok) { c.put(home ? './index.html' : nav ? u.pathname : e.request, r.clone()); return r; }
+      if (r.ok) { const k = await clean(r); c.put(home ? './index.html' : nav ? u.pathname : e.request, k.clone()); return k; }
       return (await page()) || r;
     } catch (err) { return (await page()) || Response.error(); }
   }));
