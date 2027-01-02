@@ -2346,3 +2346,6 @@ body.side-open .stabs{padding-right:46px}
 @keyframes cxsweep{from{background-position:120% 0}to{background-position:-20% 0}}
 @media (prefers-reduced-motion:reduce){.cxland{animation:none;background-image:none!important}}
 @media (max-width:760px){.recrow.cxnew{flex-wrap:wrap}.recrow.cxnew .cxsug{margin-left:auto}}
+
+/* copie lisible des tâches : texte exact, défile dans la fenêtre */
+.tcopy{max-height:60vh;overflow:auto;font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-top:10px}

@@ -36,6 +36,9 @@ class Google:
         self.inbox = {}
         self.remarks = []
         self.revs = {}
+        self.copies = []      # copies lisibles « taches-diem.md » (v3.9.19) : {id, parents, text, trashed, puts}
+        self.copydir = True   # False : Google refuse d'écrire dans un dossier que Diem n'a pas créé
+        self.copyerr = None   # (code, message) : panne de la copie
         self.arch = None   # historique : fichier à part diem-archive.json (v3.3)
         self.aver = 0
         self.add('primary', 'Réunion équipe', at(14), at(15))
@@ -67,6 +70,26 @@ class Google:
             rm = re.search(r'/revisions/([^/?]+)$', path)
             if rm: return J(self.revs[rm.group(1)])
             return J({'revisions': [{'id': k, 'modifiedTime': f'2026-12-12T1{i}:00:00Z'} for i, k in enumerate(self.revs)]})
+        cid = re.search(r'/files/(copie\d+)$', path); body = req.post_data or ''
+        if 'appProperties has' in qq or cid or 'taches-diem.md' in body:
+            if self.copyerr: return J({'error': {'message': self.copyerr[1]}}, self.copyerr[0])
+            pub = lambda x: {'id': x['id'], 'parents': x['parents'], 'trashed': x['trashed'], 'webViewLink': 'https://drive.google.com/file/d/' + x['id'] + '/view'}
+            assert 'alt=media' not in req.url, 'Diem ne relit jamais la copie'
+            if 'appProperties has' in qq:
+                assert "key='diem'" in qq and "value='taches'" in qq and 'trashed=false' in qq, qq
+                return J({'files': [pub(x) for x in self.copies if not x['trashed']]})
+            if cid:
+                x = next((x for x in self.copies if x['id'] == cid.group(1)), None)
+                if not x: return J({'error': {'message': 'File not found: ' + cid.group(1)}}, 404)
+                if '/upload/' in path: x['text'] = body; x['puts'] += 1
+                elif json.loads(body) == {'trashed': True}: x['trashed'] = True
+                return J(pub(x))
+            bnd = req.headers['content-type'].split('boundary=')[1]
+            parts = [p.split('\r\n\r\n', 1)[1].rsplit('\r\n', 1)[0] for p in body.split('--' + bnd) if p.strip() and p.strip() != '--']
+            meta = json.loads(parts[0]); assert meta['name'] == 'taches-diem.md' and meta['appProperties'] == {'diem': 'taches'}, meta
+            if meta.get('parents') and not self.copydir: return J({'error': {'message': 'File not found: .'}}, 404)
+            self.copies.append({'id': f'copie{len(self.copies)}', 'parents': meta.get('parents', ['racine']), 'text': parts[1], 'trashed': False, 'puts': 1})
+            return J(pub(self.copies[-1]))
         if 'Diem · remarques' in qq and m == 'GET': return J({'files': []})
         if path == '/drive/v3/files' and m == 'POST': return J({'id': 'remfold'})
         if '/upload/drive/v3/files' in path and 'remarque-' in (req.post_data or ''):
@@ -4578,7 +4601,7 @@ def _(c):
     pg.evaluate("()=>{window.__toasts=[];new MutationObserver(()=>window.__toasts.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'),{childList:true,subtree:true,characterData:true});S.tasks.forEach(t=>{t.est=20});save()}")
     for _ in range(18):   # jusqu'à 90 s : sous charge, les réponses du faux Google prennent du vrai temps
         _avance([pg], 5, 1)
-        if st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"): break
+        if n['refus'] == 3 and st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"): break   # des créneaux ont pu partir avant la mise en place des refus
     assert n['refus'] == 3, n
     assert st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"), 'un créneau n’est pas parti'
     assert not [x for x in pg.evaluate('()=>window.__toasts') if 'Google' in x], pg.evaluate('()=>window.__toasts')
@@ -4591,7 +4614,7 @@ def _(c):
     _avance([pg], 8 * 60, 15)
     assert st(pg, "S.tasks.find(t=>t.id==='t0').block.start") != b0, 'la journée doit continuer à se décaler dans Diem'
     assert len(_ecrit(g)) == 0, _ecrit(g)
-    _avance([pg], 6 * 60, 15); assert 0 < len(_ecrit(g)) <= 13, len(_ecrit(g))   # un seul envoi groupé
+    _avance([pg], 6 * 60, 15); W = _ecrit(g); assert 0 < len(W) <= 15 and len(set(W)) == len(W), W   # un seul envoi groupé : chaque créneau (12 tâches + 3 exemples) une fois au plus, quel que soit le jour
     # un geste de Jonathan, lui, part tout de suite
     g.calls.clear(); pg.evaluate("()=>{const t=T('t0');setBlock(t,new Date(Date.now()+4*36e5))}"); _avance([pg], 5, 1); assert _ecrit(g), 'geste pas envoyé'
     assert not errs, errs; ctx.close()
@@ -4969,6 +4992,86 @@ def _(c):
         assert float(pg.evaluate("()=>getComputedStyle(document.querySelector('#main [data-act=\"plan\"] kbd.k')).opacity")) > .5   # la lettre du raccourci s'affiche toujours
         pg.click('#main [data-act="plan"]'); pg.wait_for_timeout(200); assert pg.locator('#sheet .rit, #modal .rit').count() >= 1
         assert not errs, errs; ctx.close()
+
+ARCHI = '1DTaBurAXADtZAMiWXX_al_lFiuPZm2eO'
+TOK_COPY = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.file'")
+COPY_DATA = """()=>{const d=today();S.settings.aiKey='sk-ant-SECRET';S.recurring=[];S.habits=[];S.tasks=[];
+  S.projects=[{id:'p1',name:'Salon | été',end:'2027-03-01',done:false},{id:'p2',name:'Sans date',end:null,done:false},{id:'p3',name:'Projet fini',end:null,done:true}];
+  S.tasks.push(mk({id:'a',title:'Devis |\\n éclairage',day:d,due:addDays(d,3),est:45,prio:'high',channel:'c-menage',proj:'p1',roll:2,order:1,notes:'NOTE PRIVEE'}),
+   mk({id:'b',title:'Demain nue',day:addDays(d,1),est:0,order:1}),mk({id:'c',title:'Un jour',day:null,est:15,prio:'low',order:1}),mk({id:'e',title:'Déjà faite',day:d,est:5,done:true,doneAt:Date.now()}));
+  S.recurring.push({id:'r1',kind:'pack',title:'Routine du soir',rule:'everyN',n:3,from:addDays(d,1),subs:[]});
+  S.habits.push({id:'h1',name:'Lire',kind:'build',freq:'week',n:3,log:{},order:1},{id:'h2',name:'Habitude en pause',kind:'build',freq:'daily',paused:true,log:{},order:2});save();render()}"""
+
+@test('Copie lisible des tâches : contenu exact, ni notes ni clé, un seul fichier mis à jour sur place')
+def _(c):
+    g = Google(); ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOK_COPY)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    pg.evaluate(COPY_DATA)
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert len(g.copies) == 1 and g.copies[0]['parents'] == [ARCHI], g.copies
+    x = g.copies[0]; txt = x['text']; d = st(pg, 'today()'); d1 = st(pg, 'addDays(today(),1)'); d3 = st(pg, 'addDays(today(),3)')
+    cat = st(pg, "pathOf('c-menage').map(n=>n.name).join(' › ')"); assert cat.count('›') == 2, cat
+    assert f"- Devis / éclairage | jour : {d} | échéance : {d3} | durée : 45 min | priorité : haute | catégorie : {cat} | projet : Salon / été | reports : 2\n" in txt, txt
+    assert f"- Demain nue | jour : {d1} | échéance : - | durée : - | priorité : normale |" in txt and 'Plus tard, sans jour (1)\n- Un jour | jour : - ' in txt, txt
+    assert '- Salon / été | fin : 2027-03-01' in txt and '- Sans date | fin : -' in txt and '- Routine du soir | fréquence : tous les 3 jours' in txt and '- Lire | fréquence : 3 fois par semaine' in txt, txt
+    assert f'Copie du {d} à ' in txt and 'format 1' in txt
+    for no in ('SECRET', 'NOTE PRIVEE', 'Déjà faite', 'Projet fini', 'Habitude en pause', 'apps.googleusercontent'): assert no not in txt, (no, txt)
+    # rien n'a changé : rien ne part ; une tâche change : le même fichier est réécrit
+    n = x['puts']
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(40)
+    assert x['puts'] == n, (n, x['puts'])
+    # dix changements rapprochés = un envoi groupé, pas dix
+    for i in range(10): pg.evaluate("i=>{T('c').title='Un jour '+i;save()}", i); tick(pg, 700); pg.wait_for_timeout(20)
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert len(g.copies) == 1 and '- Un jour 9 |' in x['text'] and x['puts'] - n <= 3, (x['puts'] - n, x['text'])
+    assert 'taches-diem' not in json.dumps(g.drive) and not errs, errs; ctx.close()
+    # un autre appareil (même compte) retrouve le fichier, même déplacé, et n'en crée pas un second
+    x['parents'] = ['ailleurs']; ctx, pg, errs = new_page(c['b'], clock=at(9, 5), google=g, storage=TOK_COPY)
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert len(g.copies) == 1 and x['parents'] == ['ailleurs'] and x['puts'] > n and '- Un jour 9 |' in x['text'], g.copies
+    # deux fichiers créés au même instant : le plus ancien reste ; fichier mis à la corbeille : recréé
+    g.copies.append(dict(x, id='copie1')); ctx.close(); ctx, pg, errs = new_page(c['b'], clock=at(9, 10), google=g, storage=TOK_COPY)
+    for _i in range(6): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert [y['trashed'] for y in g.copies] == [False, True], g.copies
+    x['trashed'] = True; pg.evaluate("()=>{T('c').title='Après corbeille';save()}")
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert len(g.copies) == 3 and 'Après corbeille' in g.copies[2]['text'], g.copies
+    assert not errs, errs; ctx.close()
+
+@test('Copie lisible des tâches : dossier refusé, panne, sans accès, arrêt ; la synchro continue toujours')
+def _(c):
+    g = Google(); g.copydir = False; ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOK_COPY)
+    if pg.is_visible('#modal:not(.hidden)'): pg.keyboard.press('Escape')
+    for _i in range(6): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert len(g.copies) == 1 and g.copies[0]['parents'] == ['racine'], g.copies
+    pg.click('#nav [data-view="settings"]'); pg.wait_for_timeout(100)
+    assert 'Automatique' in pg.inner_text('#tcopy') and 'déplace-le une seule fois' in pg.inner_text('#tcopy'), pg.inner_text('#tcopy')
+    pg.click('#tcopy [data-act="tcview"]'); pg.wait_for_timeout(100)
+    assert pg.inner_text('.tcopy').startswith('# Tâches de Diem'); pg.keyboard.press('Escape')
+    # Google sature ou refuse : la synchro marche, la copie patiente puis repart
+    g.copyerr = (403, 'Rate Limit Exceeded'); v = g.ver; k = len(g.calls)
+    pg.evaluate("()=>{S.tasks.push(mk({id:'zz',title:'Pendant la panne',day:today(),est:5}));save()}")
+    for _i in range(6): tick(pg, 5000); pg.wait_for_timeout(60)
+    assert g.ver > v and 'Pendant la panne' in json.dumps(g.drive, ensure_ascii=False) and st(pg, 'syncState').startswith('Synchronisé')
+    assert sum('copie' in p for _m, p in g.calls[k:]) <= 1, 'pas de tentatives en rafale'
+    g.copyerr = None
+    for _i in range(18): tick(pg, 5000); pg.wait_for_timeout(40)
+    assert len(g.copies) == 1 and 'Pendant la panne' in g.copies[0]['text']
+    # arrêt : plus rien ne part, le fichier reste
+    pg.click('#tcopy [data-act="tcstop"]'); n = g.copies[0]['puts']; pg.evaluate("()=>{T('zz').title='Après arrêt';save()}")
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(40)
+    assert g.copies[0]['puts'] == n and not g.copies[0]['trashed'] and 'Arrêtée' in pg.inner_text('#tcopy')
+    pg.click('#tcopy [data-act="tcstart"]')
+    for _i in range(8): tick(pg, 5000); pg.wait_for_timeout(40)
+    assert 'Après arrêt' in g.copies[0]['text'] and not errs, errs; ctx.close()
+    # sans l'accès : rien ne part, le bouton le demande (en gardant les accès habituels)
+    g = Google(); ctx, pg, errs = new_page(c['b'], clock=at(9, 0), google=g, storage=TOKEN)
+    for _i in range(4): tick(pg, 5000); pg.wait_for_timeout(40)
+    assert not g.copies
+    urls = []; pg.on('request', lambda r: urls.append(r.url) if 'accounts.google.com' in r.url else None)
+    pg.click('#nav [data-view="settings"]'); pg.wait_for_timeout(100); pg.click('#tcopy [data-act="tcallow"]'); pg.wait_for_timeout(500)
+    assert urls and 'drive.file' in urls[0] and 'drive.appdata' in urls[0], urls
+    ctx.close()   # la page est partie vers Google (bloqué ici) : ses erreurs ne sont pas celles de Diem
 
 def main():
     srv = serve()

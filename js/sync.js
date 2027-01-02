@@ -48,6 +48,7 @@ async function driveSync(light){
   if(/rate ?limit|quota/i.test(e.message))pollHold=Date.now()+60000;
   syncState=navigator.onLine===false?'Hors ligne':'Synchro en échec : '+e.message;if(/insufficient|scope|permission/i.test(e.message))syncState='Reconnecte Google pour activer la synchro'}
  finally{syncBusy=false;if(typeof inboxPoll==='function'&&(!light||Date.now()-inboxAt>30000)){inboxAt=Date.now();setTimeout(inboxPoll,50)} // la boîte de Claude : à chaque vraie synchro, sinon toutes les 30 s au plus
+  if(typeof taskCopy==='function')setTimeout(taskCopy,100); // copie lisible des tâches : ne peut ni bloquer ni faire échouer la synchro
   if(!syncTried){syncTried=true;queueFlow()}document.querySelectorAll('[data-live="sync"]').forEach(el=>el.textContent=syncLabel());renderSyncBar();if(syncAgain){syncAgain=false;setTimeout(()=>driveSync(),300)}}
 }
 
