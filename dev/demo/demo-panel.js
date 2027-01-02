@@ -3,8 +3,7 @@
  const OUTER=!!window.DEMO_OUTER;
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
- const ITEMS=[
-  ['Copie lisible de tes tâches','« Montrer » affiche le texte exact que l’architecte pourra lire (ici avec des tâches fictives). Vérifie que rien ne manque et que rien n’est de trop. Le réglage est dans Réglages, « Copie lisible de tes tâches » : voir, arrêter, reprendre. La démo n’écrit rien dans ton Drive.','tcopy'],
+ const ITEMS=[ // vidée le 02/01/2027 : tout est en ligne (v3.9.19)
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -57,7 +56,7 @@
   box.className=min?'min':'';
   box.innerHTML=`<div class="dph" data-d="tog"><b>Démo · à tester (${ITEMS.length})</b><span class="tag">${min?'Ouvrir':'Réduire'}</span></div>
   <div class="dpbody"><p style="margin:6px 0;font-size:13px;color:var(--mute)">Version de test avec des tâches fictives, sur une journée déjà entamée. « Montrer » t’emmène au bon endroit ; coche « Ça me va » ou « Pas bon » (et écris une remarque si besoin) ; « Copier le bilan » en bas copie tout d’un coup : colle-le ensuite dans le chat.</p>
-  ${ITEMS.length?'':'<p>Rien à tester pour l’instant : tout est en ligne (v3.9.14).</p>'}${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div>${MINI?'':`<div class="vq" data-i="${i}"><div class="row2"><button data-d="ok" data-i="${i}">Ça me va</button><button data-d="ko" data-i="${i}">Pas bon</button></div><textarea data-d="note" data-i="${i}" rows="2" placeholder="Remarque (surtout si pas bon)…" aria-label="Remarque"></textarea><small class="vst" aria-live="polite"></small></div>`}</div>`).join('')}
+  ${ITEMS.length?'':'<p>Rien à tester pour l’instant : tout est en ligne (v3.9.19).</p>'}${ITEMS.map(([t,p,k],i)=>`<div class="it"><b>${i+1}. ${t}</b><p>${p}</p><div class="row2"><button data-d="show" data-k="${k}">Montrer</button></div>${MINI?'':`<div class="vq" data-i="${i}"><div class="row2"><button data-d="ok" data-i="${i}">Ça me va</button><button data-d="ko" data-i="${i}">Pas bon</button></div><textarea data-d="note" data-i="${i}" rows="2" placeholder="Remarque (surtout si pas bon)…" aria-label="Remarque"></textarea><small class="vst" aria-live="polite"></small></div>`}</div>`).join('')}
   ${MINI?'':`<div class="vq" id="dpfinal" style="margin-top:8px"><div class="row2"><button data-d="bilan" class="vsend">Copier le bilan</button></div><small class="vfin" aria-live="polite"></small></div>`}
   <div class="row2" style="margin-top:8px"><button data-d="reset">Remettre la démo à zéro</button></div></div>`;
  }

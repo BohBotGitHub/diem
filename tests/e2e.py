@@ -4601,7 +4601,7 @@ def _(c):
     pg.evaluate("()=>{window.__toasts=[];new MutationObserver(()=>window.__toasts.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'),{childList:true,subtree:true,characterData:true});S.tasks.forEach(t=>{t.est=20});save()}")
     for _ in range(18):   # jusqu'à 90 s : sous charge, les réponses du faux Google prennent du vrai temps
         _avance([pg], 5, 1)
-        if st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"): break
+        if n['refus'] == 3 and st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"): break   # des créneaux ont pu partir avant la mise en place des refus
     assert n['refus'] == 3, n
     assert st(pg, "S.tasks.filter(t=>/^t/.test(t.id)).every(t=>t.block&&t.block.gcalId)"), 'un créneau n’est pas parti'
     assert not [x for x in pg.evaluate('()=>window.__toasts') if 'Google' in x], pg.evaluate('()=>window.__toasts')

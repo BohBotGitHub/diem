@@ -1,7 +1,7 @@
 // Service worker : l'appli s'ouvre depuis l'appareil, sans attendre le réseau (et donc aussi hors ligne).
 // Une nouvelle version (nouveau numéro de CACHE) est téléchargée EN ENTIER en fond, puis sert à l'ouverture suivante : jamais de mélange de deux versions.
 // Les appels aux API Google/Microsoft ne passent jamais par le cache.
-const CACHE = 'diem-v134';
+const CACHE = 'diem-v135';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./lampe.svg", "./lampe-192.png", "./lampe-512.png", "./lampe-badge.png", "./css/app.css", "./css/fonts.css", "./fonts/inter-latin.woff2", "./fonts/inter-tight-latin.woff2", "./js/ai.js", "./js/mail.js", "./js/remarks.js", "./js/taskcopy.js", "./js/restore.js", "./js/inbox.js", "./js/auth.js", "./js/core.js", "./js/events.js", "./js/flow.js", "./js/google.js", "./js/import.js", "./js/recat.js", "./js/main.js", "./js/microsoft.js", "./js/render.js", "./js/sync.js", "./js/tree.js", "./js/treeview.js", "./js/quotes.js", "./js/icons.js", "./js/views.js", "./js/habits.js", "./js/gestures.js"];
 // 'reload' : chaque fichier vient du site, pas d'une copie gardée par le navigateur (sinon une version pourrait mêler l'ancien et le nouveau)
 // certains hébergeurs renvoient « index.html » vers « / » : une réponse marquée « redirigée » ne peut pas servir à ouvrir une page, on en garde donc une copie propre
