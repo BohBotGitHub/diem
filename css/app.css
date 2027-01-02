@@ -2321,6 +2321,7 @@ body.side-open .stabs{padding-right:46px}
 .cxrow .cxt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:none;border:0;padding:2px 0;min-height:0;color:var(--ink);cursor:pointer}
 .cxrow .cxt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .cxrow .cxt small{color:var(--mute);font-size:12px}
+.cxrow .cxt small.cxwarn,.rrow small.cxwarn{display:block;color:color-mix(in srgb,#b98a1e 75%,var(--ink));white-space:normal}
 .cxrow .sm.ghost svg{width:15px;height:15px}
 .recrow.flash,.hbcard.flash{animation:projflash 1.2s ease}
 .recrow .cxsug{margin-left:auto}

@@ -4333,6 +4333,33 @@ def _(c):
     assert pg.locator('#side .cxpanel').count() == 0
     assert not errs, errs; ctx.close()
 
+@test('Arrivées de Claude : expéditeur affiché, catégorie à trois niveaux, catégorie ou projet inconnu signalé')
+def _(c):
+    g = Google()
+    tok = TOKEN.replace("drive.appdata'", "drive.appdata https://www.googleapis.com/auth/drive.readonly'")
+    ctx, pg, errs = new_page(c['b'], google=g, storage=tok + "localStorage.setItem('diem.g.inbox','1');")
+    pg.evaluate("()=>{window.diem.state.projects=[];}")
+    g.inbox['fileEXPEDIT1'] = {'diem': 1, 'kind': 'add', 'note': 'Finances : semaine', 'items': [
+        {'type': 'task', 'title': 'Trois niveaux', 'day': 'today', 'cat': 'Bâtir › Gestion › Administratif'},
+        {'type': 'task', 'title': 'Inconnue', 'day': 'today', 'cat': 'Décors', 'project': 'Tournée'},
+        {'type': 'project', 'name': 'Projet F', 'tasks': [{'title': 'Dedans', 'cat': 'Rien'}]},
+        {'type': 'habit', 'name': 'Habitude F', 'cat': 'Ménage'}]}
+    g.inbox['fileEXPEDIT2'] = {'diem': 1, 'kind': 'add', 'from': 'Architecte', 'note': 'x', 'items': [{'type': 'task', 'title': 'Par le champ', 'day': 'today', 'cat': 'Gestion › Administratif'}]}
+    g.inbox['fileEXPEDIT3'] = {'diem': 1, 'kind': 'add', 'note': 'ancien envoi', 'items': [{'type': 'task', 'title': 'Ancienne', 'day': 'today'}]}
+    pg.evaluate("async()=>{await inboxPoll()}"); pg.wait_for_timeout(200)
+    t = lambda n: st(pg, f"S.tasks.find(t=>t.title==='{n}')")
+    assert t('Trois niveaux')['channel'] == 'c-admin' and t('Trois niveaux')['cxf'] == 'Finances' and not t('Trois niveaux').get('cxw')
+    assert t('Inconnue')['cxw'] == ['catégorie « Décors » inconnue', 'projet « Tournée » introuvable']
+    assert t('Par le champ')['cxf'] == 'Architecte' and t('Dedans')['cxf'] == 'Finances' and not t('Ancienne').get('cxf') and not t('Ancienne').get('cxw')
+    pg.evaluate("()=>{go('today')}"); pg.wait_for_timeout(200)
+    assert 'Architecte' in pg.locator('#main .card', has_text='Par le champ').locator('.cxsug').inner_text()
+    assert 'Claude' in pg.locator('#main .card', has_text='Ancienne').locator('.cxsug').inner_text()
+    pg.click('.stabs [data-side="ai"]'); pg.wait_for_timeout(200)
+    side = pg.inner_text('#side')
+    assert 'Catégorie « Décors » inconnue' in side and 'Projet « Tournée » introuvable' in side and 'Catégorie « Rien » inconnue' in side and 'À vérifier' in side, side
+    pg.click('#side [aria-label="Garder « Inconnue »"]'); pg.wait_for_timeout(150)
+    assert not t('Inconnue').get('cxw') and not errs, errs; ctx.close()
+
 # ---------------------------------------------------------------- audit complet du 31/12 : un test par anomalie corrigée
 @test('Audit 31/12 : un envoi Drive raté laisse la modification en attente et repart tout seul')
 def _(c):
@@ -5016,7 +5043,7 @@ def _(c):
     assert f"- Devis / éclairage | jour : {d} | échéance : {d3} | durée : 45 min | priorité : haute | catégorie : {cat} | projet : Salon / été | reports : 2\n" in txt, txt
     assert f"- Demain nue | jour : {d1} | échéance : - | durée : - | priorité : normale |" in txt and 'Plus tard, sans jour (1)\n- Un jour | jour : - ' in txt, txt
     assert '- Salon / été | fin : 2027-03-01' in txt and '- Sans date | fin : -' in txt and '- Routine du soir | fréquence : tous les 3 jours' in txt and '- Lire | fréquence : 3 fois par semaine' in txt, txt
-    assert f'Copie du {d} à ' in txt and 'format 1' in txt
+    assert f'Copie du {d} à ' in txt and 'format 2' in txt and '## Catégories (' in txt and '- Foyer › Ménage\n' in txt
     for no in ('SECRET', 'NOTE PRIVEE', 'Déjà faite', 'Projet fini', 'Habitude en pause', 'apps.googleusercontent'): assert no not in txt, (no, txt)
     # rien n'a changé : rien ne part ; une tâche change : le même fichier est réécrit
     n = x['puts']

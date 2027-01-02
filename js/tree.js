@@ -46,7 +46,9 @@ function findNode(q){
  return null;
 }
 // accepte « Corps › Natation », « Natation » ou un raccourci
-function nodeByName(n){if(!n)return null;const s=String(n);if(s.includes('›')){const parts=s.split('›').map(x=>norm(x).trim());const c=S.channels.find(c=>norm(c.name)===parts[parts.length-1]&&(!parts[0]||norm((node(c.parent)||{}).name||'')===parts[0]));if(c)return c}return findNode(s)}
+function nodeByName(n){if(!n)return null;const s=String(n);if(/[›>]/.test(s)){const parts=s.split(/[›>]/).map(x=>norm(x).trim()),last=parts.pop();
+ // on remonte parent par parent : « Domaine › Catégorie » comme « Pilier › Domaine › Catégorie »
+ const c=S.channels.find(c=>{if(norm(c.name)!==last)return false;let p=c;for(let i=parts.length-1;i>=0;i--){p=p.parent?node(p.parent):null;if(parts[i]&&norm((p||{}).name||'')!==parts[i])return false}return true});if(c)return c}return findNode(s)}
 // agenda Google : catégorie, sinon domaine, sinon pilier, sinon agenda par défaut
 function nodeCal(id){for(const n of pathOf(id).reverse())if(n.cal)return n.cal;return null}
 function catPaths(){const out=[];for(const p of pillars())for(const d of kids(p.id)){out.push(p.name+' / '+d.name);for(const c of kids(d.id))out.push(d.name+' › '+c.name)}return out}

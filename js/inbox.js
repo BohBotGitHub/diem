@@ -53,6 +53,16 @@ function ixClean(it){const o=Object.assign({},it);
  if(o.subtasks!==undefined)o.subtasks=(Array.isArray(o.subtasks)?o.subtasks:[]).slice(0,100).map(ixStr).filter(Boolean);
  if(o.tasks!==undefined)o.tasks=(Array.isArray(o.tasks)?o.tasks:[]).slice(0,200).filter(Boolean).map(x=>typeof x==='object'?ixClean(x):ixStr(x)).filter(Boolean);
  if(!Array.isArray(o.days))delete o.days;return o}
+// qui envoie : « from » en tête du fichier, sinon le début de la note (« Finances : … », protocole de liaisons.md)
+const ixSender=j=>{const m=ixStr(j.note).match(/^\s*(Architecte|Finances|Sana\/Sano|Sana|Sano|Conversation)\s*:/i),s=(ixStr(j.from).replace(/\s+/g,' ').trim()||(m?m[1]:'')).slice(0,20);return /^claude$/i.test(s)?'':s};
+// ce qui est demandé mais n'existe pas dans Diem (catégorie, projet) : dit à Jonathan, jamais ignoré en silence
+function ixWarns(it,inProj){const ty=it.type||'task',W=[],c=ixStr(it.cat||it.category).trim(),add=x=>{if(!W.includes(x))W.push(x)},noCat=n=>add('catégorie « '+n+' » inconnue'),noProj=n=>add('projet « '+n+' » introuvable');
+ if(ty==='task'){const q=parseQuick(it.quick||it.title||''),ok=ixCat(c)||q.channel;
+  if(!ok&&(c||q.badCat))noCat(c||q.badCat);
+  const p=ixStr(it.project).trim();if(!inProj&&!(p&&findProject(p))&&!q.proj&&(p||q.badProj))noProj(p||q.badProj)}
+ else if(ty==='project')(it.tasks||[]).forEach(x=>ixWarns(typeof x==='string'?{quick:x}:x,true).forEach(add));
+ else if(c&&!ixCat(c))noCat(c);
+ return W.slice(0,5)}
 function ixLabel(it){it=ixClean(it);
  const ty=it.type||'task',x=it.title||it.name||it.quick||'';
  if(ty==='project')return 'Projet : '+x+(it.tasks&&it.tasks.length?' · '+it.tasks.length+' tâche'+(it.tasks.length>1?'s':''):'');
@@ -69,6 +79,7 @@ function ixTask(it,proj,uidp){
  const t=newTask({id,title:it.title&&it.quick?it.title:q.title,est:ixMin(it.est||q.est),channel:ixCat(it.cat||it.category)||q.channel||null,day,order:nextOrder(day),
   due:ixDay(it.due)||q.due||null,proj:pj?(pj.id||pj):q.proj||null,prio:it.prio==='high'||it.prio==='low'?it.prio:q.prio||'',where:it.where||q.where||'',notes:it.notes||'',
   subtasks:[...(it.subtasks||[]),...(q.subtasks||[])].filter(Boolean).map(s=>({id:uid(),t:String(s),d:false})),from:'claude'});
+ const W=ixWarns(it,!!proj);if(it.cxf)t.cxf=it.cxf;if(W.length)t.cxw=W;
  t.cx=1; // arrivée de Claude : contour étincelle jusqu'à ce que tu la gardes (3.9.13)
  if(q.notes&&!it.notes)t.notes=q.notes;
  autoCat(t);S.tasks.push(t);
@@ -83,32 +94,34 @@ function ixApplyOne(it,key){it=ixClean(it);
  if(ty==='project'){
   const name=(it.name||it.title||'').trim();if(!name)return 0;
   if((S.projects||[]).some(p=>p.id===key))return 0;
-  S.projects=S.projects||[];const pj={id:key,name,end:isYmd(it.end)?it.end:null,done:false,notes:it.notes||'',cx:1};S.projects.push(pj);
-  (it.tasks||[]).forEach((x,i)=>ixTask(typeof x==='string'?{quick:x}:x,pj,key+'-'+i));return 1}
+  S.projects=S.projects||[];const pj={id:key,name,end:isYmd(it.end)?it.end:null,done:false,notes:it.notes||'',cx:1,...(it.cxf&&{cxf:it.cxf})};S.projects.push(pj);
+  (it.tasks||[]).forEach((x,i)=>ixTask(Object.assign({},typeof x==='string'?{quick:x}:x,{cxf:it.cxf}),pj,key+'-'+i));return 1}
+ const W=ixWarns(it),mark={cx:1,...(it.cxf&&{cxf:it.cxf}),...(W.length&&{cxw:W})};
  if(ty==='routine'){
   const title=(it.title||it.name||'').trim();if(!title||S.recurring.some(r=>r.id===key))return 0;
   const rule=RULES[it.rule]?it.rule:'weekly',from=ixDay(it.from)||today();
   let dow=typeof it.dow==='number'?it.dow:DOWS.indexOf(String(it.dow||'').toLowerCase());if(dow<0)dow=parseYmd(from).getDay();
-  S.recurring.push({id:key,title,channel:ixCat(it.cat),est:+it.est||0,notes:it.notes||'',subs:(it.subtasks||[]).map(String),from,skip:[],rule,dow,dom:+it.dom||parseYmd(from).getDate(),n:+it.n||undefined,kind:(it.subtasks||[]).length?'pack':'task',cx:1});return 1}
+  S.recurring.push({id:key,title,channel:ixCat(it.cat||it.category),est:+it.est||0,notes:it.notes||'',subs:(it.subtasks||[]).map(String),from,skip:[],rule,dow,dom:+it.dom||parseYmd(from).getDate(),n:+it.n||undefined,kind:(it.subtasks||[]).length?'pack':'task',...mark});return 1}
  if(ty==='habit'){
   const name=(it.name||it.title||'').trim();if(!name||(S.habits||[]).some(h=>h.id===key))return 0;
   const freq=['daily','days','week'].includes(it.freq)?it.freq:'daily';
   S.habits=S.habits||[];S.habits.push({id:key,name,kind:it.kind==='quit'?'quit':'build',freq,days:(it.days||[1,2,3,4,5]).map(d=>typeof d==='number'?d:DOWS.indexOf(String(d).toLowerCase())).filter(d=>d>=0),n:+it.n||3,
-   channel:ixCat(it.cat),icon:HB_ICONS.some(x=>x[0]===it.icon)?it.icon:'spark',est:+it.est||0,toDay:!!(it.toDay&&it.kind!=='quit'),paused:false,log:{},skip:[],created:Date.now(),cx:1,order:Math.max(0,...S.habits.map(x=>x.order||0))+1});return 1}
+   channel:ixCat(it.cat||it.category),icon:HB_ICONS.some(x=>x[0]===it.icon)?it.icon:'spark',est:+it.est||0,toDay:!!(it.toDay&&it.kind!=='quit'),paused:false,log:{},skip:[],created:Date.now(),...mark,order:Math.max(0,...S.habits.map(x=>x.order||0))+1});return 1}
  return ixTask(it,null,key)?1:0}
 
 // at = date du dépôt : la même sur tous les appareils, donc un message n'arrive jamais en double
 function inboxApply(j,fileId,at){at=at||Date.now();
  const items=(Array.isArray(j.items)?j.items:[]).filter(x=>x&&typeof x==='object'||typeof x==='string').slice(0,200).map(x=>typeof x==='string'?{quick:x}:ixClean(x));j=Object.assign({},j,{note:ixStr(j.note)});if(!items.length)return 0;
- const base='cx'+fileId.slice(-8);
+ const base='cx'+fileId.slice(-8),from=ixSender(j);
+ items.forEach(it=>{delete it.cxf;delete it.cxw;if(from)it.cxf=from});
  if(j.kind==='suggest'){
   S.chat=S.chat||[];
   S.chat.push({role:'assistant',text:'Suggestions tirées de tes conversations Claude'+(j.note?' : '+j.note:'.'),prop:{cx:items,cxBase:base},at,from:'claude'});
   S.chat=S.chat.slice(-30);aiUnread++;if(typeof renderBadge==='function')renderBadge();toast('Le Génie a '+items.length+' suggestion'+(items.length>1?'s':'')+' tirée'+(items.length>1?'s':'')+' de tes conversations');return 1}
- let n=0;items.forEach((it,i)=>{n+=ixApplyOne(it,base+'-'+i)});
- if(n){S.chat=S.chat||[];S.chat.push({role:'assistant',text:'Arrivé depuis Claude'+(j.note?' ('+j.note+')':'')+' :\n'+items.map(it=>'• '+ixLabel(it)).join('\n')+'\nDéjà dans ta journée, avec un contour étincelle : garde ou retire chaque élément en haut de ce volet.',at,from:'claude'});S.chat=S.chat.slice(-30);
+ let n=0;const W=[];items.forEach((it,i)=>{const w=ixWarns(it),k=ixApplyOne(it,base+'-'+i);n+=k;if(k&&w.length)W.push('• '+(it.title||it.name||it.quick)+' : '+w.join(', '))});
+ if(n){S.chat=S.chat||[];S.chat.push({role:'assistant',text:'Arrivé depuis Claude'+(from&&!j.note.toLowerCase().startsWith(from.toLowerCase())?' · '+from:'')+(j.note?' ('+j.note+')':'')+' :\n'+items.map(it=>'• '+ixLabel(it)).join('\n')+(W.length?'\nÀ vérifier :\n'+W.join('\n'):'')+'\nDéjà dans ta journée, avec un contour étincelle : garde ou retire chaque élément en haut de ce volet.',at,from:'claude'});S.chat=S.chat.slice(-30);
   aiUnread++;if(typeof renderBadge==='function')renderBadge();
-  toast(n+' élément'+(n>1?'s':'')+' arrivé'+(n>1?'s':'')+' de Claude : à garder ou retirer (volet du Génie)')}
+  toast(n+' élément'+(n>1?'s':'')+' arrivé'+(n>1?'s':'')+' de '+(from||'Claude')+(W.length?' · catégorie ou projet à vérifier':' : à garder ou retirer')+' (volet du Génie)')}
  return n}
 
 function inboxSettingsHtml(){
@@ -123,7 +136,7 @@ function cxPending(){return (S.chat||[]).map((m,mi)=>({m,mi})).filter(({m})=>m.f
 function cxRitualHtml(){
  const P=cxPending();if(!P.length)return '';
  return `<div class="rsec gtag">${LAMP_SVG}Le Génie propose</div><p class="mute" style="font-size:13px;margin:0 0 8px">D’après tes conversations Claude. Ce que tu acceptes est ajouté tout de suite.</p>
- <div class="rlist">${P.map(({m,mi})=>{const ap=m.applied||{};return propItems(m.prop).filter(it=>!ap[it.k]).map(it=>`<div class="rrow"><div><b>${esc(it.label)}</b>${it.reason?`<small>${esc(it.reason)}</small>`:''}</div><div class="btns"><button class="sm" data-act="cxapply" data-m="${mi}" data-k="${it.k}">Accepter</button></div></div>`).join('')+`<div class="row" style="justify-content:flex-end;margin:2px 0 6px"><button class="sm ghost" data-act="cxdismiss" data-m="${mi}">Ignorer ces suggestions</button></div>`}).join('')}</div>`}
+ <div class="rlist">${P.map(({m,mi})=>{const ap=m.applied||{};return propItems(m.prop).filter(it=>!ap[it.k]).map(it=>`<div class="rrow"><div><b>${esc(it.label)}</b>${(()=>{const x=m.prop.cx[+it.k.slice(1)],w=x?ixWarns(x):[];return (x&&x.cxf?`<small>${esc(x.cxf)}</small>`:'')+(w.length?`<small class="cxwarn">${esc(cap1(w.join(', ')))}</small>`:'')})()}${it.reason?`<small>${esc(it.reason)}</small>`:''}</div><div class="btns"><button class="sm" data-act="cxapply" data-m="${mi}" data-k="${it.k}">Accepter</button></div></div>`).join('')+`<div class="row" style="justify-content:flex-end;margin:2px 0 6px"><button class="sm ghost" data-act="cxdismiss" data-m="${mi}">Ignorer ces suggestions</button></div>`}).join('')}</div>`}
 
 /* ---------- arrivées de Claude (3.9.13) ----------
  Ce que Claude dépose (« ajoute ça dans Diem ») entre tout de suite dans Diem, marqué cx=1 : contour étincelle sur la tuile,
@@ -137,7 +150,7 @@ function cxArrivals(){const L=[],pOn=id=>{const p=id&&proj(id);return !!(p&&p.cx
  (S.recurring||[]).filter(r=>r.cx).forEach(r=>L.push({k:'rec',id:r.id,t:r.title,m:recLabel(r)}));
  (S.habits||[]).filter(h=>h.cx).forEach(h=>L.push({k:'hab',id:h.id,t:h.name,m:typeof hbFreqLabel==='function'?hbFreqLabel(h):''}));
  return L}
-function cxKeep(k,id){const o=cxObj(k,id);if(!o)return false;delete o.cx;if(k==='proj')S.tasks.forEach(t=>{if(t.proj===id)delete t.cx});return true}
+function cxKeep(k,id){const o=cxObj(k,id);if(!o)return false;delete o.cx;delete o.cxw;if(k==='proj')S.tasks.forEach(t=>{if(t.proj===id){delete t.cx;delete t.cxw}});return true}
 function cxDrop(k,id){const o=cxObj(k,id);if(!o)return false;
  if(k==='task')deleteTask(id);
  else if(k==='proj')projDelete(id,true);
@@ -145,10 +158,13 @@ function cxDrop(k,id){const o=cxObj(k,id);if(!o)return false;
  else if(k==='hab'){S.habits=(S.habits||[]).filter(x=>x!==o);S.tasks=S.tasks.filter(t=>!(t.habitId===id&&!t.done&&t.day>=today()))}
  return true}
 // la petite pastille sur l'élément arrivé : ✦ Claude ✓ ✕ (même allure que les suggestions du Génie sur la tuile)
-const cxChip=(k,id)=>`<span class="cxsug" title="Arrivée de Claude : la garder ?">${ico('spark')}Claude<button data-act="cxok" data-k="${k}" data-id="${esc(id)}" aria-label="Garder" title="Garder">✓</button><button data-act="cxno" data-k="${k}" data-id="${esc(id)}" aria-label="Retirer" title="Retirer">✕</button></span>`;
+const cxFrom=o=>o&&typeof o.cxf==='string'&&o.cxf||'Claude';
+const cxChip=(k,id)=>{const o=cxObj(k,id),who=cxFrom(o);return `<span class="cxsug" title="${esc('Envoyé par '+who+' : le garder ?'+(o&&o.cxw?' ('+o.cxw.join(', ')+')':''))}">${ico('spark')}${esc(who)}<button data-act="cxok" data-k="${k}" data-id="${esc(id)}" aria-label="Garder" title="Garder">✓</button><button data-act="cxno" data-k="${k}" data-id="${esc(id)}" aria-label="Retirer" title="Retirer">✕</button></span>`};
+// un projet porte aussi les avertissements de ses tâches (elles ne sont pas listées à part)
+const cxWarnOf=x=>[...new Set([cxObj(x.k,x.id),...(x.k==='proj'?S.tasks.filter(t=>t.proj===x.id&&t.cx):[])].flatMap(o=>o&&Array.isArray(o.cxw)?o.cxw:[]))];
 function cxPanelHtml(){const L=cxArrivals();if(!L.length)return '';
  return `<div class="cxpanel" role="region" aria-label="Arrivées de Claude"><div class="cxhead">${ico('spark')}<b>Arrivées de Claude</b><span class="mute">${L.length} à valider</span><span class="sp"></span>${L.length>1?'<button class="sm" data-act="cxall">Tout garder</button>':''}</div>
- <div class="cxlist">${L.map(x=>`<div class="cxrow"><span class="cxk" title="${CXKIND[x.k][0]}">${ico(CXKIND[x.k][1])}</span><button class="cxt" data-act="cxgo" data-k="${x.k}" data-id="${esc(x.id)}" title="Voir où il est arrivé"><b>${esc(x.t)}</b><small>${CXKIND[x.k][0]}${x.m?' · '+esc(x.m):''}</small></button><button class="sm pri cxb" data-act="cxok" data-k="${x.k}" data-id="${esc(x.id)}" aria-label="Garder « ${esc(x.t)} »" title="Garder">${ico('check')}</button><button class="sm ghost cxb" data-act="cxno" data-k="${x.k}" data-id="${esc(x.id)}" aria-label="Retirer « ${esc(x.t)} »" title="Retirer">${ico('trash')}</button></div>`).join('')}</div></div>`}
+ <div class="cxlist">${L.map(x=>`<div class="cxrow"><span class="cxk" title="${CXKIND[x.k][0]}">${ico(CXKIND[x.k][1])}</span><button class="cxt" data-act="cxgo" data-k="${x.k}" data-id="${esc(x.id)}" title="Voir où il est arrivé"><b>${esc(x.t)}</b><small>${CXKIND[x.k][0]}${cxFrom(cxObj(x.k,x.id))!=='Claude'?' · '+esc(cxFrom(cxObj(x.k,x.id))):''}${x.m?' · '+esc(x.m):''}</small>${cxWarnOf(x).map(w=>`<small class="cxwarn">${esc(cap1(w))}</small>`).join('')}</button><button class="sm pri cxb" data-act="cxok" data-k="${x.k}" data-id="${esc(x.id)}" aria-label="Garder « ${esc(x.t)} »" title="Garder">${ico('check')}</button><button class="sm ghost cxb" data-act="cxno" data-k="${x.k}" data-id="${esc(x.id)}" aria-label="Retirer « ${esc(x.t)} »" title="Retirer">${ico('trash')}</button></div>`).join('')}</div></div>`}
 // aller voir l'élément arrivé, mis en évidence (leçon 13 : pile au bon endroit)
 function cxGo(k,id){const flash=sel=>setTimeout(()=>{const x=document.querySelector(sel);if(x){x.scrollIntoView({block:'center',behavior:lvMotion()?'smooth':'auto'});x.classList.add('flash');setTimeout(()=>x.classList.remove('flash'),1400)}},90);
  if(innerWidth<=1100)document.body.classList.remove('side-open');

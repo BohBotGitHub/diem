@@ -2,13 +2,15 @@
 // pour que Claude puisse lire les tâches de Jonathan. Sens unique : Diem écrit ce fichier et n'en relit JAMAIS le contenu.
 // Accès drive.file (le même que les Remarques) : Diem ne voit que les fichiers qu'il a créés ; le sien est retrouvé par une marque privée
 // (TC_MARK), donc jamais confondu avec un autre, même déplacé ou renommé. Format décrit dans liaisons.md : le changer = monter TC_VER.
-const TC_NAME='taches-diem.md',TC_DIR='1DTaBurAXADtZAMiWXX_al_lFiuPZm2eO',TC_MARK={key:'diem',value:'taches'},TC_VER=1,TC_GAP=20000;
+const TC_NAME='taches-diem.md',TC_DIR='1DTaBurAXADtZAMiWXX_al_lFiuPZm2eO',TC_MARK={key:'diem',value:'taches'},TC_VER=2,TC_GAP=20000;
 const tcOn=()=>S.settings.taskCopy!==false;
 /* ---------- le texte : seulement les champs nommés ici (ni notes, ni réglages, ni clé) ---------- */
 const tcTxt=x=>String(x??'').replace(/\s+/g,' ').replace(/\|/g,'/').trim()||'-';
 const tcCat=id=>tcTxt(pathOf(id).map(n=>n.name).join(' › '));
 const tcLine=t=>{const p=t.proj&&proj(t.proj);return '- '+[tcTxt(t.title),'jour : '+(t.day||'-'),'échéance : '+(t.due||'-'),'durée : '+(t.est>0?Math.round(t.est)+' min':'-'),
  'priorité : '+(PRIOS.find(x=>x[0]===(t.prio||''))||PRIOS[1])[1].toLowerCase(),'catégorie : '+tcCat(t.channel),'projet : '+(p?tcTxt(p.name):'-'),'reports : '+(t.roll||0)].join(' | ')};
+// les catégories, écrites comme la boîte de réception les accepte (« cat »)
+const tcCats=()=>hasTree()?pillars().flatMap(p=>kids(p.id)).flatMap(d=>{const L=kids(d.id);return L.length?L.map(c=>tcTxt(d.name)+' › '+tcTxt(c.name)):[tcTxt(d.name)]}):S.channels.map(c=>tcTxt(c.name));
 function tcBody(){
  const t0=today(),open=S.tasks.filter(t=>!t.done),by=(a,b)=>a.day<b.day?-1:a.day>b.day?1:(a.order||0)-(b.order||0);
  const sec=(h,L,f)=>`## ${h} (${L.length})\n${L.length?L.map(f).join('\n'):'(rien)'}\n`,past=open.filter(t=>t.day&&t.day<t0).sort(by);
@@ -18,7 +20,8 @@ function tcBody(){
   sec('Plus tard, sans jour',open.filter(t=>!t.day).sort((a,b)=>(a.order||0)-(b.order||0)),tcLine),
   sec('Projets en cours',activeProjects(),p=>`- ${tcTxt(p.name)} | fin : ${p.end||'-'}`),
   sec('Routines et tâches récurrentes',S.recurring||[],r=>`- ${tcTxt(r.title)} | fréquence : ${tcTxt(recLabel(r))}`),
-  sec('Habitudes actives',habits().filter(h=>!h.paused),h=>`- ${tcTxt(h.name)}${h.kind==='quit'?' (à arrêter)':''} | fréquence : ${tcTxt(hbFreqLabel(h))}`)].join('\n')}
+  sec('Habitudes actives',habits().filter(h=>!h.paused),h=>`- ${tcTxt(h.name)}${h.kind==='quit'?' (à arrêter)':''} | fréquence : ${tcTxt(hbFreqLabel(h))}`),
+  sec('Catégories',tcCats(),c=>'- '+c)].join('\n')}
 function tcText(body){const n=new Date();let z='';try{z=' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')'}catch(e){}
  return `# Tâches de Diem\nCopie du ${ymd(n)} à ${hm(n)}${z}, format ${TC_VER}\nFichier écrit par Diem, jamais relu : le modifier ne change rien dans Diem.\n\n${body}`}
 
@@ -62,6 +65,6 @@ function tcView(){showModal(`<div class="rit">${closeBtn()}<h2>Ce que Claude peu
 function tcSet(on){S.settings.taskCopy=on;if(on)tcSent=null;save();render();toast(on?'Copie automatique reprise':'Copie arrêtée : le dernier fichier reste dans ton Drive')}
 function taskCopySettingsHtml(){
  const ok=remOk(),on=tcOn(),there=tcFile&&(tcFile.parents||[]).includes(TC_DIR);
- return `<section id="tcopy"><h2>Copie lisible de tes tâches</h2><p>Diem tient à jour un fichier texte, « ${TC_NAME} », dans ton Google Drive, pour que l’architecte (Claude) lise tes tâches, projets, routines et habitudes. Jamais tes notes, ta clé du Génie ni tes réglages.</p>
+ return `<section id="tcopy"><h2>Copie lisible de tes tâches</h2><p>Diem tient à jour un fichier texte, « ${TC_NAME} », dans ton Google Drive, pour que l’architecte (Claude) lise tes tâches, projets, routines et habitudes. Avec la liste de tes catégories. Jamais tes notes, ta clé du Génie ni tes réglages.</p>
   <div class="connrow"><b>${TC_NAME}</b><span class="mute">Écriture seule</span><span class="sp"></span><span class="status${ok&&on?' on':''}">${!on?'Arrêtée':ok?'Automatique':'Non reliée'}</span><button class="sm" data-act="tcview">Voir la copie</button>${!on?'<button class="sm" data-act="tcstart">Reprendre</button>':(ok?'':`<button class="sm" data-act="tcallow" ${S.settings.googleClientId?'':'disabled'}>Autoriser</button>`)+'<button class="sm ghost" data-act="tcstop">Arrêter</button>'}</div>
   ${ok&&on?`<p class="mute" style="font-size:13px;margin:6px 0 0"><span data-live="tcopy">${esc(tcState||'Mise à jour après chaque synchro.')}</span>${tcFile&&/^https:\/\/(drive|docs)\.google\.com\//.test(tcFile.webViewLink||'')?` · <a href="${esc(tcFile.webViewLink)}" target="_blank" rel="noopener">Ouvrir dans Drive</a>`:''}</p>${tcFile&&!there?'<p class="mute" style="font-size:13px;margin:6px 0 0">Si le fichier n’est pas dans ton dossier « Architecte », déplace-le une seule fois : Diem le suivra.</p>':''}`:''}</section>`}

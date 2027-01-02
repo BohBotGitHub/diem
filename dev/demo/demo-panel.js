@@ -3,7 +3,10 @@
  const OUTER=!!window.DEMO_OUTER;
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
- const ITEMS=[ // vidée le 02/01/2027 : tout est en ligne (v3.9.19)
+ const ITEMS=[ // lot « arrivée des tâches de Claude »
+  ['Qui envoie la tâche','La pastille dit Architecte, Finances ou Conversation au lieu de Claude.','cxcard'],
+  ['Catégorie ou projet inconnu','En haut du volet du Génie, une ligne dit ce que Diem n’a pas trouvé (ici sur « Commander les gélatines bleues »).','cxpanel'],
+  ['Liste des catégories pour Claude','Tout en bas de la copie lisible : la section « Catégories ».','tcopy'],
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
