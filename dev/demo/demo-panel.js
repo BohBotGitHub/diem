@@ -3,7 +3,8 @@
  const OUTER=!!window.DEMO_OUTER;
  const MINI=/[?&]mini=1/.test(location.search),BC=window.BroadcastChannel?new BroadcastChannel('diem-demo'):null;
  // 8/12 : seulement les points en cours de validation (les points validés sortent de la liste)
- const ITEMS=[ // vidée le 31/12 : tout est en ligne (v3.9.14)
+ const ITEMS=[
+  ['Copie lisible de tes tâches','« Montrer » affiche le texte exact que l’architecte pourra lire (ici avec des tâches fictives). Vérifie que rien ne manque et que rien n’est de trop. Le réglage est dans Réglages, « Copie lisible de tes tâches » : voir, arrêter, reprendre. La démo n’écrit rien dans ton Drive.','tcopy'],
  ];
  // 8/12 : plus de « Ça me va » / « Pas bon » ici : la validation se fait point par point dans le chat ; on efface les anciennes coches
  try{Object.keys(localStorage).filter(k=>/^diem\.demo(\d+\.checks|\.checks\.)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -41,6 +42,7 @@
   if(k==='focusone'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done)||dayTasks(today()).find(x=>!x.done);if(t)openFocus(t.id)},150)}
   if(k==='fiche'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{const t=S.tasks.find(x=>x.title==='Préparer le sac de régie'&&!x.done);if(t)openTask(t.id)},150)}
   if(k==='notifs'){document.querySelector('#nav [data-view="settings"]').click();setTimeout(()=>{const h=[...document.querySelectorAll('#main h2')].find(x=>/Notifications/.test(x.textContent));if(h)h.scrollIntoView({block:'start'})},150)}
+  if(k==='tcopy'){document.querySelector('#nav [data-view="settings"]').click();setTimeout(()=>{const s=document.getElementById('tcopy');if(s)s.scrollIntoView({block:'start'});tcView()},150)}
   if(k==='settings')document.querySelector('#nav [data-view="settings"]').click();
   if(k==='shutdown')startRitual('shutdown',today());
   if(k==='pvr'){document.querySelector('#nav [data-view="today"]').click();setTimeout(()=>{sideTab='cal';if(window.innerWidth<=760){document.body.classList.add('side-open')}else{lsSet('diem.pside','show');applyPanes()}renderSide();if(typeof uiOpen!=='undefined'&&uiOpen!=='pvr'){const c=document.querySelector('#main .sumchip[data-k="pvr"]');if(c)c.click()}},150)}

@@ -113,6 +113,10 @@ document.addEventListener('click',async e=>{
   case'inboxallow':inboxAllow();break;
   case'inboxstop':inboxStop();break;
   case'inboxnow':inboxPoll();break;
+  case'tcview':tcView();break;
+  case'tcstop':tcSet(false);break;
+  case'tcstart':tcSet(true);break;
+  case'tcallow':lsSet('diem.g.remarks','1');gLogin();break;
   case'cxapply':{const m=S.chat[+b.dataset.m];if(m){applyItem(m,b.dataset.k);toast('Ajouté')}if(ritual)renderRitual();break}
   case'cxdismiss':{const m=S.chat[+b.dataset.m];if(m){m.cxDismiss=true;save()}if(ritual)renderRitual();break}
   case'nodedelgo':if(nodeDelGo)nodeDelGo();break;
